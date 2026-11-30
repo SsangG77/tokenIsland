@@ -27,6 +27,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: TokenIsland
+        ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         UILaunchScreen: {}
