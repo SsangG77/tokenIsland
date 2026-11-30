@@ -2,9 +2,12 @@ import SwiftUI
 
 @main
 struct TokenIslandApp: App {
+    @StateObject private var model = AppModel()
+
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
+                .environmentObject(model)
                 .preferredColorScheme(.dark)
         }
     }

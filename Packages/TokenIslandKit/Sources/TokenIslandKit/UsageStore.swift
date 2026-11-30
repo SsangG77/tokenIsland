@@ -1,0 +1,159 @@
+import Foundation
+
+/// 다이나믹 아일랜드 양쪽 구성.
+public struct IslandConfig: Codable, Hashable, Sendable {
+    public var leading: IslandSlot
+    public var trailing: IslandSlot
+
+    public init(leading: IslandSlot, trailing: IslandSlot) {
+        self.leading = leading
+        self.trailing = trailing
+    }
+
+    /// 기본값: 왼쪽 Claude 세션, 오른쪽 Claude 주간.
+    public static let `default` = IslandConfig(
+        leading: IslandSlot(provider: .claude, kind: .session),
+        trailing: IslandSlot(provider: .claude, kind: .weekly)
+    )
+}
+
+/// 사용 기록 한 점. 분석 화면(차트, 히트맵)의 재료.
+public struct UsageSample: Codable, Hashable, Sendable {
+    public var date: Date
+    public var session: Double?
+    public var weekly: Double?
+
+    public init(date: Date, session: Double?, weekly: Double?) {
+        self.date = date
+        self.session = session
+        self.weekly = weekly
+    }
+}
+
+/// 앱과 위젯 확장이 같이 읽는 저장소.
+/// 최신 스냅샷과 설정은 UserDefaults, 사용 기록은 서비스별 JSON 파일에 둠.
+public final class UsageStore: @unchecked Sendable {
+    /// 기록을 남기는 최소 간격.
+    public static let historyInterval: TimeInterval = 15 * 60
+    /// 기록 보관 기간.
+    public static let historyRetention: TimeInterval = 90 * 86_400
+
+    private let defaults: UserDefaults
+    private let historyDirectory: URL
+    private let lock = NSLock()
+
+    private enum Key {
+        static let snapshots = "usage.snapshots.v1"
+        static let islandConfig = "island.config.v1"
+    }
+
+    public init(defaults: UserDefaults, historyDirectory: URL) {
+        self.defaults = defaults
+        self.historyDirectory = historyDirectory
+    }
+
+    // MARK: 최신 스냅샷
+
+    public func snapshots() -> [UsageSnapshot] {
+        lock.lock(); defer { lock.unlock() }
+        return loadSnapshots()
+    }
+
+    /// 서비스별 최신 스냅샷을 바꿔 넣고, 간격이 지났으면 기록에도 추가함.
+    public func save(_ snapshot: UsageSnapshot) {
+        lock.lock(); defer { lock.unlock() }
+        var all = loadSnapshots().filter { $0.provider != snapshot.provider }
+        all.append(snapshot)
+        all.sort { Self.order($0.provider) < Self.order($1.provider) }
+        if let data = try? Self.encoder.encode(all) {
+            defaults.set(data, forKey: Key.snapshots)
+        }
+        appendHistory(snapshot)
+    }
+
+    public func removeSnapshot(for provider: Provider) {
+        lock.lock(); defer { lock.unlock() }
+        let all = loadSnapshots().filter { $0.provider != provider }
+        if let data = try? Self.encoder.encode(all) {
+            defaults.set(data, forKey: Key.snapshots)
+        }
+    }
+
+    // MARK: 다이나믹 아일랜드 설정
+
+    public var islandConfig: IslandConfig {
+        get {
+            guard let data = defaults.data(forKey: Key.islandConfig),
+                  let config = try? Self.decoder.decode(IslandConfig.self, from: data) else { return .default }
+            return config
+        }
+        set {
+            if let data = try? Self.encoder.encode(newValue) {
+                defaults.set(data, forKey: Key.islandConfig)
+            }
+        }
+    }
+
+    // MARK: 사용 기록
+
+    public func history(for provider: Provider, since: Date = .distantPast) -> [UsageSample] {
+        lock.lock(); defer { lock.unlock() }
+        return loadHistory(provider).filter { $0.date >= since }
+    }
+
+    public func removeHistory(for provider: Provider) {
+        lock.lock(); defer { lock.unlock() }
+        try? FileManager.default.removeItem(at: historyURL(provider))
+    }
+
+    // MARK: 내부
+
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        return encoder
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return decoder
+    }()
+
+    private static func order(_ provider: Provider) -> Int {
+        Provider.allCases.firstIndex(of: provider) ?? 0
+    }
+
+    private func loadSnapshots() -> [UsageSnapshot] {
+        guard let data = defaults.data(forKey: Key.snapshots),
+              let all = try? Self.decoder.decode([UsageSnapshot].self, from: data) else { return [] }
+        return all
+    }
+
+    private func historyURL(_ provider: Provider) -> URL {
+        historyDirectory.appendingPathComponent("usage-history-\(provider.rawValue).json")
+    }
+
+    private func loadHistory(_ provider: Provider) -> [UsageSample] {
+        guard let data = try? Data(contentsOf: historyURL(provider)),
+              let samples = try? Self.decoder.decode([UsageSample].self, from: data) else { return [] }
+        return samples
+    }
+
+    private func appendHistory(_ snapshot: UsageSnapshot) {
+        var samples = loadHistory(snapshot.provider)
+        if let last = samples.last, snapshot.fetchedAt.timeIntervalSince(last.date) < Self.historyInterval {
+            return
+        }
+        samples.append(UsageSample(
+            date: snapshot.fetchedAt,
+            session: snapshot.session?.usedFraction,
+            weekly: snapshot.weekly?.usedFraction
+        ))
+        let cutoff = snapshot.fetchedAt.addingTimeInterval(-Self.historyRetention)
+        samples.removeAll { $0.date < cutoff }
+        guard let data = try? Self.encoder.encode(samples) else { return }
+        try? FileManager.default.createDirectory(at: historyDirectory, withIntermediateDirectories: true)
+        try? data.write(to: historyURL(snapshot.provider), options: .atomic)
+    }
+}
