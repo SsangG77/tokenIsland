@@ -1,0 +1,2 @@
+// 서명 Team은 Secrets.xcconfig에서 읽음 (레포에 안 올라감).
+#include? "Secrets.xcconfig"

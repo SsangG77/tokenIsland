@@ -1,15 +1,21 @@
-# XcodeGen 설정. `brew install xcodegen && xcodegen generate` 로 TokenIsland.xcodeproj 생성.
+# XcodeGen 설정. 이 파일을 고치면 `xcodegen generate` 후 TokenIsland.xcodeproj도 같이 커밋. (Xcode Cloud는 .xcodeproj가 레포에 있어야 함)
 name: TokenIsland
 options:
   bundleIdPrefix: com.ssangg77
+  # 폴더를 통째로 연결함. 파일을 추가해도 .xcodeproj를 다시 만들 필요 없음.
+  defaultSourceDirectoryType: syncedFolder
   deploymentTarget:
     iOS: "17.0"
+# Team ID는 레포에 올리지 않음. Secrets.xcconfig(gitignore)에 두고, Xcode Cloud에서는 ci_post_clone.sh가 만듦.
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    # DEVELOPMENT_TEAM 은 Xcode에서 직접 선택.
+    CODE_SIGN_STYLE: Automatic
 packages:
   TokenIslandKit:
     path: Packages/TokenIslandKit
@@ -27,10 +33,14 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: TokenIsland
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     entitlements:
       path: App/TokenIsland.entitlements
       properties:
@@ -40,6 +50,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ssangg77.tokenisland
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # 공유 스킴. Xcode Cloud에 필요함.
+    scheme: {}
   TokenIslandWidgets:
     type: app-extension
     platform: iOS
@@ -52,6 +65,8 @@ targets:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: TokenIsland
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

@@ -15,11 +15,11 @@ Claude, ChatGPT, Gemini 구독 한도를 다이나믹 아일랜드, Live Activit
 
 ## 빌드
 
-1. `brew install xcodegen`
-2. `xcodegen generate`
-3. `open TokenIsland.xcodeproj`
-4. 두 타깃의 Signing에서 Team 선택
-5. 다이나믹 아일랜드가 있는 기기 또는 시뮬레이터에서 실행
+1. 레포 루트에 `Secrets.xcconfig` 파일을 만들고 `DEVELOPMENT_TEAM = 내 Team ID` 입력 (레포에 안 올라감. Xcode 화면에서 Team을 고르면 프로젝트 파일에 적히니 여기서만 설정)
+2. `open TokenIsland.xcodeproj`
+3. 다이나믹 아일랜드가 있는 기기 또는 시뮬레이터에서 실행
+
+`project.yml`을 고쳤을 때만 `xcodegen generate` 후 `TokenIsland.xcodeproj`도 같이 커밋. 소스 파일 추가는 자동 반영.
 
 테스트: `cd Packages/TokenIslandKit && swift test`
 
