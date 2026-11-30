@@ -1,0 +1,145 @@
+import SwiftUI
+import TokenIslandKit
+
+/// 홈: 연결된 서비스의 세션, 주간 사용률.
+struct HomeView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    if model.isShowingSampleData {
+                        NoticeBanner(text: "예시 값임. 설정 탭에서 Claude를 연결하면 실제 사용량이 나옴.")
+                    }
+                    if let message = model.errorMessage {
+                        WarnBanner(text: message)
+                    }
+                    ForEach(model.snapshots, id: \.provider) { snapshot in
+                        NavigationLink(value: snapshot.provider) {
+                            ServiceCard(snapshot: snapshot)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Provider.self) { provider in
+                DetailView(provider: provider)
+            }
+            .refreshable { await model.refresh() }
+            .task { await model.refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await model.refresh() }
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("사용량")
+                    .font(.system(size: 30, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                TimelineView(.periodic(from: Date(), by: 30)) { context in
+                    Text(summary(now: context.date))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.text3)
+                }
+            }
+            Spacer()
+            Button {
+                Task { await model.refresh() }
+            } label: {
+                ZStack {
+                    Circle().fill(Theme.control)
+                    if model.isRefreshing {
+                        ProgressView().tint(Theme.text)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.text)
+                    }
+                }
+                .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("새로고침")
+        }
+        .padding(.bottom, 4)
+    }
+
+    private func summary(now: Date) -> String {
+        let count = "\(model.snapshots.count)개 서비스"
+        if model.isShowingSampleData { return "\(count), 예시 값" }
+        guard let latest = model.snapshots.map({ $0.fetchedAt }).max() else { return count }
+        return "\(count), \(UsageText.updated(latest, now: now))"
+    }
+}
+
+private struct ServiceCard: View {
+    let snapshot: UsageSnapshot
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    ProviderBadge(provider: snapshot.provider, size: 32)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(snapshot.provider.displayName)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.text)
+                        if let plan = snapshot.plan {
+                            Text(plan)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(snapshot.provider.tint)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Theme.cardBorder, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                    }
+                    Spacer()
+                    Text(UsageText.percent(snapshot.session))
+                        .font(.system(size: 24, weight: .heavy))
+                        .foregroundStyle(snapshot.provider.tint)
+                }
+
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("5시간 세션")
+                        Spacer()
+                        Text(UsageText.resetLong(snapshot.session?.resetsAt))
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text2)
+                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
+                }
+
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("주간 한도 \(UsageText.percent(snapshot.weekly))")
+                        Spacer()
+                        Text(UsageText.resetLong(snapshot.weekly?.resetsAt))
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text2)
+                    UsageBar(fraction: snapshot.weekly?.usedFraction ?? 0, tint: Theme.text4, height: 6)
+                }
+
+                if let warning = UsageText.forecastWarning(snapshot) {
+                    WarnBanner(text: warning)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}

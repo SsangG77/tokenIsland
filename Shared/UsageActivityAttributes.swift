@@ -15,5 +15,7 @@ struct UsageActivityAttributes: ActivityAttributes {
         /// 다이나믹 아일랜드 오른쪽.
         var trailing: SlotState
         var updatedAt: Date
+        /// 표시 값. 없으면 사용률.
+        var mode: IslandValueMode?
     }
 }

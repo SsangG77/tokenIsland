@@ -1,0 +1,294 @@
+import SwiftUI
+import TokenIslandKit
+import WidgetKit
+
+struct UsageEntry: TimelineEntry {
+    let date: Date
+    let snapshots: [UsageSnapshot]
+}
+
+/// 앱이 App Group에 저장한 마지막 사용량을 읽음. 위젯은 직접 조회하지 않음.
+struct UsageTimelineProvider: TimelineProvider {
+    func placeholder(in context: Context) -> UsageEntry {
+        UsageEntry(date: Date(), snapshots: Provider.allCases.map { UsageSnapshot.sample($0) })
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (UsageEntry) -> Void) {
+        completion(context.isPreview ? placeholder(in: context) : current())
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<UsageEntry>) -> Void) {
+        let next = Date().addingTimeInterval(15 * 60)
+        completion(Timeline(entries: [current()], policy: .after(next)))
+    }
+
+    private func current() -> UsageEntry {
+        UsageEntry(date: Date(), snapshots: SharedStore.make().snapshots())
+    }
+}
+
+/// 사용량 위젯. 소형(서비스 1개), 중형(전체), 대형(세션, 주간, 예측), 잠금화면.
+struct UsageWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "UsageWidget", provider: UsageTimelineProvider()) { entry in
+            UsageWidgetView(entry: entry)
+                .containerBackground(Theme.tabBar, for: .widget)
+        }
+        .configurationDisplayName("AI 사용량")
+        .description("연결한 서비스의 세션, 주간 한도 사용률")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
+    }
+}
+
+/// 소형 비교 위젯. 두 값을 막대로 나란히 보여 줌.
+struct CompareWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "CompareWidget", provider: UsageTimelineProvider()) { entry in
+            CompareWidgetView(entry: entry)
+                .containerBackground(Theme.tabBar, for: .widget)
+        }
+        .configurationDisplayName("두 AI 비교")
+        .description("두 서비스의 세션 사용률. 서비스가 1개면 세션과 주간")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+private struct UsageWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: UsageEntry
+
+    var body: some View {
+        if entry.snapshots.isEmpty {
+            EmptyWidgetView()
+        } else {
+            switch family {
+            case .systemMedium:
+                MediumRingsView(entry: entry)
+            case .systemLarge:
+                LargeListView(entry: entry)
+            case .accessoryCircular:
+                CircularView(snapshot: entry.snapshots[0])
+            case .accessoryRectangular:
+                RectangularView(snapshot: entry.snapshots[0], now: entry.date)
+            default:
+                SmallRingView(snapshot: entry.snapshots[0], now: entry.date)
+            }
+        }
+    }
+}
+
+private struct EmptyWidgetView: View {
+    var body: some View {
+        Text("앱에서 서비스 연결")
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.text3)
+            .multilineTextAlignment(.center)
+    }
+}
+
+private struct SmallRingView: View {
+    let snapshot: UsageSnapshot
+    let now: Date
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(snapshot.provider.displayName)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(snapshot.provider.tint)
+                Spacer()
+                Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text3)
+            }
+            ZStack {
+                RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 10)
+                Text(UsageText.percent(snapshot.session))
+                    .font(.system(size: 22, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("주간 \(UsageText.percent(snapshot.weekly))")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.text3)
+        }
+    }
+}
+
+private struct MediumRingsView: View {
+    let entry: UsageEntry
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(entry.snapshots.prefix(3), id: \.provider) { snapshot in
+                VStack(spacing: 6) {
+                    ZStack {
+                        RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 8)
+                        Text(UsageText.percent(snapshot.session))
+                            .font(.system(size: 17, weight: .heavy))
+                            .foregroundStyle(Theme.text)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(width: 76, height: 76)
+                    Text(snapshot.provider.displayName)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(snapshot.provider.tint)
+                    Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text3)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+private struct LargeListView: View {
+    let entry: UsageEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("AI 사용량")
+                    .font(.system(size: 16, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                Text(UsageText.updated(latest, now: entry.date))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text3)
+            }
+            ForEach(entry.snapshots.prefix(3), id: \.provider) { snapshot in
+                VStack(spacing: 6) {
+                    HStack {
+                        Text(snapshot.provider.displayName)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(snapshot.provider.tint)
+                        Spacer()
+                        Text(UsageText.percent(snapshot.session))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Theme.text)
+                        Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.text3)
+                    }
+                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
+                    HStack {
+                        Text("주간 \(UsageText.percent(snapshot.weekly))")
+                        Spacer()
+                        Text(UsageText.resetShort(snapshot.weekly?.resetsAt, now: entry.date) + " 후")
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text3)
+                }
+            }
+            Spacer(minLength: 0)
+            if let warning {
+                Text(warning)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.warn)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.warnBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+    }
+
+    private var latest: Date {
+        entry.snapshots.map { $0.fetchedAt }.max() ?? entry.date
+    }
+
+    private var warning: String? {
+        for snapshot in entry.snapshots {
+            if let text = UsageText.forecastWarning(snapshot, now: entry.date) {
+                return "\(snapshot.provider.displayName): \(text)"
+            }
+        }
+        return nil
+    }
+}
+
+private struct CircularView: View {
+    let snapshot: UsageSnapshot
+
+    var body: some View {
+        Gauge(value: snapshot.session?.usedFraction ?? 0) {
+            Text(snapshot.provider.shortCode)
+        } currentValueLabel: {
+            Text("\(snapshot.session?.usedPercent ?? 0)")
+        }
+        .gaugeStyle(.accessoryCircular)
+    }
+}
+
+private struct RectangularView: View {
+    let snapshot: UsageSnapshot
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("다음 초기화")
+                .font(.system(size: 11, weight: .bold))
+            Text("\(snapshot.provider.displayName) \(UsageText.resetShort(snapshot.session?.resetsAt, now: now))")
+                .font(.system(size: 15, weight: .heavy))
+            Text("세션 \(UsageText.percent(snapshot.session)), 주간 \(UsageText.percent(snapshot.weekly))")
+                .font(.system(size: 11))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct CompareRow: Identifiable {
+    let id: String
+    let title: String
+    let tint: Color
+    let window: LimitWindow?
+}
+
+private struct CompareWidgetView: View {
+    let entry: UsageEntry
+
+    var body: some View {
+        if entry.snapshots.isEmpty {
+            EmptyWidgetView()
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(entry.snapshots.count > 1 ? "두 AI 비교" : entry.snapshots[0].provider.displayName)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                ForEach(rows) { row in
+                    VStack(spacing: 4) {
+                        HStack {
+                            Text(row.title)
+                                .font(.system(size: 12))
+                                .foregroundStyle(row.tint)
+                            Spacer()
+                            Text(UsageText.percent(row.window))
+                                .font(.system(size: 12, weight: .heavy))
+                                .foregroundStyle(Theme.text)
+                        }
+                        UsageBar(fraction: row.window?.usedFraction ?? 0, tint: row.tint, height: 8)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(UsageText.updated(entry.snapshots.map { $0.fetchedAt }.max() ?? entry.date, now: entry.date))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text3)
+            }
+        }
+    }
+
+    private var rows: [CompareRow] {
+        if entry.snapshots.count > 1 {
+            return entry.snapshots.prefix(2).map { snapshot in
+                CompareRow(id: snapshot.provider.rawValue, title: snapshot.provider.displayName, tint: snapshot.provider.tint, window: snapshot.session)
+            }
+        }
+        let only = entry.snapshots[0]
+        return [
+            CompareRow(id: "session", title: "세션 5h", tint: only.provider.tint, window: only.session),
+            CompareRow(id: "weekly", title: "주간 7d", tint: only.provider.tint, window: only.weekly),
+        ]
+    }
+}

@@ -6,10 +6,10 @@ Claude, ChatGPT, Gemini 구독 한도를 다이나믹 아일랜드, Live Activit
 
 | 경로 | 내용 |
 | --- | --- |
-| `App/` | SwiftUI 앱. 홈 화면, Live Activity 시작 |
-| `Widgets/` | 위젯 확장. Live Activity, 다이나믹 아일랜드 |
+| `App/` | SwiftUI 앱. 사용량, 아일랜드 설정, 서비스 연결 |
+| `Widgets/` | 위젯 확장. 홈/잠금화면 위젯, Live Activity, 다이나믹 아일랜드 |
 | `Shared/` | 앱과 위젯 확장이 같이 쓰는 코드 |
-| `Packages/TokenIslandKit/` | 모델, 한도 도달 예측, 조회기 프로토콜 |
+| `Packages/TokenIslandKit/` | 모델, 한도 도달 예측, 응답 해석, 저장소 |
 | `docs/data-sources.md` | 서비스별 구독 한도 조회 경로 조사 |
 | `project.yml` | XcodeGen 설정 |
 
@@ -25,6 +25,18 @@ Claude, ChatGPT, Gemini 구독 한도를 다이나믹 아일랜드, Live Activit
 
 ## 현재 상태
 
-- 사용량은 가짜 데이터(`MockUsageProvider`)
-- Live Activity는 왼쪽 Claude 세션, 오른쪽 Claude 주간으로 고정
-- 실제 조회, 설정 화면, 홈 위젯, 서버 푸시는 미구현
+- 화면: 시안 기준 4개 탭 (사용량, 분석, 아일랜드, 설정)과 서비스 상세, 알림, Pro 안내
+- Claude: 앱 안 로그인(WKWebView) 또는 sessionKey 붙여넣기로 연결, 실제 사용량 조회
+- 연결 전에는 예시 값과 예시 기록 표시
+- 분석: 현재 세션 추이와 예측, 기간별 사용 기록(12h~90d), 활동 히트맵, 월 인사이트
+- 다이나믹 아일랜드: 쪽마다 서비스와 한도 종류(세션, 주간) 선택, 표시 값(사용률, 남은 시간), 70% 자동 시작
+- 위젯: 소형(서비스 1개), 소형 비교, 중형, 대형, 잠금화면(원형, 사각형)
+- 알림: 임계값 도달, 세션 초기화 (앱이 갱신할 때 확인하는 기기 알림)
+- 사용 기록: 15분 간격, 90일 보관
+- 미구현: ChatGPT, Gemini 연결, 서버 푸시, 백그라운드 갱신, 결제, 예측 알림, 주간 리포트
+- 미검증: Claude 응답 필드 이름, Cloudflare 차단 여부, WKWebView 안 Google 로그인
+
+## 버전과 빌드 번호
+
+- 버전은 `project.yml`의 `MARKETING_VERSION` (프로젝트 파일에도 같은 값)
+- 빌드 번호는 Xcode Cloud가 실행 순서로 덮어씀. `CURRENT_PROJECT_VERSION`은 로컬 빌드에만 쓰임

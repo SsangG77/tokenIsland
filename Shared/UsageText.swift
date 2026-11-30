@@ -1,0 +1,56 @@
+import Foundation
+import TokenIslandKit
+
+/// 화면에 쓰는 문구. 앱과 위젯이 같이 씀.
+enum UsageText {
+    static func percent(_ window: LimitWindow?) -> String {
+        guard let window else { return "-" }
+        return "\(window.usedPercent)%"
+    }
+
+    /// 짧은 남은 시간. 예: "1:12", "3일".
+    static func resetShort(_ date: Date?, now: Date = Date()) -> String {
+        guard let date else { return "-" }
+        let seconds = max(0, Int(date.timeIntervalSince(now)))
+        if seconds >= 86_400 { return "\(seconds / 86_400)일" }
+        let minutes = (seconds % 3600) / 60
+        return "\(seconds / 3600):" + (minutes < 10 ? "0\(minutes)" : "\(minutes)")
+    }
+
+    /// 긴 남은 시간. 예: "1시간 12분 후 초기화".
+    static func resetLong(_ date: Date?, now: Date = Date()) -> String {
+        guard let date else { return "초기화 시각 없음" }
+        let seconds = max(0, Int(date.timeIntervalSince(now)))
+        if seconds >= 86_400 { return "\(seconds / 86_400)일 후 초기화" }
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+        if hours > 0 { return "\(hours)시간 \(minutes)분 후 초기화" }
+        return "\(minutes)분 후 초기화"
+    }
+
+    /// 예: "방금 갱신", "3분 전 갱신".
+    static func updated(_ date: Date, now: Date = Date()) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        if minutes < 1 { return "방금 갱신" }
+        if minutes < 60 { return "\(minutes)분 전 갱신" }
+        if minutes < 1_440 { return "\(minutes / 60)시간 전 갱신" }
+        return "\(minutes / 1_440)일 전 갱신"
+    }
+
+    static func duration(minutes: Int) -> String {
+        minutes >= 60 ? "\(minutes / 60)시간 \(minutes % 60)분" : "\(minutes)분"
+    }
+
+    /// 지금 속도면 세션 한도에 도달하는 시각. 초기화 전에 도달하지 않으면 nil.
+    static func limitHitDate(_ snapshot: UsageSnapshot, now: Date = Date()) -> Date? {
+        guard let session = snapshot.session else { return nil }
+        return Forecast.limitHitDate(window: session, windowLength: LimitKind.session.length, now: now)
+    }
+
+    /// 예: "지금 속도면 48분 뒤 세션 한도 도달".
+    static func forecastWarning(_ snapshot: UsageSnapshot, now: Date = Date()) -> String? {
+        guard let hit = limitHitDate(snapshot, now: now) else { return nil }
+        let minutes = max(1, Int(hit.timeIntervalSince(now) / 60))
+        return "지금 속도면 \(duration(minutes: minutes)) 뒤 세션 한도 도달"
+    }
+}

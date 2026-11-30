@@ -1,0 +1,70 @@
+import Foundation
+import TokenIslandKit
+import UserNotifications
+
+/// 알림 설정. 기기에만 저장함.
+struct AlertSettings: Codable, Equatable {
+    /// 세션 사용률 알림 기준(%).
+    var threshold = 80
+    var thresholdEnabled = false
+    var resetEnabled = false
+    /// 알림을 끈 서비스.
+    var disabledProviders: [String] = []
+
+    func isEnabled(_ provider: Provider) -> Bool {
+        !disabledProviders.contains(provider.rawValue)
+    }
+
+    private static let key = "alerts.settings.v1"
+
+    static func load() -> AlertSettings {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let settings = try? JSONDecoder().decode(AlertSettings.self, from: data) else { return AlertSettings() }
+        return settings
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) {
+            UserDefaults.standard.set(data, forKey: Self.key)
+        }
+    }
+}
+
+/// 기기 알림. 앱이 사용량을 갱신할 때 호출함.
+enum UsageNotifications {
+    static func requestAuthorization() async -> Bool {
+        let granted = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        return granted ?? false
+    }
+
+    static func notifyThreshold(provider: Provider, percent: Int, threshold: Int) {
+        let content = UNMutableNotificationContent()
+        content.title = "\(provider.displayName) 세션 \(percent)%"
+        content.body = "설정한 기준 \(threshold)%를 넘음."
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "threshold.\(provider.rawValue)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+    }
+
+    /// 세션 한도가 초기화되는 시각에 알림을 예약함. 같은 서비스의 이전 예약은 바꿈.
+    static func scheduleReset(provider: Provider, at date: Date) {
+        cancelReset(provider: provider)
+        let interval = date.timeIntervalSinceNow
+        guard interval > 5 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "\(provider.displayName) 세션 한도 초기화"
+        content.body = "5시간 세션 한도가 다시 참."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+        let request = UNNotificationRequest(identifier: resetIdentifier(provider), content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+    }
+
+    static func cancelReset(provider: Provider) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [resetIdentifier(provider)])
+    }
+
+    private static func resetIdentifier(_ provider: Provider) -> String {
+        "reset.\(provider.rawValue)"
+    }
+}
