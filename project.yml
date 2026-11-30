@@ -1,0 +1,63 @@
+# XcodeGen 설정. `brew install xcodegen && xcodegen generate` 로 TokenIsland.xcodeproj 생성.
+name: TokenIsland
+options:
+  bundleIdPrefix: com.ssangg77
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # DEVELOPMENT_TEAM 은 Xcode에서 직접 선택.
+packages:
+  TokenIslandKit:
+    path: Packages/TokenIslandKit
+targets:
+  TokenIsland:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - package: TokenIslandKit
+      - target: TokenIslandWidgets
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: TokenIsland
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        UILaunchScreen: {}
+    entitlements:
+      path: App/TokenIsland.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ssangg77.tokenisland
+        aps-environment: development
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ssangg77.tokenisland
+  TokenIslandWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    dependencies:
+      - package: TokenIslandKit
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: TokenIsland
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/TokenIslandWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ssangg77.tokenisland
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ssangg77.tokenisland.widgets

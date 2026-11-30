@@ -1,0 +1,19 @@
+import ActivityKit
+import Foundation
+import TokenIslandKit
+
+/// Live Activity 데이터. 앱과 위젯 확장이 같이 씀.
+struct UsageActivityAttributes: ActivityAttributes {
+    struct SlotState: Codable, Hashable {
+        var slot: IslandSlot
+        var window: LimitWindow
+    }
+
+    struct ContentState: Codable, Hashable {
+        /// 다이나믹 아일랜드 왼쪽.
+        var leading: SlotState
+        /// 다이나믹 아일랜드 오른쪽.
+        var trailing: SlotState
+        var updatedAt: Date
+    }
+}
