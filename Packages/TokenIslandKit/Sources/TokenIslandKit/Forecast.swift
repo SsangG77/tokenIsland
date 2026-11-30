@@ -11,4 +11,12 @@ public enum Forecast {
         let hit = now.addingTimeInterval((1 - window.usedFraction) / rate)
         return hit < resetsAt ? hit : nil
     }
+
+    /// 지금 평균 속도가 초기화까지 유지될 때의 사용률. 1을 넘을 수 있음.
+    public static func projectedFraction(window: LimitWindow, windowLength: TimeInterval, now: Date) -> Double? {
+        guard let resetsAt = window.resetsAt else { return nil }
+        let elapsed = windowLength - resetsAt.timeIntervalSince(now)
+        guard elapsed > 0, elapsed <= windowLength else { return nil }
+        return window.usedFraction / elapsed * windowLength
+    }
 }

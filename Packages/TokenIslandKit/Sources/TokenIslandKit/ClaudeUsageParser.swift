@@ -13,7 +13,13 @@ public enum ClaudeUsageParser {
         let session = window(root["five_hour"])
         let weekly = window(root["seven_day"])
         guard session != nil || weekly != nil else { throw UsageError.unexpectedResponse }
-        return UsageSnapshot(provider: .claude, plan: nil, session: session, weekly: weekly, fetchedAt: now)
+        var extras: [ExtraWindow] = []
+        if let opus = window(root["seven_day_opus"]) { extras.append(ExtraWindow(name: "주간 Opus", window: opus)) }
+        if let sonnet = window(root["seven_day_sonnet"]) { extras.append(ExtraWindow(name: "주간 Sonnet", window: sonnet)) }
+        return UsageSnapshot(
+            provider: .claude, plan: nil, session: session, weekly: weekly, fetchedAt: now,
+            extras: extras.isEmpty ? nil : extras
+        )
     }
 
     /// `/api/organizations` 응답에서 사용할 조직을 고름. 대화 기능이 있는 조직을 먼저 고름.

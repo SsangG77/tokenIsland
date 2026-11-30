@@ -8,26 +8,30 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if model.isShowingSampleData {
-                    Label("예시 값임. 설정에서 Claude를 연결하면 실제 사용량이 나옴.", systemImage: "info.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    if model.isShowingSampleData {
+                        NoticeBanner(text: "예시 값임. 설정 탭에서 Claude를 연결하면 실제 사용량이 나옴.")
+                    }
+                    if let message = model.errorMessage {
+                        WarnBanner(text: message)
+                    }
+                    ForEach(model.snapshots, id: \.provider) { snapshot in
+                        NavigationLink(value: snapshot.provider) {
+                            ServiceCard(snapshot: snapshot)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                if let message = model.errorMessage {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
-                ForEach(model.snapshots, id: \.provider) { snapshot in
-                    UsageCard(snapshot: snapshot)
-                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
-            .navigationTitle("사용량")
-            .overlay {
-                if model.snapshots.isEmpty && model.isRefreshing {
-                    ProgressView()
-                }
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Provider.self) { provider in
+                DetailView(provider: provider)
             }
             .refreshable { await model.refresh() }
             .task { await model.refresh() }
@@ -38,65 +42,104 @@ struct HomeView: View {
             }
         }
     }
-}
 
-private struct UsageCard: View {
-    let snapshot: UsageSnapshot
-
-    private static let sessionLength: TimeInterval = 5 * 3600
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(snapshot.provider.displayName).font(.headline)
-                if let plan = snapshot.plan {
-                    Text(plan)
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(snapshot.provider.tint.opacity(0.2), in: Capsule())
-                        .foregroundStyle(snapshot.provider.tint)
+    private var header: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("사용량")
+                    .font(.system(size: 30, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                TimelineView(.periodic(from: Date(), by: 30)) { context in
+                    Text(summary(now: context.date))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.text3)
                 }
-                Spacer()
-                Text(snapshot.fetchedAt, style: .time)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
-            if let session = snapshot.session {
-                WindowRow(title: "5시간 세션", window: session, tint: snapshot.provider.tint)
+            Spacer()
+            Button {
+                Task { await model.refresh() }
+            } label: {
+                ZStack {
+                    Circle().fill(Theme.control)
+                    if model.isRefreshing {
+                        ProgressView().tint(Theme.text)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.text)
+                    }
+                }
+                .frame(width: 44, height: 44)
             }
-            if let weekly = snapshot.weekly {
-                WindowRow(title: "주간 한도", window: weekly, tint: snapshot.provider.tint.opacity(0.6))
-            }
-            if let session = snapshot.session,
-               let hit = Forecast.limitHitDate(window: session, windowLength: Self.sessionLength, now: snapshot.fetchedAt) {
-                Text("지금 속도면 \(hit.formatted(date: .omitted, time: .shortened))에 세션 한도 도달")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("새로고침")
         }
-        .padding(.vertical, 6)
+        .padding(.bottom, 4)
+    }
+
+    private func summary(now: Date) -> String {
+        let count = "\(model.snapshots.count)개 서비스"
+        if model.isShowingSampleData { return "\(count), 예시 값" }
+        guard let latest = model.snapshots.map({ $0.fetchedAt }).max() else { return count }
+        return "\(count), \(UsageText.updated(latest, now: now))"
     }
 }
 
-private struct WindowRow: View {
-    let title: String
-    let window: LimitWindow
-    let tint: Color
+private struct ServiceCard: View {
+    let snapshot: UsageSnapshot
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(title).font(.caption)
-                Spacer()
-                if let reset = window.resetsAt, reset > Date() {
-                    Text("초기화 \(reset.formatted(.relative(presentation: .numeric)))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    ProviderBadge(provider: snapshot.provider, size: 32)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(snapshot.provider.displayName)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.text)
+                        if let plan = snapshot.plan {
+                            Text(plan)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(snapshot.provider.tint)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Theme.cardBorder, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                    }
+                    Spacer()
+                    Text(UsageText.percent(snapshot.session))
+                        .font(.system(size: 24, weight: .heavy))
+                        .foregroundStyle(snapshot.provider.tint)
                 }
-                Text("\(window.usedPercent)%").font(.caption.bold())
+
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("5시간 세션")
+                        Spacer()
+                        Text(UsageText.resetLong(snapshot.session?.resetsAt))
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text2)
+                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
+                }
+
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("주간 한도 \(UsageText.percent(snapshot.weekly))")
+                        Spacer()
+                        Text(UsageText.resetLong(snapshot.weekly?.resetsAt))
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text2)
+                    UsageBar(fraction: snapshot.weekly?.usedFraction ?? 0, tint: Theme.text4, height: 6)
+                }
+
+                if let warning = UsageText.forecastWarning(snapshot) {
+                    WarnBanner(text: warning)
+                }
             }
-            ProgressView(value: window.usedFraction).tint(tint)
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

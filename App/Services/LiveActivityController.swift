@@ -11,7 +11,7 @@ enum LiveActivityController {
     static func contentState(snapshots: [UsageSnapshot], config: IslandConfig) -> UsageActivityAttributes.ContentState? {
         guard let leading = slotState(config.leading, in: snapshots),
               let trailing = slotState(config.trailing, in: snapshots) else { return nil }
-        return .init(leading: leading, trailing: trailing, updatedAt: Date())
+        return .init(leading: leading, trailing: trailing, updatedAt: Date(), mode: config.valueMode)
     }
 
     @discardableResult

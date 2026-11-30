@@ -1,0 +1,138 @@
+import Foundation
+
+/// 차트 한 칸. 기간을 같은 길이로 나눈 구간.
+public struct UsageBucket: Hashable, Sendable {
+    public var start: Date
+    /// 구간 안 세션 사용률 최고치.
+    public var sessionPeak: Double?
+    /// 구간 안 마지막 주간 사용률.
+    public var weekly: Double?
+    /// 구간 안에서 세션 한도가 초기화됨.
+    public var sessionReset: Bool
+    /// 구간 안에서 주간 한도가 초기화됨.
+    public var weeklyReset: Bool
+}
+
+/// 기간 요약.
+public struct UsageInsights: Hashable, Sendable {
+    /// 세션 한도에 도달한 횟수.
+    public var limitHits: Int
+    /// 세션 최고치가 90% 이상인 날 수.
+    public var heavyDays: Int
+    /// 세션 최고치가 25% 미만인 날 수.
+    public var lightDays: Int
+    public var averageSession: Double?
+    public var averageWeekly: Double?
+    /// 기록이 있는 날 수.
+    public var activeDays: Int
+}
+
+/// 사용 기록 계산. 분석 화면의 재료.
+public enum UsageAnalytics {
+    /// 초기화로 보는 사용률 하락 폭.
+    static let resetDrop = 0.2
+
+    public static func buckets(_ samples: [UsageSample], from start: Date, to end: Date, count: Int) -> [UsageBucket] {
+        guard count > 0, end > start else { return [] }
+        let step = end.timeIntervalSince(start) / Double(count)
+        var result: [UsageBucket] = []
+        result.reserveCapacity(count)
+        for index in 0..<count {
+            result.append(UsageBucket(
+                start: start.addingTimeInterval(Double(index) * step),
+                sessionPeak: nil, weekly: nil, sessionReset: false, weeklyReset: false
+            ))
+        }
+
+        var previous: UsageSample?
+        for sample in samples.sorted(by: { $0.date < $1.date }) {
+            if sample.date >= start && sample.date <= end {
+                let index = min(count - 1, max(0, Int(sample.date.timeIntervalSince(start) / step)))
+                if let session = sample.session {
+                    result[index].sessionPeak = max(result[index].sessionPeak ?? 0, session)
+                }
+                if let weekly = sample.weekly {
+                    result[index].weekly = weekly
+                }
+                if let before = previous {
+                    if let a = before.session, let b = sample.session, a - b > resetDrop {
+                        result[index].sessionReset = true
+                    }
+                    if let a = before.weekly, let b = sample.weekly, a - b > resetDrop {
+                        result[index].weeklyReset = true
+                    }
+                }
+            }
+            previous = sample
+        }
+        return result
+    }
+
+    /// 날짜별 세션 최고치. 키는 그날 0시.
+    public static func dailyPeaks(_ samples: [UsageSample], calendar: Calendar = .current) -> [Date: Double] {
+        var result: [Date: Double] = [:]
+        for sample in samples {
+            guard let session = sample.session else { continue }
+            let day = calendar.startOfDay(for: sample.date)
+            result[day] = max(result[day] ?? 0, session)
+        }
+        return result
+    }
+
+    public static func insights(_ samples: [UsageSample], calendar: Calendar = .current) -> UsageInsights {
+        let sorted = samples.sorted { $0.date < $1.date }
+        var hits = 0
+        var wasAtLimit = false
+        for sample in sorted {
+            let atLimit = (sample.session ?? 0) >= 0.995
+            if atLimit && !wasAtLimit { hits += 1 }
+            wasAtLimit = atLimit
+        }
+        let peaks = dailyPeaks(sorted, calendar: calendar)
+        let sessions = sorted.compactMap { $0.session }
+        let weeklies = sorted.compactMap { $0.weekly }
+        return UsageInsights(
+            limitHits: hits,
+            heavyDays: peaks.values.filter { $0 >= 0.9 }.count,
+            lightDays: peaks.values.filter { $0 < 0.25 }.count,
+            averageSession: average(sessions),
+            averageWeekly: average(weeklies),
+            activeDays: peaks.count
+        )
+    }
+
+    static func average(_ values: [Double]) -> Double? {
+        values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+    }
+
+    /// 서비스 연결 전 화면 확인용 예시 기록. 1시간 간격.
+    public static func sampleHistory(_ provider: Provider, now: Date = Date(), days: Int = 90) -> [UsageSample] {
+        let intensity: Double
+        switch provider {
+        case .claude: intensity = 1.0
+        case .chatgpt: intensity = 0.6
+        case .gemini: intensity = 0.3
+        }
+        let current = UsageSnapshot.sample(provider, now: now)
+        let hours = max(1, days) * 24
+        var result: [UsageSample] = []
+        result.reserveCapacity(hours + 1)
+        for back in stride(from: hours, through: 1, by: -1) {
+            let date = now.addingTimeInterval(-Double(back) * 3600)
+            let hourIndex = max(0, Int(date.timeIntervalSince1970 / 3600))
+            let dayIndex = hourIndex / 24
+            let dayFactor = 0.25 + 0.75 * abs(sin(Double(dayIndex) * 1.7 + intensity * 3))
+            let sessionPhase = Double(hourIndex % 5) / 4
+            let session = min(1, sessionPhase * dayFactor * intensity * 1.25)
+            let weekPhase = Double(hourIndex % 168) / 167
+            let weekly = min(1, weekPhase * 0.75 * intensity)
+            result.append(UsageSample(date: date, session: session, weekly: weekly))
+        }
+        result.append(UsageSample(
+            date: now,
+            session: current.session?.usedFraction,
+            weekly: current.weekly?.usedFraction
+        ))
+        return result
+    }
+}

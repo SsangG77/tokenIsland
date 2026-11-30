@@ -1,14 +1,27 @@
 import Foundation
 
+/// 다이나믹 아일랜드에 보여 줄 값.
+public enum IslandValueMode: String, Codable, Sendable, CaseIterable {
+    /// 사용률 %.
+    case percent
+    /// 초기화까지 남은 시간.
+    case remaining
+}
+
 /// 다이나믹 아일랜드 양쪽 구성.
 public struct IslandConfig: Codable, Hashable, Sendable {
     public var leading: IslandSlot
     public var trailing: IslandSlot
+    /// 표시 값. 예전 저장 값에는 없어서 nil일 수 있음.
+    public var mode: IslandValueMode?
 
-    public init(leading: IslandSlot, trailing: IslandSlot) {
+    public init(leading: IslandSlot, trailing: IslandSlot, mode: IslandValueMode? = nil) {
         self.leading = leading
         self.trailing = trailing
+        self.mode = mode
     }
+
+    public var valueMode: IslandValueMode { mode ?? .percent }
 
     /// 기본값: 왼쪽 Claude 세션, 오른쪽 Claude 주간.
     public static let `default` = IslandConfig(
