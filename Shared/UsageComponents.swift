@@ -14,7 +14,7 @@ struct RingGauge: View {
                 .stroke(track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: CGFloat(min(max(fraction, 0), 1)))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                 .rotationEffect(.degrees(-90))
         }
         .padding(lineWidth / 2)
@@ -39,7 +39,7 @@ struct UsageBar: View {
             let step = size.width / (CGFloat(count) - 1.0 / 3.0)
             let segmentWidth = step * 2.0 / 3.0
             let filled = Self.filledCount(fraction: fraction, count: count)
-            let radius = min(1.5, segmentWidth / 3)
+            let radius: CGFloat = 0
             for index in 0..<count {
                 let rect = CGRect(x: CGFloat(index) * step, y: 0, width: segmentWidth, height: size.height)
                 let path = Path(roundedRect: rect, cornerRadius: radius)
@@ -73,7 +73,11 @@ struct ProviderBadge: View {
         ProviderLogo(provider: provider, size: size * 0.62)
             .foregroundStyle(Color.black)
             .frame(width: size, height: size)
-            .background(provider.tint, in: RoundedRectangle(cornerRadius: size * 0.31, style: .continuous))
+            .background(provider.tint, in: RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
+                    .strokeBorder(Theme.ink, lineWidth: size >= 28 ? 2 : 1.5)
+            )
             .accessibilityLabel(provider.displayName)
     }
 }

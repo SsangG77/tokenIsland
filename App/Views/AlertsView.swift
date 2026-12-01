@@ -14,7 +14,7 @@ struct AlertsView: View {
                 kindSection
                 providerSection
                 Text("알림은 앱이 사용량을 갱신할 때 확인함. 서버 푸시 연결 전에는 앱을 열어야 갱신됨.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text4)
             }
             .padding(.horizontal, 20)
@@ -45,7 +45,7 @@ struct AlertsView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(Theme.text)
                     }
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .medium))
                     Slider(value: thresholdValue, in: 50...100, step: 5)
                         .tint(Theme.text)
                         .accessibilityLabel("대표 한도 사용률 알림 기준")
@@ -56,11 +56,11 @@ struct AlertsView: View {
                                 model.alerts.threshold = preset
                             } label: {
                                 Text("\(preset)%")
-                                    .font(.system(size: 12, weight: isOn ? .bold : .regular))
-                                    .foregroundStyle(isOn ? Theme.background : Theme.text)
+                                    .font(.system(size: 12, weight: .heavy))
+                                    .foregroundStyle(Theme.ink)
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 32)
-                                    .background(isOn ? Theme.text : Theme.cardBorder, in: Capsule())
+                                    .brutalPanel(fill: isOn ? Theme.accent : Theme.card, radius: 4, shadow: isOn ? 2 : 0, border: 2)
                             }
                             .buttonStyle(.plain)
                         }
@@ -75,20 +75,16 @@ struct AlertsView: View {
             SectionLabel(text: "알림 종류")
             VStack(spacing: 0) {
                 AlertRow(title: "임계값 도달", detail: "설정한 사용률을 넘으면 알림", isPro: false, isOn: thresholdEnabled)
-                Divider().overlay(Theme.cardBorder)
+                Rectangle().fill(Theme.ink).frame(height: 2)
                 AlertRow(title: "한도 초기화", detail: "대표 한도가 다시 차면 알림", isPro: false, isOn: resetEnabled)
-                Divider().overlay(Theme.cardBorder)
+                Rectangle().fill(Theme.ink).frame(height: 2)
                 AlertRow(title: "한도 도달 예측", detail: "준비 중. 지금 속도면 30분 안에 소진될 때", isPro: true, isOn: .constant(false))
                     .disabled(true)
-                Divider().overlay(Theme.cardBorder)
+                Rectangle().fill(Theme.ink).frame(height: 2)
                 AlertRow(title: "주간 리포트", detail: "준비 중. 매주 월요일 오전 9시", isPro: true, isOn: .constant(false))
                     .disabled(true)
             }
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Theme.cardBorder, lineWidth: 1)
-            )
+            .brutalPanel()
         }
     }
 
@@ -108,7 +104,7 @@ struct AlertsView: View {
                             Text(isOn ? "켜짐" : "꺼짐")
                                 .foregroundStyle(isOn ? provider.tint : Theme.text4)
                         }
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 14, weight: .heavy))
                         .padding(.horizontal, 16)
                         .frame(height: 48)
                         .contentShape(Rectangle())
@@ -121,11 +117,7 @@ struct AlertsView: View {
                     }
                 }
             }
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Theme.cardBorder, lineWidth: 1)
-            )
+            .brutalPanel()
         }
     }
 
@@ -175,24 +167,24 @@ private struct AlertRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 15))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.text)
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
             Spacer(minLength: 8)
             if isPro {
                 Text("PRO")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xC9B8FF))
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(Color(hex: 0x2B2440), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .brutalPanel(fill: Color(hex: 0xD0BFFF), radius: 4, shadow: 0, border: 2)
             }
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
-                .tint(Provider.chatgpt.tint)
+                .tint(Theme.ink)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)

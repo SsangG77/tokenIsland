@@ -1,14 +1,13 @@
 import SwiftUI
 import TokenIslandKit
 
-/// 시안의 카드. 어두운 배경에 얇은 테두리.
+/// 카드. 흰 바탕, 굵은 검정 테두리, 하드 섀도.
 struct Card<Content: View>: View {
-    private let radius: CGFloat
     private let padding: CGFloat
     private let content: Content
 
+    /// `radius`는 예전 호출과 맞추려고 받기만 함. 모서리는 `Brutal.radius`로 통일함.
     init(radius: CGFloat = 20, padding: CGFloat = 16, @ViewBuilder content: () -> Content) {
-        self.radius = radius
         self.padding = padding
         self.content = content()
     }
@@ -17,88 +16,79 @@ struct Card<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(Theme.cardBorder, lineWidth: 1)
-            )
+            .brutalPanel()
     }
 }
 
-/// 주황 경고 줄.
+/// 노란 경고 줄.
 struct WarnBanner: View {
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(Theme.warn)
+            .font(.system(size: 12, weight: .heavy))
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.warnBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .brutalPanel(fill: Theme.warnBackground, shadow: 0, border: 2)
     }
 }
 
-/// 회색 안내 줄.
+/// 안내 줄.
 struct NoticeBanner: View {
     let text: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "info.circle")
+            Image(systemName: "info.circle.fill")
             Text(text)
         }
-        .font(.system(size: 12))
-        .foregroundStyle(Theme.text3)
+        .font(.system(size: 12, weight: .bold))
+        .foregroundStyle(Theme.text2)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .brutalPanel(shadow: 0, border: 2)
     }
 }
 
-/// 화면 아래의 흰색 주 버튼.
+/// 화면 아래의 노란 주 버튼. 누르면 그림자 쪽으로 내려앉음.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 16, weight: .bold))
-            .foregroundStyle(Theme.background)
+        let pressed = configuration.isPressed
+        return configuration.label
+            .font(.system(size: 16, weight: .black))
+            .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(Theme.text, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .brutalPanel(fill: isEnabled ? Theme.accent : Theme.track, shadow: pressed ? 0 : Brutal.shadow)
+            .offset(x: pressed ? Brutal.shadow : 0, y: pressed ? Brutal.shadow : 0)
+            .opacity(isEnabled ? 1 : 0.6)
     }
 }
 
-/// 테두리로 선택을 보여 주는 선택 버튼.
+/// 선택 버튼. 고른 것은 색을 채우고 그림자를 붙임.
 struct OptionButton: View {
     let title: String
     let isOn: Bool
-    var accent: Color = Theme.text
+    var accent: Color = Theme.accent
     var fillsWhenOn = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(Theme.text)
+                .font(.system(size: 14, weight: .black))
+                .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
-                .background(
-                    isOn && fillsWhenOn ? Theme.track : Theme.card,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(isOn ? accent : Theme.track, lineWidth: 2)
-                )
+                .brutalPanel(fill: isOn ? accent : Theme.card, shadow: isOn ? 3 : 0)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -113,11 +103,11 @@ struct ScreenTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 28, weight: .heavy))
-                .foregroundStyle(Theme.text)
+                .font(.system(size: 32, weight: .black))
+                .foregroundStyle(Theme.ink)
             if let subtitle {
                 Text(subtitle)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -131,9 +121,9 @@ struct SectionLabel: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Theme.text3)
-            .padding(.leading, 4)
+            .font(.system(size: 13, weight: .black))
+            .foregroundStyle(Theme.ink)
+            .padding(.leading, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -161,8 +151,8 @@ struct ProviderTabs: View {
                 }
             }
         }
-        .padding(4)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(5)
+        .brutalPanel(shadow: 0)
     }
 
     private func tab(_ provider: Provider, fills: Bool) -> some View {
@@ -171,12 +161,16 @@ struct ProviderTabs: View {
             selection = provider
         } label: {
             Text(provider.displayName)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(isOn ? Theme.background : Theme.text2)
+                .font(.system(size: 14, weight: .black))
+                .foregroundStyle(Theme.ink)
                 .padding(.horizontal, fills ? 0 : 14)
                 .frame(maxWidth: fills ? .infinity : nil)
                 .frame(height: 40)
-                .background(isOn ? provider.tint : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(isOn ? provider.tint : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(isOn ? Theme.ink : Color.clear, lineWidth: 2)
+                )
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])

@@ -13,13 +13,13 @@ struct IslandSettingsView: View {
                 VStack(spacing: 10) {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots)
                     Text(summary)
-                        .font(.system(size: 12))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text3)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 20)
                 .padding(.bottom, 14)
-                .background(Color(hex: 0x1A1A20), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .brutalPanel(fill: Theme.accent)
 
                 SlotPicker(
                     title: "왼쪽", providers: model.visibleProviders,
@@ -32,17 +32,13 @@ struct IslandSettingsView: View {
 
                 Toggle(isOn: $model.autoStartIsland) {
                     Text("한도 70% 넘으면 자동 시작")
-                        .font(.system(size: 14))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Theme.text)
                 }
-                .tint(Provider.chatgpt.tint)
+                .tint(Theme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Theme.cardBorder, lineWidth: 1)
-                )
+                .brutalPanel()
                 .padding(.top, 6)
 
                 Button(model.isLiveActivityRunning ? "Live Activity 종료" : "Live Activity 시작") {
@@ -53,11 +49,11 @@ struct IslandSettingsView: View {
 
                 if !model.canStartLiveActivity {
                     Text("고른 서비스의 사용량이 아직 없음. 서비스를 연결하거나 다른 서비스를 선택.")
-                        .font(.system(size: 12))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                 } else if model.isShowingSampleData {
                     Text("서비스 연결 전에는 예시 값으로 시작함.")
-                        .font(.system(size: 12))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                 }
             }
@@ -88,7 +84,7 @@ private struct SlotPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13, weight: .heavy))
                 .foregroundStyle(Theme.text2)
             if providers.count <= 3 {
                 HStack(spacing: 8) {
@@ -170,7 +166,7 @@ private struct IslandPreview: View {
 
     private func value(_ slot: IslandSlot) -> some View {
         Text(valueText(slot))
-            .font(.system(size: 14, weight: .heavy))
+            .font(.system(size: 14, weight: .black))
             .foregroundStyle(slot.provider.tint)
     }
 

@@ -69,12 +69,12 @@ struct ProviderLoginSheet: View {
         case .web(let login):
             VStack(spacing: 0) {
                 Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Theme.card)
+                    .background(Theme.accent)
                 WebLoginView(login: login, captureRequest: captureRequest) { credential in
                     if let credential {
                         connect(credential)
@@ -128,7 +128,7 @@ private struct APIKeyForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(help)
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.text2)
                 SecureField("API 키", text: $key)
                     .textInputAutocapitalization(.never)
@@ -137,18 +137,14 @@ private struct APIKeyForm: View {
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 14)
                     .frame(height: 48)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Theme.cardBorder, lineWidth: 1)
-                    )
+                    .brutalPanel()
                 Button("연결") {
                     onSubmit(trimmed)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!isValid)
                 Text("키는 이 기기 Keychain에만 저장하고 \(provider.displayName) 사용량 조회에만 씀.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
             .padding(20)

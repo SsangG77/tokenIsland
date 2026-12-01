@@ -48,13 +48,13 @@ struct SettingsView: View {
                             } label: {
                                 MenuRow(icon: "bell", title: "알림", detail: alertSummary)
                             }
-                            Divider().overlay(Theme.cardBorder)
+                            Rectangle().fill(Theme.ink).frame(height: 2)
                             Button {
                                 isShowingPro = true
                             } label: {
                                 MenuRow(icon: "sparkles", title: "Pro", detail: "출시 준비 중")
                             }
-                            Divider().overlay(Theme.cardBorder)
+                            Rectangle().fill(Theme.ink).frame(height: 2)
                             NavigationLink {
                                 RawResponseListView()
                             } label: {
@@ -62,15 +62,11 @@ struct SettingsView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .stroke(Theme.cardBorder, lineWidth: 1)
-                        )
+                        .brutalPanel()
                     }
 
                     Text("TokenIsland \(appVersion)")
-                        .font(.system(size: 12))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                         .frame(maxWidth: .infinity)
                 }
@@ -142,21 +138,20 @@ private struct ServiceRow: View {
             ProviderBadge(provider: provider, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.displayName)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 16, weight: .heavy))
                     .foregroundStyle(Theme.text)
                 Text(status)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(statusColor)
             }
             Spacer(minLength: 8)
             Button(action: action) {
                 Text(buttonTitle)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(isPrimary ? Theme.background : Theme.text)
+                    .font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 16)
                     .frame(height: 44)
-                    .background(isPrimary ? Theme.text : Color.clear, in: Capsule())
-                    .overlay(Capsule().stroke(isPrimary ? Theme.text : Color(hex: 0x3A3A44), lineWidth: 1))
+                    .brutalPanel(fill: isPrimary ? Theme.accent : Theme.card, shadow: isPrimary ? 3 : 0)
             }
             .buttonStyle(.plain)
             .disabled(!isEnabled)
@@ -165,11 +160,7 @@ private struct ServiceRow: View {
         .padding(.leading, 16)
         .padding(.trailing, 14)
         .padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Theme.cardBorder, lineWidth: 1)
-        )
+        .brutalPanel()
     }
 }
 
@@ -184,9 +175,9 @@ private struct PrivacyBox: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield")
-                    .foregroundStyle(Color(hex: 0x9AB4FF))
+                    .foregroundStyle(Theme.ink)
                 Text("로그인 정보 보호")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 14, weight: .heavy))
                     .foregroundStyle(Theme.text)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -195,18 +186,14 @@ private struct PrivacyBox: View {
                         Text("•")
                         Text(line)
                     }
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text2)
                 }
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: 0x13161F), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color(hex: 0x252B3B), lineWidth: 1)
-        )
+        .brutalPanel(fill: Color(hex: 0xA5D8FF))
     }
 }
 
@@ -218,18 +205,18 @@ private struct MenuRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 16))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(Theme.text2)
                 .frame(width: 24)
             Text(title)
-                .font(.system(size: 15))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Theme.text)
             Spacer()
             Text(detail)
-                .font(.system(size: 13))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.text3)
             Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Theme.text4)
         }
         .padding(.horizontal, 16)
@@ -252,16 +239,12 @@ private struct RawResponseListView: View {
                         MenuRow(icon: "doc.text", title: provider.displayName, detail: detail(provider))
                     }
                     if provider != Provider.shown.last {
-                        Divider().overlay(Theme.cardBorder)
+                        Rectangle().fill(Theme.ink).frame(height: 2)
                     }
                 }
             }
             .buttonStyle(.plain)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Theme.cardBorder, lineWidth: 1)
-            )
+            .brutalPanel()
             .padding(20)
         }
         .background(Theme.background.ignoresSafeArea())
