@@ -24,13 +24,13 @@ struct IslandSettingsView: View {
                 // 왼쪽, 오른쪽 설정을 두 열로 나란히 둠.
                 HStack(alignment: .top, spacing: 12) {
                     SlotPicker(
-                        title: "왼쪽", providers: model.visibleProviders,
+                        title: "왼쪽", providers: Provider.shown, connected: model.connected,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
                     if model.isPro {
                         SlotPicker(
-                            title: "오른쪽", providers: model.visibleProviders,
+                            title: "오른쪽", providers: Provider.shown, connected: model.connected,
                             fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
                         )
                         .frame(maxWidth: .infinity, alignment: .top)
@@ -93,7 +93,10 @@ struct IslandSettingsView: View {
 
 private struct SlotPicker: View {
     let title: String
+    /// 목록에 보여 줄 AI. 로그인 여부와 상관없이 전부 보여 줌.
     let providers: [Provider]
+    /// 로그인된 AI. 목록에서 로그인 필요 표시에 씀.
+    let connected: Set<Provider>
     /// 쪽별 선택이 없을 때 켜진 것으로 보여 줄 값.
     let fallback: IslandValueMode
     @Binding var slot: IslandSlot
@@ -103,50 +106,123 @@ private struct SlotPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 13, weight: .heavy))
-                .foregroundStyle(Theme.text2)
-            // 열 너비가 좁아서 선택지를 세로로 쌓음.
-            VStack(spacing: 8) {
-                ForEach(providers) { provider in
-                    providerButton(provider)
+                .font(.system(size: 15, weight: .black))
+                .foregroundStyle(Theme.text)
+            heading("AI")
+            PickList {
+                ForEach(Array(providers.enumerated()), id: \.element) { index, provider in
+                    if index > 0 { PickDivider() }
+                    PickRow(
+                        title: provider.displayName,
+                        provider: provider,
+                        needsLogin: !connected.contains(provider),
+                        isOn: slot.provider == provider,
+                        accent: provider.tint
+                    ) {
+                        // 고른 서비스에 없는 한도 종류면 대표 한도로 바꿈.
+                        let kind = provider.kinds.contains(slot.kind) ? slot.kind : .session
+                        slot = IslandSlot(provider: provider, kind: kind, mode: slot.mode)
+                    }
                 }
             }
-            Text("한도 종류")
-                .font(.system(size: 12, weight: .heavy))
-                .foregroundStyle(Theme.text3)
-                .padding(.top, 4)
-            VStack(spacing: 8) {
-                ForEach(slot.provider.kinds, id: \.self) { kind in
-                    OptionButton(
-                        title: "\(slot.provider.title(kind)) (\(slot.provider.tag(kind)))",
-                        isOn: slot.kind == kind,
-                        fillsWhenOn: true
-                    ) {
+            heading("한도")
+            PickList {
+                ForEach(Array(slot.provider.kinds.enumerated()), id: \.element) { index, kind in
+                    if index > 0 { PickDivider() }
+                    PickRow(title: slot.provider.title(kind), isOn: slot.kind == kind) {
                         slot.kind = kind
                     }
                 }
             }
-            Text("표시 값")
-                .font(.system(size: 12, weight: .heavy))
-                .foregroundStyle(Theme.text3)
-                .padding(.top, 4)
-            VStack(spacing: 8) {
-                OptionButton(title: "사용률 %", isOn: mode == .percent) {
+            heading("표시 값")
+            PickList {
+                PickRow(title: "사용률 %", isOn: mode == .percent) {
                     slot.mode = .percent
                 }
-                OptionButton(title: "남은 시간", isOn: mode == .remaining) {
+                PickDivider()
+                PickRow(title: "남은 시간", isOn: mode == .remaining) {
                     slot.mode = .remaining
                 }
             }
         }
     }
 
-    private func providerButton(_ provider: Provider) -> some View {
-        OptionButton(title: provider.displayName, isOn: slot.provider == provider, accent: provider.tint) {
-            // 고른 서비스에 없는 한도 종류면 대표 한도로 바꿈.
-            let kind = provider.kinds.contains(slot.kind) ? slot.kind : .session
-            slot = IslandSlot(provider: provider, kind: kind, mode: slot.mode)
+    private func heading(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .heavy))
+            .foregroundStyle(Theme.text3)
+            .padding(.top, 4)
+    }
+}
+
+/// 선택 목록의 테두리 상자.
+private struct PickList<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
         }
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .brutalPanel(shadow: 0)
+    }
+}
+
+private struct PickDivider: View {
+    var body: some View {
+        Rectangle().fill(Theme.ink).frame(height: 2)
+    }
+}
+
+/// 선택 목록의 한 줄. 고른 줄은 색을 채우고 체크를 보여 줌.
+private struct PickRow: View {
+    let title: String
+    var provider: Provider?
+    /// 로그인 전인 AI. 자물쇠와 "로그인 필요"를 보여 줌.
+    var needsLogin = false
+    let isOn: Bool
+    var accent: Color = Theme.accent
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let provider {
+                    ProviderBadge(provider: provider, size: 22)
+                        .opacity(needsLogin ? 0.45 : 1)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundStyle(needsLogin ? Theme.text4 : Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if needsLogin {
+                        HStack(spacing: 3) {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 9, weight: .heavy))
+                            Text("로그인 필요")
+                                .font(.system(size: 10, weight: .heavy))
+                        }
+                        .foregroundStyle(Theme.warn)
+                    }
+                }
+                Spacer(minLength: 2)
+                if isOn {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .black))
+                        .foregroundStyle(Theme.ink)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .background(isOn ? accent : Theme.card)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(needsLogin ? "\(title), 로그인 필요" : title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
