@@ -246,7 +246,7 @@ private struct RectangularView: View {
                 .font(.system(size: 11, weight: .heavy))
             Text("\(snapshot.provider.displayName) \(UsageText.resetShort(snapshot.session?.resetsAt, now: now))")
                 .font(.system(size: 15, weight: .black))
-            Text("\(snapshot.provider.tag(.session)) \(UsageText.percent(snapshot.session)), \(UsageText.secondary(snapshot))")
+            Text("\(snapshot.tag(.session)) \(UsageText.percent(snapshot.session)), \(UsageText.secondary(snapshot))")
                 .font(.system(size: 11, weight: .medium))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -301,10 +301,10 @@ private struct CompareWidgetView: View {
         }
         let only = entry.snapshots[0]
         var result = [
-            CompareRow(id: "session", title: only.provider.title(.session), tint: only.provider.tint, window: only.session),
+            CompareRow(id: "session", title: only.title(.session), tint: only.provider.tint, window: only.session),
         ]
         if only.weekly != nil {
-            result.append(CompareRow(id: "weekly", title: only.provider.title(.weekly), tint: only.provider.tint, window: only.weekly))
+            result.append(CompareRow(id: "weekly", title: only.title(.weekly), tint: only.provider.tint, window: only.weekly))
         }
         return result
     }

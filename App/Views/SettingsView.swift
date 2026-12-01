@@ -1,13 +1,17 @@
 import SwiftUI
 import TokenIslandKit
-import UIKit
 
-/// 설정: 서비스 연결, 알림, Pro, 확인용 화면.
+/// 설정: 서비스 연결, 알림, Pro.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var loginProvider: Provider?
     @State private var disconnectProvider: Provider?
     @State private var isShowingPro = false
+    @State private var versionTaps = 0
+    @State private var isAskingCode = false
+    @State private var isAskingDeveloperOff = false
+    @State private var isCodeWrong = false
+    @State private var code = ""
 
     var body: some View {
         NavigationStack {
@@ -31,8 +35,11 @@ struct SettingsView: View {
                             ) {
                                 if isOn {
                                     disconnectProvider = provider
-                                } else {
+                                } else if model.canConnect(provider) {
                                     loginProvider = provider
+                                } else {
+                                    // 무료 연결 수를 넘으면 바로 페이월을 띄움.
+                                    isShowingPro = true
                                 }
                             }
                         }
@@ -52,23 +59,20 @@ struct SettingsView: View {
                             Button {
                                 isShowingPro = true
                             } label: {
-                                MenuRow(icon: "sparkles", title: "Pro", detail: "출시 준비 중")
-                            }
-                            Rectangle().fill(Theme.ink).frame(height: 2)
-                            NavigationLink {
-                                RawResponseListView()
-                            } label: {
-                                MenuRow(icon: "doc.text.magnifyingglass", title: "사용량 응답 원문", detail: "확인용")
+                                MenuRow(icon: "sparkles", title: "Pro", detail: model.isPro ? "사용 중" : "무료 사용 중")
                             }
                         }
                         .buttonStyle(.plain)
                         .brutalPanel()
                     }
 
-                    Text("TokenIsland \(appVersion)")
+                    Text(model.isDeveloperMode ? "TokenIsland \(appVersion), 개발자 모드" : "TokenIsland \(appVersion)")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                        .onTapGesture { versionTapped() }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -81,6 +85,23 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $isShowingPro) {
                 ProView()
+            }
+            .alert("개발자 모드", isPresented: $isAskingCode) {
+                SecureField("숫자 비밀번호", text: $code)
+                    .keyboardType(.numberPad)
+                Button("확인") { submitCode() }
+                Button("취소", role: .cancel) { code = "" }
+            } message: {
+                Text("숫자 비밀번호 입력.")
+            }
+            .alert("비밀번호가 맞지 않음", isPresented: $isCodeWrong) {
+                Button("확인", role: .cancel) {}
+            }
+            .alert("개발자 모드를 끔", isPresented: $isAskingDeveloperOff) {
+                Button("끄기", role: .destructive) { model.turnOffDeveloperMode() }
+                Button("취소", role: .cancel) {}
+            } message: {
+                Text("유료 기능이 다시 잠김.")
             }
             .confirmationDialog(
                 "\(disconnectProvider?.displayName ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
@@ -95,6 +116,30 @@ struct SettingsView: View {
                     disconnectProvider = nil
                 }
             }
+        }
+    }
+
+    /// 버전 문구를 5번 누르면 개발자 모드 입력을 엶. TestFlight 빌드에서만 동작함.
+    private func versionTapped() {
+        guard BuildChannel.isTestFlight else { return }
+        versionTaps += 1
+        guard versionTaps >= 5 else { return }
+        versionTaps = 0
+        if model.isDeveloperMode {
+            isAskingDeveloperOff = true
+        } else {
+            code = ""
+            isAskingCode = true
+        }
+    }
+
+    private func submitCode() {
+        // 숫자만 받음.
+        let digits = code.filter { $0.isASCII && $0.isNumber }
+        let isValid = !code.isEmpty && digits == code
+        code = ""
+        if !(isValid && model.unlockDeveloperMode(code: digits)) {
+            isCodeWrong = true
         }
     }
 
@@ -222,71 +267,5 @@ private struct MenuRow: View {
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
         .contentShape(Rectangle())
-    }
-}
-
-/// 응답 원문을 볼 서비스를 고르는 화면.
-private struct RawResponseListView: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Provider.shown) { provider in
-                    NavigationLink {
-                        RawResponseView(provider: provider, text: model.lastResponses[provider], error: model.errors[provider])
-                    } label: {
-                        MenuRow(icon: "doc.text", title: provider.displayName, detail: detail(provider))
-                    }
-                    if provider != Provider.shown.last {
-                        Rectangle().fill(Theme.ink).frame(height: 2)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .brutalPanel()
-            .padding(20)
-        }
-        .background(Theme.background.ignoresSafeArea())
-        .navigationTitle("응답 원문")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.background, for: .navigationBar)
-    }
-
-    private func detail(_ provider: Provider) -> String {
-        guard model.isConnected(provider) else { return "연결 전" }
-        if model.errors[provider] != nil { return "오류" }
-        return model.lastResponses[provider] == nil ? "응답 없음" : "응답 있음"
-    }
-}
-
-/// 실제 계정 응답의 필드를 확인하는 화면. 사용량 수치와 플랜 정보가 들어 있음.
-private struct RawResponseView: View {
-    let provider: Provider
-    let text: String?
-    let error: String?
-
-    var body: some View {
-        ScrollView {
-            if let error {
-                WarnBanner(text: error)
-                    .padding([.horizontal, .top])
-            }
-            Text(text ?? "아직 응답 없음. \(provider.displayName)를 연결하고 사용량 탭에서 새로고침.")
-                .font(.system(.footnote, design: .monospaced))
-                .foregroundStyle(Theme.text2)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-        }
-        .background(Theme.background.ignoresSafeArea())
-        .navigationTitle(provider.displayName)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.background, for: .navigationBar)
-        .toolbar {
-            if let text {
-                Button("복사") { UIPasteboard.general.string = text }
-            }
-        }
     }
 }

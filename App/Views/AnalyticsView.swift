@@ -7,6 +7,7 @@ struct AnalyticsView: View {
     @State private var provider = Provider.claude
     @State private var period = HistoryPeriod.day
     @State private var loginProvider: Provider?
+    @State private var isShowingPro = false
 
     var body: some View {
         ScrollView {
@@ -25,6 +26,9 @@ struct AnalyticsView: View {
         .background(Theme.background.ignoresSafeArea())
         .sheet(item: $loginProvider) { provider in
             ProviderLoginSheet(provider: provider)
+        }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
         }
     }
 
@@ -57,12 +61,22 @@ struct AnalyticsView: View {
                 HistorySection(provider: target, history: sample, period: $period, now: now)
                 ActivitySection(provider: target, history: sample, now: now)
             }
-            .loginLock(alignment: .top, topPadding: 110) { loginProvider = target }
+            .loginLock(alignment: .top, topPadding: 110) {
+                // 무료 연결 수를 넘으면 바로 페이월을 띄움.
+                if model.canConnect(target) {
+                    loginProvider = target
+                } else {
+                    isShowingPro = true
+                }
+            }
         } else if let snapshot = model.snapshot(for: provider), history.count >= 2 {
             CurrentSessionSection(snapshot: snapshot, history: history, now: now)
-            HistorySection(provider: provider, history: history, period: $period, now: now)
+            // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
+            HistorySection(provider: provider, history: history, period: $period, now: now, onPro: { isShowingPro = true })
             ActivitySection(provider: provider, history: history, now: now)
+                .proLock(!model.isPro, title: "Pro로 22주 활동 보기") { isShowingPro = true }
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
+                .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
         } else {
             NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
         }
@@ -95,6 +109,14 @@ enum HistoryPeriod: String, CaseIterable, Identifiable {
     case quarter = "90d"
 
     var id: String { rawValue }
+
+    /// 무료에서 볼 수 있는 기간. 3일까지.
+    var isFree: Bool {
+        switch self {
+        case .halfDay, .day, .threeDays: true
+        default: false
+        }
+    }
 
     var length: TimeInterval {
         switch self {
@@ -223,16 +245,16 @@ private struct CurrentSessionSection: View {
 
     var body: some View {
         SectionCard {
-            SectionHeading(title: snapshot.provider.title(.session), detail: resetText)
+            SectionHeading(title: snapshot.title(.session), detail: resetText)
             Canvas { context, size in
                 draw(&context, size: size)
             }
             .frame(height: 200)
             .accessibilityLabel("현재 세션과 주간 사용률 추이, 재설정까지 예측 포함")
             HStack(spacing: 16) {
-                LegendItem(color: snapshot.provider.tint, text: snapshot.provider.tag(.session))
+                LegendItem(color: snapshot.provider.tint, text: snapshot.tag(.session))
                 if snapshot.provider.kinds.contains(.weekly) {
-                    LegendItem(color: Theme.weeklyLine, text: snapshot.provider.tag(.weekly))
+                    LegendItem(color: Theme.weeklyLine, text: snapshot.tag(.weekly))
                 }
                 LegendItem(color: Theme.text4, text: "점선은 예측")
             }
@@ -360,6 +382,9 @@ private struct HistorySection: View {
     let history: [UsageSample]
     @Binding var period: HistoryPeriod
     let now: Date
+    /// 잠긴 기간의 Pro 버튼을 눌렀을 때.
+    var onPro: () -> Void = {}
+    @EnvironmentObject private var model: AppModel
 
     private let bucketCount = 24
 
@@ -368,6 +393,11 @@ private struct HistorySection: View {
         SectionCard {
             SectionHeading(title: "사용 기록")
             periodTabs
+            if !model.isPro {
+                Text("무료는 최근 3일까지 표시함. 7d부터는 Pro에서 전체가 보임.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text3)
+            }
             Canvas { context, size in
                 draw(&context, size: size, buckets: buckets)
             }
@@ -376,6 +406,7 @@ private struct HistorySection: View {
                 resetMarks(buckets)
             }
             .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간, 아래 표시는 초기화 시점")
+            .proLock(!model.isPro && !period.isFree, title: "Pro로 \(period.rawValue) 기록 보기", action: onPro)
             HStack(spacing: 14) {
                 LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
                 if provider.kinds.contains(.weekly) {
@@ -396,6 +427,7 @@ private struct HistorySection: View {
         HStack(spacing: 0) {
             ForEach(HistoryPeriod.allCases) { item in
                 let isOn = item == period
+                let isLocked = !model.isPro && !item.isFree
                 Button {
                     period = item
                 } label: {
@@ -411,6 +443,7 @@ private struct HistorySection: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .opacity(isLocked ? 0.6 : 1)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

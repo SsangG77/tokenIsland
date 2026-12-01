@@ -10,8 +10,8 @@ enum UsageText {
 
     /// 두 번째 한도 문구. 예: "7d 41%". 두 번째 한도가 없는 서비스는 대표 한도 이름.
     static func secondary(_ snapshot: UsageSnapshot) -> String {
-        guard let weekly = snapshot.weekly else { return snapshot.provider.title(.session) }
-        return "\(snapshot.provider.tag(.weekly)) \(weekly.usedPercent)%"
+        guard let weekly = snapshot.weekly else { return snapshot.title(.session) }
+        return "\(snapshot.tag(.weekly)) \(weekly.usedPercent)%"
     }
 
     /// 짧은 남은 시간. 예: "1:12", "3일".

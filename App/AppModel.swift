@@ -10,9 +10,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var isRefreshing = false
     /// 서비스별 마지막 조회 오류.
     @Published private(set) var errors: [Provider: String] = [:]
-    /// 서비스별 마지막 사용량 응답 원문. 필드 확인 화면에서 보여 줌.
-    @Published private(set) var lastResponses: [Provider: String] = [:]
     @Published private(set) var isLiveActivityRunning = LiveActivityController.isRunning
+    /// 개발자 모드. TestFlight 빌드에서만 켤 수 있고, 켜면 유료 기능을 모두 씀.
+    @Published private(set) var isDeveloperMode: Bool
     /// 알림 권한이 거부됨. 알림 화면에서 안내함.
     @Published var isNotificationDenied = false
 
@@ -20,7 +20,7 @@ final class AppModel: ObservableObject {
         didSet {
             guard islandConfig != oldValue else { return }
             store.islandConfig = islandConfig
-            Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig) }
+            Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
         }
     }
 
@@ -40,6 +40,9 @@ final class AppModel: ObservableObject {
     }
 
     static let autoStartLevel = 0.7
+    /// 무료에서 연결할 수 있는 서비스 수.
+    static let freeConnectionLimit = 2
+    private static let developerKey = "developer.mode.v1"
     private static let autoStartKey = "island.autoStart.v1"
 
     private let store = SharedStore.make()
@@ -48,10 +51,36 @@ final class AppModel: ObservableObject {
         CredentialStore.migrateLegacyClaude()
         let linked = Set(Provider.shown.filter { CredentialStore.load($0) != nil })
         connected = linked
+        isDeveloperMode = BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
         alerts = AlertSettings.load()
         snapshots = linked.isEmpty ? Self.sampleSnapshots() : store.snapshots().filter { linked.contains($0.provider) }
+    }
+
+    /// 유료 기능을 쓸 수 있는지. 결제를 붙이면 구매 상태도 여기서 봄.
+    var isPro: Bool { isDeveloperMode }
+
+    /// 이 서비스를 새로 연결할 수 있는지. 무료는 2개까지.
+    func canConnect(_ provider: Provider) -> Bool {
+        isPro || connected.contains(provider) || connected.count < Self.freeConnectionLimit
+    }
+
+    /// 비밀번호가 맞으면 개발자 모드를 켬. TestFlight 빌드가 아니면 항상 false.
+    func unlockDeveloperMode(code: String) -> Bool {
+        guard BuildChannel.isTestFlight, DeveloperGate.matches(code) else { return false }
+        setDeveloperMode(true)
+        return true
+    }
+
+    func turnOffDeveloperMode() {
+        setDeveloperMode(false)
+    }
+
+    private func setDeveloperMode(_ isOn: Bool) {
+        isDeveloperMode = isOn
+        UserDefaults.standard.set(isOn, forKey: Self.developerKey)
+        Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
     }
 
     /// 연결된 서비스가 없으면 화면 확인용 예시 값을 보여 줌.
@@ -80,6 +109,7 @@ final class AppModel: ObservableObject {
         if isShowingSampleData {
             return UsageAnalytics.sampleHistory(provider)
         }
+        // 무료의 3일 제한은 화면에서 흐리게 가려서 적용함. 기록은 전부 넘김.
         return store.history(for: provider)
     }
 
@@ -120,7 +150,7 @@ final class AppModel: ObservableObject {
         snapshots = store.snapshots().filter { connected.contains($0.provider) }
 
         WidgetCenter.shared.reloadAllTimelines()
-        await LiveActivityController.update(snapshots: snapshots, config: islandConfig)
+        await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro)
         await autoStartIfNeeded()
     }
 
@@ -131,13 +161,10 @@ final class AppModel: ObservableObject {
         case .success(let result):
             let previous = store.snapshots().first { $0.provider == provider }
             store.save(result.snapshot)
-            lastResponses[provider] = String(data: result.raw, encoding: .utf8)
             errors[provider] = nil
             notifyIfNeeded(previous: previous, current: result.snapshot)
         case .failure(let error):
             if let failure = error as? FetchFailure {
-                // 해석에 실패한 응답도 확인 화면에서 볼 수 있게 남김.
-                lastResponses[provider] = String(decoding: failure.raw.prefix(20_000), as: UTF8.self)
                 errors[provider] = Self.message(for: failure.underlying, provider: provider)
             } else {
                 errors[provider] = Self.message(for: error, provider: provider)
@@ -147,7 +174,7 @@ final class AppModel: ObservableObject {
 
     /// 로그인으로 얻은 연결 값을 저장하고 바로 조회함. 저장하지 못하면 false.
     func connect(_ provider: Provider, credential: ProviderCredential) async -> Bool {
-        guard CredentialStore.save(credential, for: provider) else { return false }
+        guard canConnect(provider), CredentialStore.save(credential, for: provider) else { return false }
         if connected.isEmpty { snapshots = [] }
         connected.insert(provider)
         errors[provider] = nil
@@ -161,7 +188,6 @@ final class AppModel: ObservableObject {
         store.removeHistory(for: provider)
         UsageNotifications.cancelReset(provider: provider)
         connected.remove(provider)
-        lastResponses[provider] = nil
         errors[provider] = nil
         snapshots = connected.isEmpty
             ? Self.sampleSnapshots()
@@ -173,13 +199,13 @@ final class AppModel: ObservableObject {
         if LiveActivityController.isRunning {
             await LiveActivityController.end()
         } else {
-            await LiveActivityController.start(snapshots: snapshots, config: islandConfig)
+            await LiveActivityController.start(snapshots: snapshots, config: islandConfig, single: !isPro)
         }
         isLiveActivityRunning = LiveActivityController.isRunning
     }
 
     var canStartLiveActivity: Bool {
-        LiveActivityController.contentState(snapshots: snapshots, config: islandConfig) != nil
+        LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro) != nil
     }
 
     /// 알림을 켤 때 권한을 요청함. 거부되면 알림 설정을 다시 끔.
@@ -196,10 +222,10 @@ final class AppModel: ObservableObject {
 
     private func autoStartIfNeeded() async {
         guard autoStartIsland, !connected.isEmpty, !LiveActivityController.isRunning,
-              let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig) else { return }
+              let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro) else { return }
         let highest = max(state.leading.window.usedFraction, state.trailing.window.usedFraction)
         guard highest >= Self.autoStartLevel else { return }
-        await LiveActivityController.start(snapshots: snapshots, config: islandConfig)
+        await LiveActivityController.start(snapshots: snapshots, config: islandConfig, single: !isPro)
         isLiveActivityRunning = LiveActivityController.isRunning
     }
 
@@ -229,7 +255,7 @@ final class AppModel: ObservableObject {
         case UsageError.http(let status):
             return "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 쪽 차단일 수 있음."
         case UsageError.unexpectedResponse:
-            return "\(name) 응답 형식이 예상과 다름. 설정의 응답 원문 화면 참고."
+            return "\(name) 응답 형식이 예상과 다름."
         case UsageError.noQuota:
             return "\(name) 계정에 표시할 한도가 없음."
         default:

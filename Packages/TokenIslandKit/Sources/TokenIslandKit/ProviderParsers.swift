@@ -86,9 +86,25 @@ public enum ChatGPTUsageParser {
             }
         }
         guard session != nil || weekly != nil else { throw UsageError.noQuota }
+
+        // 모델별 한도와 코드 리뷰 한도. 응답에 있을 때만 추가함.
+        var extras: [ExtraWindow] = []
+        for entry in root["additional_rate_limits"] as? [Any] ?? [] {
+            guard let item = JSONRead.dict(entry), let rate = JSONRead.dict(item["rate_limit"]) else { continue }
+            let name = JSONRead.string(item["limit_name"]) ?? JSONRead.string(item["metered_feature"]) ?? "추가 한도"
+            for key in ["primary_window", "secondary_window"] {
+                guard let extra = window(rate[key], now: now) else { continue }
+                let span = extra.length.flatMap { LimitSpan.title($0) } ?? (key == "primary_window" ? "한도" : "두 번째 한도")
+                extras.append(ExtraWindow(name: "\(name) \(span)", window: extra))
+            }
+        }
+        if let review = JSONRead.dict(root["code_review_rate_limit"]),
+           let extra = window(review["primary_window"], now: now) {
+            extras.append(ExtraWindow(name: "코드 리뷰", window: extra))
+        }
         return UsageSnapshot(
             provider: .chatgpt, plan: JSONRead.planName(root["plan_type"]),
-            session: session, weekly: weekly, fetchedAt: now
+            session: session, weekly: weekly, fetchedAt: now, extras: extras.isEmpty ? nil : extras
         )
     }
 
@@ -130,8 +146,31 @@ public enum GeminiUsageParser {
         let session = window("GXU_FIVE_HOURLY")
         let weekly = window("GXU_WEEKLY")
         guard session != nil || weekly != nil else { throw UsageError.noQuota }
+
+        // 5시간, 주간 외의 한도 묶음. 응답에 있을 때만 추가함.
+        var extras: [ExtraWindow] = []
+        for pool in pools.compactMap({ JSONRead.dict($0) }) {
+            guard let type = JSONRead.string(pool["poolType"]), type != "GXU_FIVE_HOURLY", type != "GXU_WEEKLY",
+                  let used = JSONRead.number(pool["percentageUsed"]), used >= 0 else { continue }
+            let reset = JSONRead.isoDate(JSONRead.dict(pool["gxu"])?["windowRefreshesAt"])
+            extras.append(ExtraWindow(name: poolName(type), window: LimitWindow(usedFraction: used, resetsAt: reset)))
+        }
         let plan: String? = JSONRead.string(usage["subscriptionTier"]) == "TIER1" ? "Pro" : nil
-        return UsageSnapshot(provider: .gemini, plan: plan, session: session, weekly: weekly, fetchedAt: now)
+        return UsageSnapshot(
+            provider: .gemini, plan: plan, session: session, weekly: weekly, fetchedAt: now,
+            extras: extras.isEmpty ? nil : extras
+        )
+    }
+
+    /// 한도 묶음 이름. 예: "GXU_DAILY" -> "일일 한도".
+    static func poolName(_ type: String) -> String {
+        let key = type.hasPrefix("GXU_") ? String(type.dropFirst(4)) : type
+        switch key {
+        case "HOURLY": return "시간 한도"
+        case "DAILY": return "일일 한도"
+        case "MONTHLY": return "월 한도"
+        default: return key.replacingOccurrences(of: "_", with: " ").capitalized
+        }
     }
 }
 

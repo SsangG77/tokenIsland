@@ -13,6 +13,7 @@ struct ProviderLoginSheet: View {
     @State private var isShowingManualEntry = false
     @State private var failureMessage: String?
     @State private var captureRequest = 0
+    @State private var isShowingPro = false
 
     var body: some View {
         NavigationStack {
@@ -53,6 +54,7 @@ struct ProviderLoginSheet: View {
     }
 
     private var isWeb: Bool {
+        guard model.canConnect(provider) else { return false }
         if case .web = provider.connectMethod { return true }
         return false
     }
@@ -65,6 +67,39 @@ struct ProviderLoginSheet: View {
 
     @ViewBuilder
     private var content: some View {
+        if model.canConnect(provider) {
+            loginContent
+        } else {
+            // 연결 직전 화면. 한 단계만 남았다는 것을 보여 주고 Pro를 안내함.
+            VStack(spacing: 16) {
+                ProviderBadge(provider: provider, size: 72)
+                    .padding(.top, 24)
+                Text("\(provider.displayName) 연결까지 한 단계 남음")
+                    .font(.system(size: 22, weight: .black))
+                    .foregroundStyle(Theme.text)
+                    .multilineTextAlignment(.center)
+                Text("무료는 AI를 \(AppModel.freeConnectionLimit)개까지 연결함. Pro는 \(provider.displayName)도 바로 연결함.")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.text2)
+                    .multilineTextAlignment(.center)
+                Button("Pro로 \(provider.displayName) 연결") { isShowingPro = true }
+                    .buttonStyle(PrimaryButtonStyle())
+                Text("또는 설정에서 연결을 하나 해제한 뒤 다시 시도.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text4)
+                Spacer()
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity)
+            .background(Theme.background.ignoresSafeArea())
+            .sheet(isPresented: $isShowingPro) {
+                ProView()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var loginContent: some View {
         switch provider.connectMethod {
         case .web(let login):
             VStack(spacing: 0) {

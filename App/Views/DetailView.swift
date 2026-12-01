@@ -81,7 +81,7 @@ private struct SessionCard: View {
                         Text(UsageText.percent(snapshot.session))
                             .font(.system(size: 32, weight: .black))
                             .foregroundStyle(Theme.text)
-                        Text(snapshot.provider.title(.session))
+                        Text(snapshot.title(.session))
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -145,7 +145,7 @@ private struct WeeklyCard: View {
         Card {
             VStack(spacing: 14) {
                 if let weekly = snapshot.weekly {
-                    row(title: snapshot.provider.title(.weekly), window: weekly, tint: snapshot.provider.tint)
+                    row(title: snapshot.title(.weekly), window: weekly, tint: snapshot.provider.tint)
                 }
                 ForEach(snapshot.extras ?? [], id: \.name) { extra in
                     row(title: extra.name, window: extra.window, tint: snapshot.provider.tint.opacity(0.75))
