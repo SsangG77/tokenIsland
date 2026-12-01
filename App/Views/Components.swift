@@ -176,3 +176,36 @@ struct ProviderTabs: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
+
+/// 로그인 전 서비스의 예시 화면을 흐리게 하고 "로그인" 버튼을 겹침.
+struct LoginLock: ViewModifier {
+    var alignment: Alignment = .center
+    var topPadding: CGFloat = 0
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(0.45)
+            .blur(radius: 1.2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .overlay(alignment: alignment) {
+                Button(action: action) {
+                    Text("로그인")
+                        .font(.system(size: 16, weight: .black))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 28)
+                        .frame(height: 48)
+                        .brutalPanel(fill: Theme.accent, shadow: 4)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, topPadding)
+            }
+    }
+}
+
+extension View {
+    func loginLock(alignment: Alignment = .center, topPadding: CGFloat = 0, action: @escaping () -> Void) -> some View {
+        modifier(LoginLock(alignment: alignment, topPadding: topPadding, action: action))
+    }
+}
