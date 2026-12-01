@@ -18,9 +18,9 @@ struct UsageLiveActivity: Widget {
                     ExpandedSlot(state: context.state.trailing)
                 }
             } compactLeading: {
-                CompactSlot(state: context.state.leading, mode: context.state.mode ?? .percent, badgeFirst: true)
+                CompactSlot(state: context.state.leading, fallback: context.state.mode ?? .percent, badgeFirst: true)
             } compactTrailing: {
-                CompactSlot(state: context.state.trailing, mode: context.state.mode ?? .percent, badgeFirst: false)
+                CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
             } minimal: {
                 MinimalSlot(state: urgentSlot(context.state))
             }
@@ -37,21 +37,22 @@ private let warningLevel = 0.9
 
 private struct CompactSlot: View {
     let state: UsageActivityAttributes.SlotState
-    let mode: IslandValueMode
+    /// 쪽별 선택이 없을 때 쓰는 값.
+    let fallback: IslandValueMode
     let badgeFirst: Bool
 
+    private var mode: IslandValueMode { state.slot.mode ?? fallback }
     private var isWarning: Bool { state.window.usedFraction >= warningLevel }
     private var color: Color { isWarning ? Theme.warn : state.slot.provider.tint }
 
     var body: some View {
         HStack(spacing: 4) {
+            // 로고와 값 1개만 보여 줌.
             if badgeFirst {
                 icon
-                tag
                 value
             } else {
                 value
-                tag
                 icon
             }
         }
@@ -66,12 +67,6 @@ private struct CompactSlot: View {
         } else {
             ProviderBadge(provider: state.slot.provider, size: 16)
         }
-    }
-
-    private var tag: some View {
-        Text(state.slot.provider.tag(state.slot.kind))
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(Theme.text2)
     }
 
     private var value: some View {

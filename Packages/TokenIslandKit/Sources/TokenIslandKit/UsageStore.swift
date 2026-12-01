@@ -23,6 +23,9 @@ public struct IslandConfig: Codable, Hashable, Sendable {
 
     public var valueMode: IslandValueMode { mode ?? .percent }
 
+    /// 한쪽에 보여 줄 값. 쪽별 선택이 없으면 전체 값을 따름.
+    public func valueMode(for slot: IslandSlot) -> IslandValueMode { slot.mode ?? valueMode }
+
     /// 기본값: 왼쪽 Claude 세션, 오른쪽 Claude 주간.
     public static let `default` = IslandConfig(
         leading: IslandSlot(provider: .claude, kind: .session),

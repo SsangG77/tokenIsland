@@ -171,9 +171,12 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
 public struct IslandSlot: Codable, Hashable, Sendable {
     public var provider: Provider
     public var kind: LimitKind
+    /// 이 쪽에 보여 줄 값(사용률 또는 남은 시간). nil이면 `IslandConfig.valueMode`를 따름.
+    public var mode: IslandValueMode?
 
-    public init(provider: Provider, kind: LimitKind) {
+    public init(provider: Provider, kind: LimitKind, mode: IslandValueMode? = nil) {
         self.provider = provider
         self.kind = kind
+        self.mode = mode
     }
 }

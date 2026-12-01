@@ -1,14 +1,14 @@
 import SwiftUI
 import TokenIslandKit
 
-/// 다이나믹 아일랜드 왼쪽, 오른쪽에 보여 줄 AI와 한도 종류를 따로 고름.
+/// 다이나믹 아일랜드 왼쪽, 오른쪽에 보여 줄 AI, 한도 종류, 표시 값을 따로 고름.
 struct IslandSettingsView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI와 한도 종류를 따로 선택")
+                ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값을 따로 선택")
 
                 VStack(spacing: 10) {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots)
@@ -21,20 +21,14 @@ struct IslandSettingsView: View {
                 .padding(.bottom, 14)
                 .background(Color(hex: 0x1A1A20), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-                SlotPicker(title: "왼쪽", providers: model.visibleProviders, slot: $model.islandConfig.leading)
-                SlotPicker(title: "오른쪽", providers: model.visibleProviders, slot: $model.islandConfig.trailing)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    pickerLabel("표시 값")
-                    HStack(spacing: 8) {
-                        OptionButton(title: "사용률 %", isOn: model.islandConfig.valueMode == .percent) {
-                            model.islandConfig.mode = .percent
-                        }
-                        OptionButton(title: "초기화까지 남은 시간", isOn: model.islandConfig.valueMode == .remaining) {
-                            model.islandConfig.mode = .remaining
-                        }
-                    }
-                }
+                SlotPicker(
+                    title: "왼쪽", providers: model.visibleProviders,
+                    fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
+                )
+                SlotPicker(
+                    title: "오른쪽", providers: model.visibleProviders,
+                    fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
+                )
 
                 Toggle(isOn: $model.autoStartIsland) {
                     Text("한도 70% 넘으면 자동 시작")
@@ -74,12 +68,6 @@ struct IslandSettingsView: View {
         .background(Theme.background.ignoresSafeArea())
     }
 
-    private func pickerLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Theme.text2)
-    }
-
     private var summary: String {
         let config = model.islandConfig
         if config.leading == config.trailing { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
@@ -91,7 +79,11 @@ struct IslandSettingsView: View {
 private struct SlotPicker: View {
     let title: String
     let providers: [Provider]
+    /// 쪽별 선택이 없을 때 켜진 것으로 보여 줄 값.
+    let fallback: IslandValueMode
     @Binding var slot: IslandSlot
+
+    private var mode: IslandValueMode { slot.mode ?? fallback }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -127,6 +119,14 @@ private struct SlotPicker: View {
                     }
                 }
             }
+            HStack(spacing: 8) {
+                OptionButton(title: "사용률 %", isOn: mode == .percent) {
+                    slot.mode = .percent
+                }
+                OptionButton(title: "남은 시간", isOn: mode == .remaining) {
+                    slot.mode = .remaining
+                }
+            }
         }
     }
 
@@ -134,7 +134,7 @@ private struct SlotPicker: View {
         OptionButton(title: provider.displayName, isOn: slot.provider == provider, accent: provider.tint) {
             // 고른 서비스에 없는 한도 종류면 대표 한도로 바꿈.
             let kind = provider.kinds.contains(slot.kind) ? slot.kind : .session
-            slot = IslandSlot(provider: provider, kind: kind)
+            slot = IslandSlot(provider: provider, kind: kind, mode: slot.mode)
         }
     }
 }
@@ -160,20 +160,12 @@ private struct IslandPreview: View {
         HStack(spacing: 5) {
             if badgeFirst {
                 ProviderBadge(provider: slot.provider, size: 18)
-                tag(slot)
                 value(slot)
             } else {
                 value(slot)
-                tag(slot)
                 ProviderBadge(provider: slot.provider, size: 18)
             }
         }
-    }
-
-    private func tag(_ slot: IslandSlot) -> some View {
-        Text(slot.provider.tag(slot.kind))
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(Theme.text2)
     }
 
     private func value(_ slot: IslandSlot) -> some View {
@@ -184,7 +176,7 @@ private struct IslandPreview: View {
 
     private func valueText(_ slot: IslandSlot) -> String {
         guard let window = snapshots.first(where: { $0.provider == slot.provider })?.window(slot.kind) else { return "--" }
-        switch config.valueMode {
+        switch config.valueMode(for: slot) {
         case .percent: return "\(window.usedPercent)%"
         case .remaining: return UsageText.resetShort(window.resetsAt)
         }
