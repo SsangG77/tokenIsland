@@ -606,7 +606,7 @@ private struct InsightsSection: View {
                                     .font(.system(size: 12))
                                     .foregroundStyle(Theme.text2)
                             }
-                            UsageBar(fraction: item.average, tint: item.provider.tint, height: 6)
+                            UsageBar(fraction: item.average, tint: item.provider.tint, height: 12)
                         }
                     }
                     if let lowest = compare.min(by: { $0.average < $1.average }), lowest.average < 0.2 {

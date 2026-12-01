@@ -173,7 +173,7 @@ private struct LargeListView: View {
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.text3)
                     }
-                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
+                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 12)
                     HStack {
                         Text(UsageText.secondary(snapshot))
                         Spacer()
@@ -271,7 +271,7 @@ private struct CompareWidgetView: View {
                                 .font(.system(size: 12, weight: .heavy))
                                 .foregroundStyle(Theme.text)
                         }
-                        UsageBar(fraction: row.window?.usedFraction ?? 0, tint: row.tint, height: 8)
+                        UsageBar(fraction: row.window?.usedFraction ?? 0, tint: row.tint, height: 12)
                     }
                 }
                 Spacer(minLength: 0)

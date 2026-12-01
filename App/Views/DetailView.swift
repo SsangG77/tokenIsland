@@ -164,7 +164,7 @@ private struct WeeklyCard: View {
                     .foregroundStyle(Theme.text2)
             }
             .font(.system(size: 13))
-            UsageBar(fraction: window?.usedFraction ?? 0, tint: tint, height: 8)
+            UsageBar(fraction: window?.usedFraction ?? 0, tint: tint, height: 16)
         }
     }
 }

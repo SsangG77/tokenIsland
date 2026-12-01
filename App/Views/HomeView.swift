@@ -120,7 +120,7 @@ private struct ServiceCard: View {
                     }
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.text2)
-                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
+                    UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 16)
                 }
 
                 if let weekly = snapshot.weekly {
@@ -132,7 +132,7 @@ private struct ServiceCard: View {
                         }
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.text2)
-                        UsageBar(fraction: weekly.usedFraction, tint: Theme.text4, height: 6)
+                        UsageBar(fraction: weekly.usedFraction, tint: Theme.text4, height: 12)
                     }
                 }
 
