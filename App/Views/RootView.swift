@@ -7,6 +7,12 @@ struct RootView: View {
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = UIColor(Theme.tabBar)
         appearance.shadowColor = UIColor(Theme.cardBorder)
+        let normal = appearance.stackedLayoutAppearance.normal
+        normal.iconColor = UIColor(Theme.text4)
+        normal.titleTextAttributes = [.foregroundColor: UIColor(Theme.text4), .font: UIFont.systemFont(ofSize: 10, weight: .heavy)]
+        let selected = appearance.stackedLayoutAppearance.selected
+        selected.iconColor = UIColor(Theme.ink)
+        selected.titleTextAttributes = [.foregroundColor: UIColor(Theme.ink), .font: UIFont.systemFont(ofSize: 10, weight: .black)]
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
     }

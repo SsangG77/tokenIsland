@@ -7,7 +7,7 @@ struct UsageLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: UsageActivityAttributes.self) { context in
             LockScreenCard(state: context.state)
-                .activityBackgroundTint(Color(hex: 0x14141A).opacity(0.82))
+                .activityBackgroundTint(Theme.background)
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -18,9 +18,9 @@ struct UsageLiveActivity: Widget {
                     ExpandedSlot(state: context.state.trailing)
                 }
             } compactLeading: {
-                CompactSlot(state: context.state.leading, mode: context.state.mode ?? .percent, badgeFirst: true)
+                CompactSlot(state: context.state.leading, fallback: context.state.mode ?? .percent, badgeFirst: true)
             } compactTrailing: {
-                CompactSlot(state: context.state.trailing, mode: context.state.mode ?? .percent, badgeFirst: false)
+                CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
             } minimal: {
                 MinimalSlot(state: urgentSlot(context.state))
             }
@@ -37,21 +37,22 @@ private let warningLevel = 0.9
 
 private struct CompactSlot: View {
     let state: UsageActivityAttributes.SlotState
-    let mode: IslandValueMode
+    /// 쪽별 선택이 없을 때 쓰는 값.
+    let fallback: IslandValueMode
     let badgeFirst: Bool
 
+    private var mode: IslandValueMode { state.slot.mode ?? fallback }
     private var isWarning: Bool { state.window.usedFraction >= warningLevel }
     private var color: Color { isWarning ? Theme.warn : state.slot.provider.tint }
 
     var body: some View {
         HStack(spacing: 4) {
+            // 로고와 값 1개만 보여 줌.
             if badgeFirst {
                 icon
-                tag
                 value
             } else {
                 value
-                tag
                 icon
             }
         }
@@ -66,12 +67,6 @@ private struct CompactSlot: View {
         } else {
             ProviderBadge(provider: state.slot.provider, size: 16)
         }
-    }
-
-    private var tag: some View {
-        Text(state.slot.provider.tag(state.slot.kind))
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(Theme.text2)
     }
 
     private var value: some View {
@@ -129,10 +124,11 @@ private struct ExpandedSlot: View {
             Text("\(state.window.usedPercent)%")
                 .font(.system(size: 28, weight: .heavy))
                 .foregroundStyle(Color.white)
-            UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 8)
+            // 다이나믹 아일랜드는 바탕이 검정이라 밝은 색을 씀.
+            UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
             Text("초기화 \(UsageText.resetShort(state.window.resetsAt))")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.text3)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
         }
         .padding(.horizontal, 6)
@@ -146,8 +142,8 @@ private struct LockScreenCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("AI 사용량")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Theme.text2)
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(Theme.ink)
                 Spacer()
                 (Text(state.updatedAt, style: .time) + Text(" 갱신"))
                     .font(.system(size: 11))
@@ -159,8 +155,11 @@ private struct LockScreenCard: View {
             }
             if let warning {
                 Text(warning)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.warn)
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .brutalPanel(fill: Theme.warnBackground, shadow: 0, border: 2)
             }
         }
         .padding(16)
@@ -181,19 +180,21 @@ private struct LockScreenSlot: View {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
                 Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Color.white)
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
             }
             Text("\(state.window.usedPercent)%")
-                .font(.system(size: 26, weight: .heavy))
-                .foregroundStyle(state.slot.provider.tint)
+                .font(.system(size: 26, weight: .black))
+                .foregroundStyle(Theme.ink)
             UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 9)
             Text(UsageText.resetLong(state.window.resetsAt))
-                .font(.system(size: 11))
+                .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .brutalPanel(shadow: 3)
     }
 }

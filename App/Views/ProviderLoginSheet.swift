@@ -69,12 +69,12 @@ struct ProviderLoginSheet: View {
         case .web(let login):
             VStack(spacing: 0) {
                 Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Theme.card)
+                    .background(Theme.accent)
                 WebLoginView(login: login, captureRequest: captureRequest) { credential in
                     if let credential {
                         connect(credential)
@@ -128,7 +128,7 @@ private struct APIKeyForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(help)
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.text2)
                 SecureField("API 키", text: $key)
                     .textInputAutocapitalization(.never)
@@ -137,18 +137,14 @@ private struct APIKeyForm: View {
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 14)
                     .frame(height: 48)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Theme.cardBorder, lineWidth: 1)
-                    )
+                    .brutalPanel()
                 Button("연결") {
                     onSubmit(trimmed)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!isValid)
                 Text("키는 이 기기 Keychain에만 저장하고 \(provider.displayName) 사용량 조회에만 씀.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
             .padding(20)
@@ -178,10 +174,14 @@ private struct WebLoginView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        // 일부 서비스는 앱 안 웹 화면의 기본 표시를 막음. 기기의 실제 표시에 Safari 표시만 붙임.
+        // 버전을 고정해서 쓰면 실제 기기와 달라 로그인 검사에서 걸림.
+        configuration.applicationNameForUserAgent = WebIdentity.safariSuffix
+        // Google 로그인 같은 새 창 로그인을 허용함.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         let webView = WKWebView(frame: .zero, configuration: configuration)
-        // 일부 서비스는 앱 안 웹 화면의 기본 표시를 막음. Safari와 같은 표시를 씀.
-        webView.customUserAgent = WebIdentity.userAgent
         webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
         context.coordinator.webView = webView
         configuration.websiteDataStore.httpCookieStore.add(context.coordinator)
@@ -202,11 +202,13 @@ private struct WebLoginView: UIViewRepresentable {
         webView.configuration.websiteDataStore.httpCookieStore.remove(coordinator)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKHTTPCookieStoreObserver {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKHTTPCookieStoreObserver {
         private let login: WebLogin
         private let onCredential: (ProviderCredential?) -> Void
         private var isDelivered = false
         weak var webView: WKWebView?
+        /// 로그인 중 사이트가 연 새 창.
+        private weak var popup: WKWebView?
         var handledRequest = 0
 
         init(login: WebLogin, onCredential: @escaping (ProviderCredential?) -> Void) {
@@ -220,6 +222,28 @@ private struct WebLoginView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             check(force: false)
+        }
+
+        /// 사이트가 새 창을 열면 같은 화면 위에 띄움. 새 창을 막으면 Google 로그인 등이 오류로 끝남.
+        func webView(
+            _ webView: WKWebView,
+            createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction,
+            windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            popup?.removeFromSuperview()
+            let child = WKWebView(frame: webView.bounds, configuration: configuration)
+            child.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            child.navigationDelegate = self
+            child.uiDelegate = self
+            webView.addSubview(child)
+            popup = child
+            return child
+        }
+
+        func webViewDidClose(_ webView: WKWebView) {
+            webView.removeFromSuperview()
+            if popup === webView { popup = nil }
         }
 
         /// 로그인 쿠키가 있으면 연결 값을 넘김. `force`면 로그인 확인 없이 지금 쿠키로 시도함.
@@ -244,7 +268,13 @@ private struct WebLoginView: UIViewRepresentable {
                     return
                 }
                 self.isDelivered = true
-                self.onCredential(ProviderCredential(cookie: header, token: nil, userAgent: WebIdentity.userAgent))
+                self.popup?.removeFromSuperview()
+                // 조회 요청도 로그인한 화면과 같은 표시를 씀.
+                let deliver = self.onCredential
+                webView.evaluateJavaScript("navigator.userAgent") { value, _ in
+                    let agent = (value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? WebIdentity.userAgent
+                    deliver(ProviderCredential(cookie: header, token: nil, userAgent: agent))
+                }
             }
         }
     }

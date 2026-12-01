@@ -24,10 +24,10 @@ struct ProView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.system(size: 15, weight: .heavy))
                             .foregroundStyle(Theme.text)
                             .frame(width: 44, height: 44)
-                            .background(Theme.control, in: Circle())
+                            .brutalPanel(shadow: 0)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("닫기")
@@ -41,18 +41,17 @@ struct ProView: View {
                         Text("35% O")
                             .foregroundStyle(Provider.chatgpt.tint)
                     }
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(.system(size: 13, weight: .black))
                     .padding(.horizontal, 12)
                     .frame(width: 200, height: 34)
                     .background(Color.black, in: Capsule())
-                    .overlay(Capsule().stroke(Theme.track, lineWidth: 1))
                     .accessibilityHidden(true)
 
                     Text("모든 AI 한도를 한눈에")
-                        .font(.system(size: 28, weight: .heavy))
+                        .font(.system(size: 28, weight: .black))
                         .foregroundStyle(Theme.text)
                     Text("Pro로 여러 서비스를 동시에 추적")
-                        .font(.system(size: 14))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Theme.text3)
                 }
 
@@ -62,7 +61,7 @@ struct ProView: View {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Theme.good)
                             Text(feature)
-                                .font(.system(size: 15))
+                                .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(Theme.text)
                         }
                     }
@@ -77,20 +76,16 @@ struct ProView: View {
                         } label: {
                             HStack {
                                 Text(plan)
-                                    .font(.system(size: 15, weight: .bold))
+                                    .font(.system(size: 15, weight: .heavy))
                                 Spacer()
                                 Text("가격 미정")
-                                    .font(.system(size: 14, weight: .bold))
+                                    .font(.system(size: 14, weight: .heavy))
                                     .foregroundStyle(Theme.text3)
                             }
                             .foregroundStyle(Theme.text)
                             .padding(.horizontal, 16)
                             .frame(height: 56)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(isOn ? Theme.text : Theme.track, lineWidth: 2)
-                            )
+                            .brutalPanel(fill: isOn ? Theme.accent : Theme.card, shadow: isOn ? 3 : 0)
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -101,7 +96,7 @@ struct ProView: View {
                         .disabled(true)
                         .padding(.top, 4)
                     Text("가격과 결제는 출시 전에 확정함. 지금은 모든 기능을 무료로 씀.")
-                        .font(.system(size: 12))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                         .multilineTextAlignment(.center)
                 }

@@ -27,12 +27,23 @@ struct UsageTimelineProvider: TimelineProvider {
     }
 }
 
+/// 위젯 바탕. 밝은 바탕에 굵은 검정 테두리.
+private struct WidgetBackdrop: View {
+    var body: some View {
+        ZStack {
+            Theme.background
+            ContainerRelativeShape()
+                .strokeBorder(Theme.ink, lineWidth: 5)
+        }
+    }
+}
+
 /// 사용량 위젯. 소형(서비스 1개), 중형(전체), 대형(한도 2종, 예측), 잠금화면.
 struct UsageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "UsageWidget", provider: UsageTimelineProvider()) { entry in
             UsageWidgetView(entry: entry)
-                .containerBackground(Theme.tabBar, for: .widget)
+                .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("AI 사용량")
         .description("연결한 서비스의 한도 사용률")
@@ -45,7 +56,7 @@ struct CompareWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "CompareWidget", provider: UsageTimelineProvider()) { entry in
             CompareWidgetView(entry: entry)
-                .containerBackground(Theme.tabBar, for: .widget)
+                .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("두 AI 비교")
         .description("두 서비스의 대표 한도 사용률. 서비스가 1개면 그 서비스의 한도")
@@ -80,7 +91,7 @@ private struct UsageWidgetView: View {
 private struct EmptyWidgetView: View {
     var body: some View {
         Text("앱에서 서비스 연결")
-            .font(.system(size: 12))
+            .font(.system(size: 12, weight: .medium))
             .foregroundStyle(Theme.text3)
             .multilineTextAlignment(.center)
     }
@@ -94,23 +105,23 @@ private struct SmallRingView: View {
         VStack(spacing: 6) {
             HStack {
                 Text(snapshot.provider.displayName)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(snapshot.provider.tint)
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                 Spacer()
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
             ZStack {
                 RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 10)
                 Text(UsageText.percent(snapshot.session))
-                    .font(.system(size: 22, weight: .heavy))
+                    .font(.system(size: 22, weight: .black))
                     .foregroundStyle(Theme.text)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Text(UsageText.secondary(snapshot))
-                .font(.system(size: 11))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
@@ -127,16 +138,16 @@ private struct MediumRingsView: View {
                     ZStack {
                         RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 8)
                         Text(UsageText.percent(snapshot.session))
-                            .font(.system(size: 17, weight: .heavy))
+                            .font(.system(size: 17, weight: .black))
                             .foregroundStyle(Theme.text)
                             .minimumScaleFactor(0.7)
                     }
                     .frame(width: 76, height: 76)
                     Text(snapshot.provider.displayName)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(snapshot.provider.tint)
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
-                        .font(.system(size: 11))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.text3)
                 }
                 .frame(maxWidth: .infinity)
@@ -152,25 +163,25 @@ private struct LargeListView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text("AI 사용량")
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(.system(size: 16, weight: .black))
                     .foregroundStyle(Theme.text)
                 Spacer()
                 Text(UsageText.updated(latest, now: entry.date))
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
             ForEach(entry.snapshots.prefix(3), id: \.provider) { snapshot in
                 VStack(spacing: 6) {
                     HStack {
                         Text(snapshot.provider.displayName)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(snapshot.provider.tint)
+                            .font(.system(size: 13, weight: .heavy))
+                            .foregroundStyle(Theme.ink)
                         Spacer()
                         Text(UsageText.percent(snapshot.session))
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: 13, weight: .heavy))
                             .foregroundStyle(Theme.text)
                         Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
-                            .font(.system(size: 13))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Theme.text3)
                     }
                     UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 12)
@@ -181,19 +192,19 @@ private struct LargeListView: View {
                             Text(UsageText.resetShort(reset, now: entry.date) + " 후")
                         }
                     }
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.text3)
                 }
             }
             Spacer(minLength: 0)
             if let warning {
                 Text(warning)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.warn)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.warnBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .brutalPanel(fill: Theme.warnBackground, shadow: 0, border: 2)
             }
         }
     }
@@ -217,7 +228,7 @@ private struct CircularView: View {
 
     var body: some View {
         Gauge(value: snapshot.session?.usedFraction ?? 0) {
-            Text(snapshot.provider.shortCode)
+            ProviderLogo(provider: snapshot.provider, size: 11)
         } currentValueLabel: {
             Text("\(snapshot.session?.usedPercent ?? 0)")
         }
@@ -232,11 +243,11 @@ private struct RectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("다음 초기화")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 11, weight: .heavy))
             Text("\(snapshot.provider.displayName) \(UsageText.resetShort(snapshot.session?.resetsAt, now: now))")
-                .font(.system(size: 15, weight: .heavy))
+                .font(.system(size: 15, weight: .black))
             Text("\(snapshot.provider.tag(.session)) \(UsageText.percent(snapshot.session)), \(UsageText.secondary(snapshot))")
-                .font(.system(size: 11))
+                .font(.system(size: 11, weight: .medium))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -258,17 +269,17 @@ private struct CompareWidgetView: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text(entry.snapshots.count > 1 ? "두 AI 비교" : entry.snapshots[0].provider.displayName)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 13, weight: .heavy))
                     .foregroundStyle(Theme.text)
                 ForEach(rows) { row in
                     VStack(spacing: 4) {
                         HStack {
                             Text(row.title)
-                                .font(.system(size: 12))
-                                .foregroundStyle(row.tint)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.ink)
                             Spacer()
                             Text(UsageText.percent(row.window))
-                                .font(.system(size: 12, weight: .heavy))
+                                .font(.system(size: 12, weight: .black))
                                 .foregroundStyle(Theme.text)
                         }
                         UsageBar(fraction: row.window?.usedFraction ?? 0, tint: row.tint, height: 12)
@@ -276,7 +287,7 @@ private struct CompareWidgetView: View {
                 }
                 Spacer(minLength: 0)
                 Text(UsageText.updated(entry.snapshots.map { $0.fetchedAt }.max() ?? entry.date, now: entry.date))
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
         }

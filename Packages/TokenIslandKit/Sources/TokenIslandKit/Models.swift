@@ -1,6 +1,6 @@
 import Foundation
 
-/// 지원하는 AI 서비스. 순서가 화면 표시 순서임.
+/// 지원하는 AI 서비스. 화면에 보이는 것과 순서는 `shown`이 정함.
 public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     case claude, chatgpt, gemini, perplexity, grok, copilot, elevenlabs, manus, cursor, t3chat
 
@@ -9,7 +9,7 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     public var displayName: String {
         switch self {
         case .claude: "Claude"
-        case .chatgpt: "ChatGPT"
+        case .chatgpt: "Codex"
         case .gemini: "Gemini"
         case .perplexity: "Perplexity"
         case .grok: "Grok"
@@ -37,8 +37,12 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// 화면에 보여 주는 서비스와 순서. 나머지는 코드만 남기고 숨김.
+    /// `.chatgpt`는 Codex 한도를 뜻함 (ChatGPT 계정으로 로그인).
+    public static let shown: [Provider] = [.claude, .gemini, .chatgpt, .grok, .cursor]
+
     /// 연결 전 예시 화면에 쓰는 서비스.
-    public static let sampleSet: [Provider] = [.claude, .chatgpt, .gemini]
+    public static let sampleSet: [Provider] = [.claude, .gemini, .chatgpt]
 
     /// 이 서비스가 주는 한도 창. 첫 번째가 대표 한도.
     public var kinds: [LimitKind] {
@@ -167,9 +171,12 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
 public struct IslandSlot: Codable, Hashable, Sendable {
     public var provider: Provider
     public var kind: LimitKind
+    /// 이 쪽에 보여 줄 값(사용률 또는 남은 시간). nil이면 `IslandConfig.valueMode`를 따름.
+    public var mode: IslandValueMode?
 
-    public init(provider: Provider, kind: LimitKind) {
+    public init(provider: Provider, kind: LimitKind, mode: IslandValueMode? = nil) {
         self.provider = provider
         self.kind = kind
+        self.mode = mode
     }
 }

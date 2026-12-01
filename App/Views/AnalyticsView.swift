@@ -36,16 +36,16 @@ struct AnalyticsView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("분석")
-                .font(.system(size: 28, weight: .heavy))
+                .font(.system(size: 28, weight: .black))
                 .foregroundStyle(Theme.text)
             Spacer()
             if let plan = model.snapshot(for: provider)?.plan {
                 Text(plan)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(provider.tint)
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(provider.tint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .brutalPanel(fill: provider.tint, radius: 4, shadow: 0, border: 2)
             }
         }
     }
@@ -68,7 +68,7 @@ struct AnalyticsView: View {
 
     /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
     private var compareRows: [CompareItem] {
-        Provider.allCases.compactMap { item in
+        Provider.shown.compactMap { item in
             guard model.snapshot(for: item) != nil,
                   let average = UsageAnalytics.insights(model.history(for: item)).averageWeekly else { return nil }
             return CompareItem(provider: item, average: average)
@@ -122,7 +122,7 @@ private struct SectionCard<Content: View>: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .brutalPanel()
     }
 }
 
@@ -133,12 +133,12 @@ private struct SectionHeading: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 18, weight: .heavy))
+                .font(.system(size: 18, weight: .black))
                 .foregroundStyle(Theme.text)
             Spacer()
             if let detail {
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -156,7 +156,7 @@ private struct LegendItem: View {
                 .frame(width: 10, height: 10)
             Text(text)
         }
-        .font(.system(size: 12))
+        .font(.system(size: 12, weight: .medium))
         .foregroundStyle(Theme.text2)
     }
 }
@@ -190,7 +190,7 @@ private struct PlotArea {
             line.addLine(to: CGPoint(x: rect.maxX, y: y(level)))
             context.stroke(line, with: .color(Theme.grid), lineWidth: 1)
             context.draw(
-                Text("\(step * 25)%").font(.system(size: 10)).foregroundColor(Theme.text4),
+                Text("\(step * 25)%").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
                 at: CGPoint(x: rect.minX - 6, y: y(level)),
                 anchor: .trailing
             )
@@ -198,7 +198,7 @@ private struct PlotArea {
         var limit = Path()
         limit.move(to: CGPoint(x: rect.minX, y: y(0.9)))
         limit.addLine(to: CGPoint(x: rect.maxX, y: y(0.9)))
-        context.stroke(limit, with: .color(Color(hex: 0x7A3A3A)), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        context.stroke(limit, with: .color(Theme.danger), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
     }
 
     func line(_ points: [CGPoint]) -> Path {
@@ -321,7 +321,7 @@ private struct CurrentSessionSection: View {
         var nowLine = Path()
         nowLine.move(to: CGPoint(x: plot.x(nowX), y: plot.rect.minY))
         nowLine.addLine(to: CGPoint(x: plot.x(nowX), y: plot.rect.maxY))
-        context.stroke(nowLine, with: .color(Color(hex: 0x5A5A66)), lineWidth: 1)
+        context.stroke(nowLine, with: .color(Theme.ink), lineWidth: 1)
 
         var resetLine = Path()
         resetLine.move(to: CGPoint(x: plot.rect.maxX, y: plot.rect.minY))
@@ -330,17 +330,17 @@ private struct CurrentSessionSection: View {
 
         let labelY = plot.rect.maxY + 12
         context.draw(
-            Text(windowStart.formatted(date: .omitted, time: .shortened)).font(.system(size: 10)).foregroundColor(Theme.text4),
+            Text(windowStart.formatted(date: .omitted, time: .shortened)).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
             at: CGPoint(x: plot.rect.minX, y: labelY), anchor: .leading
         )
         if nowX > 0.25 && nowX < 0.8 {
             context.draw(
-                Text("지금").font(.system(size: 10)).foregroundColor(Theme.text),
+                Text("지금").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text),
                 at: CGPoint(x: plot.x(nowX), y: labelY), anchor: .center
             )
         }
         context.draw(
-            Text("재설정").font(.system(size: 10)).foregroundColor(tint),
+            Text("재설정").font(.system(size: 10, weight: .medium)).foregroundColor(tint),
             at: CGPoint(x: plot.rect.maxX, y: labelY), anchor: .trailing
         )
     }
@@ -381,10 +381,10 @@ private struct HistorySection: View {
                 }
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 10, weight: .heavy))
                     Text("초기화")
                 }
-                .font(.system(size: 12))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.text2)
             }
         }
@@ -402,14 +402,18 @@ private struct HistorySection: View {
                         .foregroundStyle(Theme.text)
                         .frame(maxWidth: .infinity)
                         .frame(height: 36)
-                        .background(isOn ? Color(hex: 0x45454F) : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .background(isOn ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(isOn ? Theme.ink : Color.clear, lineWidth: 2)
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
         .padding(3)
-        .background(Color(hex: 0x232329), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .brutalPanel(shadow: 0, border: 2)
     }
 
     /// 초기화가 있던 칸 아래에 표시를 둠.
@@ -422,7 +426,7 @@ private struct HistorySection: View {
             let plot = PlotArea(size: proxy.size, bottom: 0)
             ForEach(marks) { mark in
                 Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9, weight: .heavy))
                     .foregroundStyle(mark.isWeekly ? Theme.weeklyLine : provider.tint)
                     .position(
                         x: plot.x((Double(mark.id) + 0.5) / Double(bucketCount)),
@@ -497,7 +501,7 @@ private struct ActivitySection: View {
                 }
                 Text("많음")
             }
-            .font(.system(size: 11))
+            .font(.system(size: 11, weight: .medium))
             .foregroundStyle(Theme.text3)
         }
     }
@@ -526,7 +530,7 @@ private struct ActivitySection: View {
     }
 
     private func color(_ value: Double?) -> Color {
-        guard let value, value > 0.02 else { return Color(hex: 0x26262D) }
+        guard let value, value > 0.02 else { return Color(hex: 0xEFE7CF) }
         let level = min(5, Int(value * 5) + 1)
         return provider.tint.opacity(0.18 + Double(level) * 0.16)
     }
@@ -559,7 +563,7 @@ private struct InsightsSection: View {
                 iconColor: Theme.danger,
                 title: "한도 도달",
                 line: "한도에 \(insights.limitHits)번 도달",
-                lineColor: Color(hex: 0xFF8A6B),
+                lineColor: Theme.danger,
                 detail: "기록이 있는 날 \(insights.activeDays)일"
             )
             InsightRow(
@@ -575,35 +579,35 @@ private struct InsightsSection: View {
                 ForEach(stats(insights)) { stat in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(stat.label)
-                            .font(.system(size: 12))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Theme.text2)
                         Text(stat.value)
-                            .font(.system(size: 28, weight: .heavy))
+                            .font(.system(size: 28, weight: .black))
                             .foregroundStyle(stat.color)
                         Text(stat.detail)
-                            .font(.system(size: 11))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(Theme.text3)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.inset, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .brutalPanel(fill: Theme.inset, shadow: 0, border: 2)
                 }
             }
 
             if compare.count > 1 {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("구독 \(compare.count)사 비교")
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(.system(size: 16, weight: .black))
                         .foregroundStyle(Theme.text)
                     ForEach(compare) { item in
                         VStack(spacing: 4) {
                             HStack {
                                 Text(item.provider.displayName)
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(item.provider.tint)
+                                    .font(.system(size: 12, weight: .heavy))
+                                    .foregroundStyle(Theme.ink)
                                 Spacer()
                                 Text("\(item.provider.tag(.weekly)) 평균 \(percent(item.average))")
-                                    .font(.system(size: 12))
+                                    .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(Theme.text2)
                             }
                             UsageBar(fraction: item.average, tint: item.provider.tint, height: 12)
@@ -611,13 +615,13 @@ private struct InsightsSection: View {
                     }
                     if let lowest = compare.min(by: { $0.average < $1.average }), lowest.average < 0.2 {
                         Text("\(lowest.provider.displayName) 사용률이 낮음. 요금제 낮추기 검토 가능")
-                            .font(.system(size: 12))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Theme.text3)
                     }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.inset, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .brutalPanel(fill: Theme.inset, shadow: 0, border: 2)
             }
         }
     }
@@ -643,7 +647,7 @@ private struct InsightsSection: View {
 
     private func stats(_ insights: UsageInsights) -> [StatItem] {
         [
-            StatItem(label: "많이 쓴 날", value: "\(insights.heavyDays)", detail: "90% 이상인 날", color: Color(hex: 0xFF8A6B)),
+            StatItem(label: "많이 쓴 날", value: "\(insights.heavyDays)", detail: "90% 이상인 날", color: Theme.danger),
             StatItem(label: "적게 쓴 날", value: "\(insights.lightDays)", detail: "25% 미만인 날", color: Theme.good),
             StatItem(label: "평균 \(provider.tag(.session))", value: percent(insights.averageSession), detail: provider.title(.session), color: provider.tint),
             StatItem(label: "평균 \(provider.tag(.weekly))", value: percent(insights.averageWeekly), detail: provider.title(.weekly), color: provider.tint),
@@ -662,24 +666,24 @@ private struct InsightRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 30))
+                .font(.system(size: 30, weight: .medium))
                 .foregroundStyle(iconColor)
                 .frame(width: 36)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(.system(size: 16, weight: .black))
                     .foregroundStyle(Theme.text)
                 Text(line)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(lineColor)
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
             Spacer(minLength: 0)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.inset, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .brutalPanel(fill: Theme.inset, shadow: 0, border: 2)
     }
 }
