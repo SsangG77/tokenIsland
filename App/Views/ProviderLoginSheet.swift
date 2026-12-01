@@ -53,6 +53,7 @@ struct ProviderLoginSheet: View {
     }
 
     private var isWeb: Bool {
+        guard model.canConnect(provider) else { return false }
         if case .web = provider.connectMethod { return true }
         return false
     }
@@ -65,6 +66,24 @@ struct ProviderLoginSheet: View {
 
     @ViewBuilder
     private var content: some View {
+        if model.canConnect(provider) {
+            loginContent
+        } else {
+            VStack(spacing: 14) {
+                ProLockNote(text: "무료는 AI를 \(AppModel.freeConnectionLimit)개까지 연결 가능.")
+                Text("다른 AI를 연결하려면 설정에서 연결을 하나 해제하거나 Pro를 사용.")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
+            }
+            .padding(20)
+            .background(Theme.background.ignoresSafeArea())
+        }
+    }
+
+    @ViewBuilder
+    private var loginContent: some View {
         switch provider.connectMethod {
         case .web(let login):
             VStack(spacing: 0) {

@@ -11,7 +11,7 @@ struct IslandSettingsView: View {
                 ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값을 따로 선택")
 
                 VStack(spacing: 10) {
-                    IslandPreview(config: model.islandConfig, snapshots: model.snapshots)
+                    IslandPreview(config: model.islandConfig, snapshots: model.snapshots, single: !model.isPro)
                     Text(summary)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text3)
@@ -25,10 +25,14 @@ struct IslandSettingsView: View {
                     title: "왼쪽", providers: model.visibleProviders,
                     fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                 )
-                SlotPicker(
-                    title: "오른쪽", providers: model.visibleProviders,
-                    fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
-                )
+                if model.isPro {
+                    SlotPicker(
+                        title: "오른쪽", providers: model.visibleProviders,
+                        fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
+                    )
+                } else {
+                    ProLockNote(text: "오른쪽은 Pro에서 사용 가능. 무료는 한쪽만 표시함.")
+                }
 
                 Toggle(isOn: $model.autoStartIsland) {
                     Text("한도 70% 넘으면 자동 시작")
@@ -66,6 +70,7 @@ struct IslandSettingsView: View {
 
     private var summary: String {
         let config = model.islandConfig
+        if !model.isPro { return "무료는 왼쪽 한 개만 표시" }
         if config.leading == config.trailing { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
         if config.leading.provider == config.trailing.provider { return "같은 AI의 두 한도를 나란히 표시" }
         return "서로 다른 AI를 나란히 표시"
@@ -138,12 +143,15 @@ private struct SlotPicker: View {
 private struct IslandPreview: View {
     let config: IslandConfig
     let snapshots: [UsageSnapshot]
+    let single: Bool
 
     var body: some View {
         HStack {
             side(config.leading, badgeFirst: true)
             Spacer(minLength: 24)
-            side(config.trailing, badgeFirst: false)
+            if !single {
+                side(config.trailing, badgeFirst: false)
+            }
         }
         .padding(.horizontal, 12)
         .frame(width: 290, height: 37)

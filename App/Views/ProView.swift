@@ -7,11 +7,9 @@ struct ProView: View {
     @State private var selectedPlan = "연간"
 
     private let features = [
-        "서비스, 계정 무제한 연결",
-        "다이나믹 아일랜드 양쪽에 다른 AI",
-        "서버 푸시로 Live Activity 실시간 갱신",
-        "한도 도달 예측 알림",
-        "사용 기록 차트와 주간 리포트",
+        "AI 연결 무제한 (무료는 2개)",
+        "다이나믹 아일랜드 양쪽 표시 (무료는 한쪽)",
+        "사용 기록 90일 (무료는 3일)",
     ]
     private let plans = ["연간", "월간", "평생 이용"]
 
@@ -95,7 +93,7 @@ struct ProView: View {
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(true)
                         .padding(.top, 4)
-                    Text("가격과 결제는 출시 전에 확정함. 지금은 모든 기능을 무료로 씀.")
+                    Text("가격과 결제는 출시 전에 확정함. 그 전에는 무료 범위만 사용 가능.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                         .multilineTextAlignment(.center)

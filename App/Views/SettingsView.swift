@@ -7,6 +7,11 @@ struct SettingsView: View {
     @State private var loginProvider: Provider?
     @State private var disconnectProvider: Provider?
     @State private var isShowingPro = false
+    @State private var versionTaps = 0
+    @State private var isAskingCode = false
+    @State private var isAskingDeveloperOff = false
+    @State private var isCodeWrong = false
+    @State private var code = ""
 
     var body: some View {
         NavigationStack {
@@ -51,17 +56,20 @@ struct SettingsView: View {
                             Button {
                                 isShowingPro = true
                             } label: {
-                                MenuRow(icon: "sparkles", title: "Pro", detail: "출시 준비 중")
+                                MenuRow(icon: "sparkles", title: "Pro", detail: model.isPro ? "사용 중" : "무료 사용 중")
                             }
                         }
                         .buttonStyle(.plain)
                         .brutalPanel()
                     }
 
-                    Text("TokenIsland \(appVersion)")
+                    Text(model.isDeveloperMode ? "TokenIsland \(appVersion), 개발자 모드" : "TokenIsland \(appVersion)")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text4)
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                        .onTapGesture { versionTapped() }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -74,6 +82,23 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $isShowingPro) {
                 ProView()
+            }
+            .alert("개발자 모드", isPresented: $isAskingCode) {
+                SecureField("숫자 비밀번호", text: $code)
+                    .keyboardType(.numberPad)
+                Button("확인") { submitCode() }
+                Button("취소", role: .cancel) { code = "" }
+            } message: {
+                Text("숫자 비밀번호 입력.")
+            }
+            .alert("비밀번호가 맞지 않음", isPresented: $isCodeWrong) {
+                Button("확인", role: .cancel) {}
+            }
+            .alert("개발자 모드를 끔", isPresented: $isAskingDeveloperOff) {
+                Button("끄기", role: .destructive) { model.turnOffDeveloperMode() }
+                Button("취소", role: .cancel) {}
+            } message: {
+                Text("유료 기능이 다시 잠김.")
             }
             .confirmationDialog(
                 "\(disconnectProvider?.displayName ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
@@ -88,6 +113,30 @@ struct SettingsView: View {
                     disconnectProvider = nil
                 }
             }
+        }
+    }
+
+    /// 버전 문구를 5번 누르면 개발자 모드 입력을 엶. TestFlight 빌드에서만 동작함.
+    private func versionTapped() {
+        guard BuildChannel.isTestFlight else { return }
+        versionTaps += 1
+        guard versionTaps >= 5 else { return }
+        versionTaps = 0
+        if model.isDeveloperMode {
+            isAskingDeveloperOff = true
+        } else {
+            code = ""
+            isAskingCode = true
+        }
+    }
+
+    private func submitCode() {
+        // 숫자만 받음.
+        let digits = code.filter { $0.isASCII && $0.isNumber }
+        let isValid = !code.isEmpty && digits == code
+        code = ""
+        if !(isValid && model.unlockDeveloperMode(code: digits)) {
+            isCodeWrong = true
         }
     }
 

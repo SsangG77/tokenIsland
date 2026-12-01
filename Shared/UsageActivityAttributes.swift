@@ -17,5 +17,7 @@ struct UsageActivityAttributes: ActivityAttributes {
         var updatedAt: Date
         /// 표시 값. 없으면 사용률.
         var mode: IslandValueMode?
+        /// true면 왼쪽만 보여 줌 (무료). 없으면 양쪽.
+        var single: Bool?
     }
 }

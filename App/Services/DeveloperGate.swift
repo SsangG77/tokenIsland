@@ -1,0 +1,25 @@
+import CryptoKit
+import Foundation
+
+/// 빌드가 배포된 경로.
+enum BuildChannel {
+    /// TestFlight(또는 개발용 기기 빌드)이면 true. App Store 빌드와 시뮬레이터는 false.
+    static let isTestFlight: Bool = {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }()
+}
+
+/// 개발자 모드 비밀번호 확인. 비밀번호 원문은 코드에 두지 않고 해시만 둠.
+enum DeveloperGate {
+    private static let salt = "tokenisland.dev.v1:"
+    private static let digest = "d22f131ea4709185b040073fb14bb7b22275a6cc468c5974359fb1d94654d704"
+
+    static func matches(_ code: String) -> Bool {
+        let hash = SHA256.hash(data: Data((salt + code).utf8))
+        return hash.map { String(format: "%02x", $0) }.joined() == digest
+    }
+}

@@ -209,3 +209,22 @@ extension View {
         modifier(LoginLock(alignment: alignment, topPadding: topPadding, action: action))
     }
 }
+
+/// 유료 기능 안내 한 줄.
+struct ProLockNote: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 13, weight: .heavy))
+            Text(text)
+                .font(.system(size: 13, weight: .heavy))
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 0)
+    }
+}

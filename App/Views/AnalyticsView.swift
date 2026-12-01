@@ -26,6 +26,13 @@ struct AnalyticsView: View {
         .sheet(item: $loginProvider) { provider in
             ProviderLoginSheet(provider: provider)
         }
+        .onAppear { limitPeriod() }
+        .onChange(of: model.isPro) { _, _ in limitPeriod() }
+    }
+
+    /// 무료에서 볼 수 없는 기간이 골라져 있으면 24시간으로 바꿈.
+    private func limitPeriod() {
+        if !model.isPro && !period.isFree { period = .day }
     }
 
     private var header: some View {
@@ -95,6 +102,14 @@ enum HistoryPeriod: String, CaseIterable, Identifiable {
     case quarter = "90d"
 
     var id: String { rawValue }
+
+    /// 무료에서 볼 수 있는 기간. 3일까지.
+    var isFree: Bool {
+        switch self {
+        case .halfDay, .day, .threeDays: true
+        default: false
+        }
+    }
 
     var length: TimeInterval {
         switch self {
@@ -360,6 +375,7 @@ private struct HistorySection: View {
     let history: [UsageSample]
     @Binding var period: HistoryPeriod
     let now: Date
+    @EnvironmentObject private var model: AppModel
 
     private let bucketCount = 24
 
@@ -368,6 +384,11 @@ private struct HistorySection: View {
         SectionCard {
             SectionHeading(title: "사용 기록")
             periodTabs
+            if !model.isPro {
+                Text("무료는 최근 3일까지 표시함. 더 긴 기간은 Pro에서 사용 가능.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text3)
+            }
             Canvas { context, size in
                 draw(&context, size: size, buckets: buckets)
             }
@@ -396,6 +417,7 @@ private struct HistorySection: View {
         HStack(spacing: 0) {
             ForEach(HistoryPeriod.allCases) { item in
                 let isOn = item == period
+                let isLocked = !model.isPro && !item.isFree
                 Button {
                     period = item
                 } label: {
@@ -411,6 +433,8 @@ private struct HistorySection: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .disabled(isLocked)
+                .opacity(isLocked ? 0.35 : 1)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

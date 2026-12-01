@@ -15,12 +15,16 @@ struct UsageLiveActivity: Widget {
                     ExpandedSlot(state: context.state.leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    ExpandedSlot(state: context.state.trailing)
+                    if context.state.single != true {
+                        ExpandedSlot(state: context.state.trailing)
+                    }
                 }
             } compactLeading: {
                 CompactSlot(state: context.state.leading, fallback: context.state.mode ?? .percent, badgeFirst: true)
             } compactTrailing: {
-                CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
+                if context.state.single != true {
+                    CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
+                }
             } minimal: {
                 MinimalSlot(state: urgentSlot(context.state))
             }
@@ -30,7 +34,8 @@ struct UsageLiveActivity: Widget {
 
 /// 사용률이 높은 쪽. 다른 Live Activity와 같이 뜰 때 이 쪽만 보여 줌.
 private func urgentSlot(_ state: UsageActivityAttributes.ContentState) -> UsageActivityAttributes.SlotState {
-    state.leading.window.usedFraction >= state.trailing.window.usedFraction ? state.leading : state.trailing
+    if state.single == true { return state.leading }
+    return state.leading.window.usedFraction >= state.trailing.window.usedFraction ? state.leading : state.trailing
 }
 
 private let warningLevel = 0.9
@@ -151,7 +156,9 @@ private struct LockScreenCard: View {
             }
             HStack(alignment: .top, spacing: 14) {
                 LockScreenSlot(state: state.leading)
-                LockScreenSlot(state: state.trailing)
+                if state.single != true {
+                    LockScreenSlot(state: state.trailing)
+                }
             }
             if let warning {
                 Text(warning)
