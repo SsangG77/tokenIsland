@@ -204,7 +204,7 @@ private struct PickRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(.system(size: 14, weight: .black))
-                        .foregroundStyle(needsLogin ? Theme.text4 : Theme.ink)
+                        .foregroundStyle(needsLogin && !isOn ? Theme.text4 : Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if needsLogin {
@@ -214,7 +214,7 @@ private struct PickRow: View {
                             Text("로그인 필요")
                                 .font(.system(size: 10, weight: .heavy))
                         }
-                        .foregroundStyle(Theme.warn)
+                        .foregroundStyle(isOn ? Theme.ink : Theme.warn)
                     }
                 }
                 Spacer(minLength: 2)
