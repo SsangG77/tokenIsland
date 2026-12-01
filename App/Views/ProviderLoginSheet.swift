@@ -68,7 +68,7 @@ struct ProviderLoginSheet: View {
         switch provider.connectMethod {
         case .web(let login):
             VStack(spacing: 0) {
-                Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름.")
+                Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음. 2단계 인증은 \"다른 방법 시도\"를 선택.")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
