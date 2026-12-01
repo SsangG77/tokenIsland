@@ -41,6 +41,13 @@ extension Provider {
         case .claude: Color(hex: 0xE8875F)
         case .chatgpt: Color(hex: 0x3CC79A)
         case .gemini: Color(hex: 0x7AA7FF)
+        case .perplexity: Color(hex: 0x4FC3D0)
+        case .grok: Color(hex: 0xD9D9E3)
+        case .copilot: Color(hex: 0xB392F0)
+        case .elevenlabs: Color(hex: 0xF2C14E)
+        case .manus: Color(hex: 0xF28FB1)
+        case .cursor: Color(hex: 0x9BD36B)
+        case .t3chat: Color(hex: 0xE66BC6)
         }
     }
 
@@ -50,6 +57,13 @@ extension Provider {
         case .claude: "CL"
         case .chatgpt: "GPT"
         case .gemini: "GEM"
+        case .perplexity: "PPX"
+        case .grok: "GRK"
+        case .copilot: "COP"
+        case .elevenlabs: "11L"
+        case .manus: "MNS"
+        case .cursor: "CUR"
+        case .t3chat: "T3"
         }
     }
 }

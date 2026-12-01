@@ -38,7 +38,7 @@ struct AlertsView: View {
             Card(radius: 18) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("세션 사용률 알림")
+                        Text("대표 한도 사용률 알림")
                             .foregroundStyle(Theme.text)
                         Spacer()
                         Text("\(model.alerts.threshold)%")
@@ -48,7 +48,7 @@ struct AlertsView: View {
                     .font(.system(size: 14))
                     Slider(value: thresholdValue, in: 50...100, step: 5)
                         .tint(Theme.text)
-                        .accessibilityLabel("세션 사용률 알림 기준")
+                        .accessibilityLabel("대표 한도 사용률 알림 기준")
                     HStack(spacing: 8) {
                         ForEach(presets, id: \.self) { preset in
                             let isOn = model.alerts.threshold == preset
@@ -76,7 +76,7 @@ struct AlertsView: View {
             VStack(spacing: 0) {
                 AlertRow(title: "임계값 도달", detail: "설정한 사용률을 넘으면 알림", isPro: false, isOn: thresholdEnabled)
                 Divider().overlay(Theme.cardBorder)
-                AlertRow(title: "한도 초기화", detail: "세션 한도가 다시 차면 알림", isPro: false, isOn: resetEnabled)
+                AlertRow(title: "한도 초기화", detail: "대표 한도가 다시 차면 알림", isPro: false, isOn: resetEnabled)
                 Divider().overlay(Theme.cardBorder)
                 AlertRow(title: "한도 도달 예측", detail: "준비 중. 지금 속도면 30분 안에 소진될 때", isPro: true, isOn: .constant(false))
                     .disabled(true)
@@ -95,26 +95,29 @@ struct AlertsView: View {
     private var providerSection: some View {
         VStack(spacing: 8) {
             SectionLabel(text: "서비스별")
-            HStack(spacing: 0) {
-                ForEach(Provider.allCases) { provider in
+            VStack(spacing: 0) {
+                ForEach(model.visibleProviders) { provider in
                     let isOn = model.alerts.isEnabled(provider)
                     Button {
                         toggle(provider)
                     } label: {
-                        Text("\(provider.displayName) \(isOn ? "켜짐" : "꺼짐")")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(isOn ? provider.tint : Theme.text4)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .contentShape(Rectangle())
+                        HStack {
+                            Text(provider.displayName)
+                                .foregroundStyle(Theme.text)
+                            Spacer()
+                            Text(isOn ? "켜짐" : "꺼짐")
+                                .foregroundStyle(isOn ? provider.tint : Theme.text4)
+                        }
+                        .font(.system(size: 14, weight: .bold))
+                        .padding(.horizontal, 16)
+                        .frame(height: 48)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    if provider != Provider.allCases.last {
+                    if provider != model.visibleProviders.last {
                         Rectangle()
                             .fill(Theme.cardBorder)
-                            .frame(width: 1, height: 56)
+                            .frame(height: 1)
                     }
                 }
             }

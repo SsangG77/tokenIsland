@@ -112,6 +112,7 @@ public enum UsageAnalytics {
         case .claude: intensity = 1.0
         case .chatgpt: intensity = 0.6
         case .gemini: intensity = 0.3
+        default: intensity = 0.45
         }
         let current = UsageSnapshot.sample(provider, now: now)
         let hours = max(1, days) * 24

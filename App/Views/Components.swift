@@ -138,29 +138,47 @@ struct SectionLabel: View {
     }
 }
 
-/// 서비스 선택 탭. 고른 탭은 서비스 색으로 채움.
+/// 서비스 선택 탭. 고른 탭은 서비스 색으로 채움. 서비스가 많으면 옆으로 넘김.
 struct ProviderTabs: View {
+    var providers: [Provider] = Provider.allCases
     @Binding var selection: Provider
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Provider.allCases) { provider in
-                let isOn = provider == selection
-                Button {
-                    selection = provider
-                } label: {
-                    Text(provider.displayName)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(isOn ? Theme.background : Theme.text2)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(isOn ? provider.tint : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        Group {
+            if providers.count <= 3 {
+                HStack(spacing: 6) {
+                    ForEach(providers) { provider in
+                        tab(provider, fills: true)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(providers) { provider in
+                            tab(provider, fills: false)
+                        }
+                    }
+                }
             }
         }
         .padding(4)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func tab(_ provider: Provider, fills: Bool) -> some View {
+        let isOn = provider == selection
+        return Button {
+            selection = provider
+        } label: {
+            Text(provider.displayName)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(isOn ? Theme.background : Theme.text2)
+                .padding(.horizontal, fills ? 0 : 14)
+                .frame(maxWidth: fills ? .infinity : nil)
+                .frame(height: 40)
+                .background(isOn ? provider.tint : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

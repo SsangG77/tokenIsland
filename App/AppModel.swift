@@ -5,11 +5,13 @@ import WidgetKit
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var snapshots: [UsageSnapshot] = []
-    @Published private(set) var isClaudeConnected: Bool
+    /// 연결된 서비스.
+    @Published private(set) var connected: Set<Provider>
     @Published private(set) var isRefreshing = false
-    @Published private(set) var errorMessage: String?
-    /// 마지막 Claude 사용량 응답 원문. 필드 확인 화면에서 보여 줌.
-    @Published private(set) var lastClaudeResponse: String?
+    /// 서비스별 마지막 조회 오류.
+    @Published private(set) var errors: [Provider: String] = [:]
+    /// 서비스별 마지막 사용량 응답 원문. 필드 확인 화면에서 보여 줌.
+    @Published private(set) var lastResponses: [Provider: String] = [:]
     @Published private(set) var isLiveActivityRunning = LiveActivityController.isRunning
     /// 알림 권한이 거부됨. 알림 화면에서 안내함.
     @Published var isNotificationDenied = false
@@ -43,25 +45,34 @@ final class AppModel: ObservableObject {
     private let store = SharedStore.make()
 
     init() {
-        isClaudeConnected = Keychain.get(ClaudeUsageProvider.keychainKey) != nil
+        CredentialStore.migrateLegacyClaude()
+        let linked = Set(Provider.allCases.filter { CredentialStore.load($0) != nil })
+        connected = linked
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
         alerts = AlertSettings.load()
-        snapshots = store.snapshots()
-        if snapshots.isEmpty && !isClaudeConnected {
-            snapshots = Self.sampleSnapshots()
-        }
+        snapshots = linked.isEmpty ? Self.sampleSnapshots() : store.snapshots().filter { linked.contains($0.provider) }
     }
 
     /// 연결된 서비스가 없으면 화면 확인용 예시 값을 보여 줌.
-    var isShowingSampleData: Bool { !isClaudeConnected }
+    var isShowingSampleData: Bool { connected.isEmpty }
+
+    /// 화면에서 고를 수 있는 서비스. 연결 전에는 예시 서비스.
+    var visibleProviders: [Provider] {
+        isShowingSampleData ? Provider.sampleSet : Provider.allCases.filter { connected.contains($0) }
+    }
+
+    /// 화면 위에 보여 줄 오류 문구. 서비스 순서대로.
+    var errorMessages: [String] {
+        Provider.allCases.compactMap { errors[$0] }
+    }
 
     func snapshot(for provider: Provider) -> UsageSnapshot? {
         snapshots.first { $0.provider == provider }
     }
 
     func isConnected(_ provider: Provider) -> Bool {
-        provider == .claude && isClaudeConnected
+        connected.contains(provider)
     }
 
     /// 사용 기록. 연결 전에는 예시 기록.
@@ -77,49 +88,84 @@ final class AppModel: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        guard let sessionKey = Keychain.get(ClaudeUsageProvider.keychainKey) else {
+        let targets = Provider.allCases.filter { connected.contains($0) }
+        guard !targets.isEmpty else {
             snapshots = Self.sampleSnapshots()
-            errorMessage = nil
+            errors = [:]
             return
         }
 
-        let previous = store.snapshots().first { $0.provider == .claude }
-        do {
-            let result = try await ClaudeUsageProvider(sessionKey: sessionKey).fetch()
-            store.save(result.snapshot)
-            snapshots = store.snapshots()
-            lastClaudeResponse = String(data: result.rawUsage, encoding: .utf8)
-            errorMessage = nil
-            notifyIfNeeded(previous: previous, current: result.snapshot)
-        } catch {
-            snapshots = store.snapshots()
-            errorMessage = Self.message(for: error)
+        typealias Outcome = (provider: Provider, result: Result<ProviderResult, Error>)
+        let outcomes = await withTaskGroup(of: Outcome.self, returning: [Outcome].self) { group in
+            for provider in targets {
+                guard let credential = CredentialStore.load(provider) else { continue }
+                group.addTask {
+                    do {
+                        let result = try await ProviderFetcher.fetch(provider, credential: credential)
+                        return (provider: provider, result: .success(result))
+                    } catch {
+                        return (provider: provider, result: .failure(error))
+                    }
+                }
+            }
+            var collected: [Outcome] = []
+            for await outcome in group {
+                collected.append(outcome)
+            }
+            return collected
         }
+        for outcome in outcomes {
+            apply(outcome.result, for: outcome.provider)
+        }
+        snapshots = store.snapshots().filter { connected.contains($0.provider) }
 
         WidgetCenter.shared.reloadAllTimelines()
         await LiveActivityController.update(snapshots: snapshots, config: islandConfig)
         await autoStartIfNeeded()
     }
 
-    /// 로그인으로 얻은 세션 값을 저장하고 바로 조회함. 값이 올바르지 않으면 false.
-    func connectClaude(sessionKey: String) async -> Bool {
-        guard let value = ClaudeUsageProvider.sanitize(sessionKey),
-              Keychain.set(value, for: ClaudeUsageProvider.keychainKey) else { return false }
-        isClaudeConnected = true
-        snapshots = []
+    private func apply(_ outcome: Result<ProviderResult, Error>, for provider: Provider) {
+        // 조회하는 동안 연결을 해제했으면 결과를 버림.
+        guard connected.contains(provider) else { return }
+        switch outcome {
+        case .success(let result):
+            let previous = store.snapshots().first { $0.provider == provider }
+            store.save(result.snapshot)
+            lastResponses[provider] = String(data: result.raw, encoding: .utf8)
+            errors[provider] = nil
+            notifyIfNeeded(previous: previous, current: result.snapshot)
+        case .failure(let error):
+            if let failure = error as? FetchFailure {
+                // 해석에 실패한 응답도 확인 화면에서 볼 수 있게 남김.
+                lastResponses[provider] = String(decoding: failure.raw.prefix(20_000), as: UTF8.self)
+                errors[provider] = Self.message(for: failure.underlying, provider: provider)
+            } else {
+                errors[provider] = Self.message(for: error, provider: provider)
+            }
+        }
+    }
+
+    /// 로그인으로 얻은 연결 값을 저장하고 바로 조회함. 저장하지 못하면 false.
+    func connect(_ provider: Provider, credential: ProviderCredential) async -> Bool {
+        guard CredentialStore.save(credential, for: provider) else { return false }
+        if connected.isEmpty { snapshots = [] }
+        connected.insert(provider)
+        errors[provider] = nil
         await refresh()
         return true
     }
 
-    func disconnectClaude() {
-        Keychain.delete(ClaudeUsageProvider.keychainKey)
-        store.removeSnapshot(for: .claude)
-        store.removeHistory(for: .claude)
-        UsageNotifications.cancelReset(provider: .claude)
-        isClaudeConnected = false
-        lastClaudeResponse = nil
-        errorMessage = nil
-        snapshots = Self.sampleSnapshots()
+    func disconnect(_ provider: Provider) {
+        CredentialStore.delete(provider)
+        store.removeSnapshot(for: provider)
+        store.removeHistory(for: provider)
+        UsageNotifications.cancelReset(provider: provider)
+        connected.remove(provider)
+        lastResponses[provider] = nil
+        errors[provider] = nil
+        snapshots = connected.isEmpty
+            ? Self.sampleSnapshots()
+            : store.snapshots().filter { connected.contains($0.provider) }
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -149,7 +195,7 @@ final class AppModel: ObservableObject {
     }
 
     private func autoStartIfNeeded() async {
-        guard autoStartIsland, isClaudeConnected, !LiveActivityController.isRunning,
+        guard autoStartIsland, !connected.isEmpty, !LiveActivityController.isRunning,
               let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig) else { return }
         let highest = max(state.leading.window.usedFraction, state.trailing.window.usedFraction)
         guard highest >= Self.autoStartLevel else { return }
@@ -172,19 +218,22 @@ final class AppModel: ObservableObject {
     }
 
     private static func sampleSnapshots() -> [UsageSnapshot] {
-        Provider.allCases.map { UsageSnapshot.sample($0) }
+        Provider.sampleSet.map { UsageSnapshot.sample($0) }
     }
 
-    private static func message(for error: Error) -> String {
+    private static func message(for error: Error, provider: Provider) -> String {
+        let name = provider.displayName
         switch error {
         case UsageError.notSignedIn:
-            "Claude 로그인이 만료됨. 설정에서 다시 연결 필요."
+            return "\(name) 로그인이 만료됨. 설정에서 다시 연결 필요."
         case UsageError.http(let status):
-            "Claude 조회 실패 (HTTP \(status)). 403이면 서비스 쪽 차단일 수 있음."
+            return "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 쪽 차단일 수 있음."
         case UsageError.unexpectedResponse:
-            "Claude 응답 형식이 예상과 다름. 설정의 응답 원문 화면 참고."
+            return "\(name) 응답 형식이 예상과 다름. 설정의 응답 원문 화면 참고."
+        case UsageError.noQuota:
+            return "\(name) 계정에 표시할 한도가 없음."
         default:
-            "네트워크 오류: \(error.localizedDescription)"
+            return "\(name) 네트워크 오류: \(error.localizedDescription)"
         }
     }
 }

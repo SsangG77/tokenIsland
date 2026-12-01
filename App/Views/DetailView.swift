@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenIslandKit
 
-/// 서비스 상세: 세션 원형 표시, 주간 한도, 최근 7일 세션 최고치.
+/// 서비스 상세: 대표 한도 원형 표시, 두 번째 한도, 최근 7일 최고치.
 struct DetailView: View {
     @EnvironmentObject private var model: AppModel
     let provider: Provider
@@ -14,7 +14,9 @@ struct DetailView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.text3)
                     SessionCard(snapshot: snapshot)
-                    WeeklyCard(snapshot: snapshot)
+                    if snapshot.weekly != nil || !(snapshot.extras ?? []).isEmpty {
+                        WeeklyCard(snapshot: snapshot)
+                    }
                     RecentDaysCard(provider: provider, peaks: recentPeaks)
                     Button {
                         Task { await model.toggleLiveActivity() }
@@ -45,7 +47,7 @@ struct DetailView: View {
         return model.isShowingSampleData ? "\(plan), 예시 값" : "\(plan), 계정 1개"
     }
 
-    /// 오늘까지 7일의 날짜와 세션 최고치.
+    /// 오늘까지 7일의 날짜와 대표 한도 최고치.
     private var recentPeaks: [DayPeak] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -79,8 +81,10 @@ private struct SessionCard: View {
                         Text(UsageText.percent(snapshot.session))
                             .font(.system(size: 32, weight: .heavy))
                             .foregroundStyle(Theme.text)
-                        Text("5시간 세션")
+                        Text(snapshot.provider.title(.session))
                             .font(.system(size: 11))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(Theme.text3)
                     }
                 }
@@ -140,7 +144,9 @@ private struct WeeklyCard: View {
     var body: some View {
         Card {
             VStack(spacing: 14) {
-                row(title: "주간 전체", window: snapshot.weekly, tint: snapshot.provider.tint)
+                if let weekly = snapshot.weekly {
+                    row(title: snapshot.provider.title(.weekly), window: weekly, tint: snapshot.provider.tint)
+                }
                 ForEach(snapshot.extras ?? [], id: \.name) { extra in
                     row(title: extra.name, window: extra.window, tint: snapshot.provider.tint.opacity(0.75))
                 }
@@ -172,7 +178,7 @@ private struct RecentDaysCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("최근 7일 세션 최고치")
+                Text("최근 7일 최고치")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Theme.text)
                 HStack(alignment: .bottom, spacing: 8) {

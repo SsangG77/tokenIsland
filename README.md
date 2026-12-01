@@ -26,15 +26,17 @@ Claude, ChatGPT, Gemini 구독 한도를 다이나믹 아일랜드, Live Activit
 ## 현재 상태
 
 - 화면: 시안 기준 4개 탭 (사용량, 분석, 아일랜드, 설정)과 서비스 상세, 알림, Pro 안내
-- Claude: 앱 안 로그인(WKWebView) 또는 sessionKey 붙여넣기로 연결, 실제 사용량 조회
+- 서비스 10개: Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs, Manus, Cursor, T3 Chat
+- 연결: 앱 안 로그인(WKWebView) 또는 쿠키 붙여넣기. ElevenLabs만 API 키 입력
+- 서비스마다 한도 뜻이 다름 (5시간, 주간, 월 크레딧 등). `Provider.title`, `Provider.kinds` 참고
 - 연결 전에는 예시 값과 예시 기록 표시
 - 분석: 현재 세션 추이와 예측, 기간별 사용 기록(12h~90d), 활동 히트맵, 월 인사이트
-- 다이나믹 아일랜드: 쪽마다 서비스와 한도 종류(세션, 주간) 선택, 표시 값(사용률, 남은 시간), 70% 자동 시작
+- 다이나믹 아일랜드: 쪽마다 서비스와 한도 종류 선택, 표시 값(사용률, 남은 시간), 70% 자동 시작
 - 위젯: 소형(서비스 1개), 소형 비교, 중형, 대형, 잠금화면(원형, 사각형)
-- 알림: 임계값 도달, 세션 초기화 (앱이 갱신할 때 확인하는 기기 알림)
+- 알림: 대표 한도의 임계값 도달, 초기화 (앱이 갱신할 때 확인하는 기기 알림)
 - 사용 기록: 15분 간격, 90일 보관
-- 미구현: ChatGPT, Gemini 연결, 서버 푸시, 백그라운드 갱신, 결제, 예측 알림, 주간 리포트
-- 미검증: Claude 응답 필드 이름, Cloudflare 차단 여부, WKWebView 안 Google 로그인
+- 미구현: 서버 푸시, 백그라운드 갱신, 결제, 예측 알림, 주간 리포트
+- 미검증: 10개 서비스의 실제 응답 필드, Cloudflare 차단 여부, WKWebView 안 Google 로그인. 경로는 `docs/data-sources.md`
 
 ## 버전과 빌드 번호
 

@@ -5,6 +5,8 @@ public enum UsageError: Error, Sendable, Equatable {
     case notSignedIn
     /// 서비스 응답 형식이 바뀜.
     case unexpectedResponse
+    /// 로그인은 됐지만 이 계정에 표시할 한도가 없음.
+    case noQuota
     case http(status: Int)
 }
 
@@ -21,12 +23,20 @@ extension UsageSnapshot {
         case .claude: (0.72, 0.41)
         case .chatgpt: (0.35, 0.22)
         case .gemini: (0.18, 0.09)
+        case .perplexity: (0.44, 0)
+        case .grok: (0.6, 0)
+        case .copilot: (0.31, 0.12)
+        case .elevenlabs: (0.27, 0)
+        case .manus: (0.52, 0.2)
+        case .cursor: (0.38, 0)
+        case .t3chat: (0.15, 0.33)
         }
+        let hasSecond = provider.kinds.contains(.weekly)
         return UsageSnapshot(
             provider: provider,
             plan: nil,
-            session: LimitWindow(usedFraction: s, resetsAt: now.addingTimeInterval(72 * 60)),
-            weekly: LimitWindow(usedFraction: w, resetsAt: now.addingTimeInterval(3 * 86_400)),
+            session: LimitWindow(usedFraction: s, resetsAt: now.addingTimeInterval(min(72 * 60, provider.length(.session) / 2))),
+            weekly: hasSecond ? LimitWindow(usedFraction: w, resetsAt: now.addingTimeInterval(provider.length(.weekly) * 3 / 7)) : nil,
             fetchedAt: now
         )
     }

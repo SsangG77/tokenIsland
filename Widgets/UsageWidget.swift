@@ -10,7 +10,7 @@ struct UsageEntry: TimelineEntry {
 /// 앱이 App Group에 저장한 마지막 사용량을 읽음. 위젯은 직접 조회하지 않음.
 struct UsageTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> UsageEntry {
-        UsageEntry(date: Date(), snapshots: Provider.allCases.map { UsageSnapshot.sample($0) })
+        UsageEntry(date: Date(), snapshots: Provider.sampleSet.map { UsageSnapshot.sample($0) })
     }
 
     func getSnapshot(in context: Context, completion: @escaping (UsageEntry) -> Void) {
@@ -27,7 +27,7 @@ struct UsageTimelineProvider: TimelineProvider {
     }
 }
 
-/// 사용량 위젯. 소형(서비스 1개), 중형(전체), 대형(세션, 주간, 예측), 잠금화면.
+/// 사용량 위젯. 소형(서비스 1개), 중형(전체), 대형(한도 2종, 예측), 잠금화면.
 struct UsageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "UsageWidget", provider: UsageTimelineProvider()) { entry in
@@ -35,7 +35,7 @@ struct UsageWidget: Widget {
                 .containerBackground(Theme.tabBar, for: .widget)
         }
         .configurationDisplayName("AI 사용량")
-        .description("연결한 서비스의 세션, 주간 한도 사용률")
+        .description("연결한 서비스의 한도 사용률")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
     }
 }
@@ -48,7 +48,7 @@ struct CompareWidget: Widget {
                 .containerBackground(Theme.tabBar, for: .widget)
         }
         .configurationDisplayName("두 AI 비교")
-        .description("두 서비스의 세션 사용률. 서비스가 1개면 세션과 주간")
+        .description("두 서비스의 대표 한도 사용률. 서비스가 1개면 그 서비스의 한도")
         .supportedFamilies([.systemSmall])
     }
 }
@@ -109,9 +109,10 @@ private struct SmallRingView: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text("주간 \(UsageText.percent(snapshot.weekly))")
+            Text(UsageText.secondary(snapshot))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text3)
+                .lineLimit(1)
         }
     }
 }
@@ -174,9 +175,11 @@ private struct LargeListView: View {
                     }
                     UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
                     HStack {
-                        Text("주간 \(UsageText.percent(snapshot.weekly))")
+                        Text(UsageText.secondary(snapshot))
                         Spacer()
-                        Text(UsageText.resetShort(snapshot.weekly?.resetsAt, now: entry.date) + " 후")
+                        if let reset = snapshot.weekly?.resetsAt {
+                            Text(UsageText.resetShort(reset, now: entry.date) + " 후")
+                        }
                     }
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
@@ -232,7 +235,7 @@ private struct RectangularView: View {
                 .font(.system(size: 11, weight: .bold))
             Text("\(snapshot.provider.displayName) \(UsageText.resetShort(snapshot.session?.resetsAt, now: now))")
                 .font(.system(size: 15, weight: .heavy))
-            Text("세션 \(UsageText.percent(snapshot.session)), 주간 \(UsageText.percent(snapshot.weekly))")
+            Text("\(snapshot.provider.tag(.session)) \(UsageText.percent(snapshot.session)), \(UsageText.secondary(snapshot))")
                 .font(.system(size: 11))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -286,9 +289,12 @@ private struct CompareWidgetView: View {
             }
         }
         let only = entry.snapshots[0]
-        return [
-            CompareRow(id: "session", title: "세션 5h", tint: only.provider.tint, window: only.session),
-            CompareRow(id: "weekly", title: "주간 7d", tint: only.provider.tint, window: only.weekly),
+        var result = [
+            CompareRow(id: "session", title: only.provider.title(.session), tint: only.provider.tint, window: only.session),
         ]
+        if only.weekly != nil {
+            result.append(CompareRow(id: "weekly", title: only.provider.title(.weekly), tint: only.provider.tint, window: only.weekly))
+        }
+        return result
     }
 }

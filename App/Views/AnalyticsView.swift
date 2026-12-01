@@ -11,7 +11,7 @@ struct AnalyticsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                ProviderTabs(selection: $provider)
+                ProviderTabs(providers: model.visibleProviders, selection: $provider)
                 if model.isShowingSampleData {
                     NoticeBanner(text: "예시 기록임. 서비스를 연결하면 실제 기록이 15분 간격으로 쌓임.")
                 }
@@ -22,6 +22,15 @@ struct AnalyticsView: View {
             .padding(.bottom, 32)
         }
         .background(Theme.background.ignoresSafeArea())
+        .onAppear { fixSelection() }
+        .onChange(of: model.visibleProviders) { _, _ in fixSelection() }
+    }
+
+    /// 고른 서비스가 목록에서 빠졌으면 첫 서비스로 바꿈.
+    private func fixSelection() {
+        if !model.visibleProviders.contains(provider), let first = model.visibleProviders.first {
+            provider = first
+        }
     }
 
     private var header: some View {
@@ -53,11 +62,11 @@ struct AnalyticsView: View {
         } else if model.isConnected(provider) {
             NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
         } else {
-            NoticeBanner(text: "\(provider.displayName) 연결은 준비 중임.")
+            NoticeBanner(text: "\(provider.displayName) 연결 전임. 설정 탭에서 연결.")
         }
     }
 
-    /// 3사 비교. 기록이 있는 서비스의 주간 평균.
+    /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
     private var compareRows: [CompareItem] {
         Provider.allCases.compactMap { item in
             guard model.snapshot(for: item) != nil,
@@ -212,22 +221,24 @@ private struct CurrentSessionSection: View {
 
     var body: some View {
         SectionCard {
-            SectionHeading(title: "현재 세션", detail: resetText)
+            SectionHeading(title: snapshot.provider.title(.session), detail: resetText)
             Canvas { context, size in
                 draw(&context, size: size)
             }
             .frame(height: 200)
             .accessibilityLabel("현재 세션과 주간 사용률 추이, 재설정까지 예측 포함")
             HStack(spacing: 16) {
-                LegendItem(color: snapshot.provider.tint, text: "세션")
-                LegendItem(color: Theme.weeklyLine, text: "주간")
+                LegendItem(color: snapshot.provider.tint, text: snapshot.provider.tag(.session))
+                if snapshot.provider.kinds.contains(.weekly) {
+                    LegendItem(color: Theme.weeklyLine, text: snapshot.provider.tag(.weekly))
+                }
                 LegendItem(color: Theme.text4, text: "점선은 예측")
             }
             WarnBanner(text: forecastText)
         }
     }
 
-    private var windowLength: TimeInterval { LimitKind.session.length }
+    private var windowLength: TimeInterval { snapshot.length(.session) }
 
     /// 세션 창의 끝. 초기화 시각을 모르면 지금부터 1시간 뒤로 둠.
     private var windowEnd: Date {
@@ -251,9 +262,9 @@ private struct CurrentSessionSection: View {
         guard let projected = projectedSession else { return "예측에 필요한 초기화 시각이 없음" }
         let percent = Int((projected * 100).rounded())
         if projected >= 1 {
-            return UsageText.forecastWarning(snapshot, now: now) ?? "지금 속도면 재설정 전에 세션 한도 도달"
+            return UsageText.forecastWarning(snapshot, now: now) ?? "지금 속도면 재설정 전에 한도 도달"
         }
-        return "지금 속도면 재설정 전 세션 \(percent)% 예상, 한도 여유 있음"
+        return "지금 속도면 재설정 전 \(percent)% 예상, 한도 여유 있음"
     }
 
     private func position(_ date: Date) -> Double {
@@ -299,7 +310,7 @@ private struct CurrentSessionSection: View {
             context.stroke(forecast, with: .color(tint), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
         }
         if let weekly = snapshot.weekly,
-           let projected = Forecast.projectedFraction(window: weekly, windowLength: LimitKind.weekly.length, now: now) {
+           let projected = Forecast.projectedFraction(window: weekly, windowLength: snapshot.length(.weekly), now: now) {
             // 세션 창이 끝날 때의 주간 사용률.
             let weeklyRate = (projected - weekly.usedFraction) / max(1, weekly.resetsAt?.timeIntervalSince(now) ?? 1)
             let atReset = weekly.usedFraction + weeklyRate * windowEnd.timeIntervalSince(now)
@@ -364,8 +375,10 @@ private struct HistorySection: View {
             }
             .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간, 아래 표시는 초기화 시점")
             HStack(spacing: 14) {
-                LegendItem(color: provider.tint, text: "세션 최고치")
-                LegendItem(color: Theme.weeklyLine, text: "주간")
+                LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
+                if provider.kinds.contains(.weekly) {
+                    LegendItem(color: Theme.weeklyLine, text: provider.tag(.weekly))
+                }
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.system(size: 10, weight: .bold))
@@ -545,7 +558,7 @@ private struct InsightsSection: View {
                 icon: "bolt.circle",
                 iconColor: Theme.danger,
                 title: "한도 도달",
-                line: "세션 한도에 \(insights.limitHits)번 도달",
+                line: "한도에 \(insights.limitHits)번 도달",
                 lineColor: Color(hex: 0xFF8A6B),
                 detail: "기록이 있는 날 \(insights.activeDays)일"
             )
@@ -589,7 +602,7 @@ private struct InsightsSection: View {
                                     .font(.system(size: 12, weight: .bold))
                                     .foregroundStyle(item.provider.tint)
                                 Spacer()
-                                Text("주간 평균 \(percent(item.average))")
+                                Text("\(item.provider.tag(.weekly)) 평균 \(percent(item.average))")
                                     .font(.system(size: 12))
                                     .foregroundStyle(Theme.text2)
                             }
@@ -632,8 +645,8 @@ private struct InsightsSection: View {
         [
             StatItem(label: "많이 쓴 날", value: "\(insights.heavyDays)", detail: "90% 이상인 날", color: Color(hex: 0xFF8A6B)),
             StatItem(label: "적게 쓴 날", value: "\(insights.lightDays)", detail: "25% 미만인 날", color: Theme.good),
-            StatItem(label: "평균 세션", value: percent(insights.averageSession), detail: "세션 평균", color: provider.tint),
-            StatItem(label: "평균 주간", value: percent(insights.averageWeekly), detail: "평균 사용량", color: provider.tint),
+            StatItem(label: "평균 \(provider.tag(.session))", value: percent(insights.averageSession), detail: provider.title(.session), color: provider.tint),
+            StatItem(label: "평균 \(provider.tag(.weekly))", value: percent(insights.averageWeekly), detail: provider.title(.weekly), color: provider.tint),
         ]
     }
 }

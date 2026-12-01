@@ -8,6 +8,12 @@ enum UsageText {
         return "\(window.usedPercent)%"
     }
 
+    /// 두 번째 한도 문구. 예: "7d 41%". 두 번째 한도가 없는 서비스는 대표 한도 이름.
+    static func secondary(_ snapshot: UsageSnapshot) -> String {
+        guard let weekly = snapshot.weekly else { return snapshot.provider.title(.session) }
+        return "\(snapshot.provider.tag(.weekly)) \(weekly.usedPercent)%"
+    }
+
     /// 짧은 남은 시간. 예: "1:12", "3일".
     static func resetShort(_ date: Date?, now: Date = Date()) -> String {
         guard let date else { return "-" }
@@ -38,19 +44,20 @@ enum UsageText {
     }
 
     static func duration(minutes: Int) -> String {
-        minutes >= 60 ? "\(minutes / 60)시간 \(minutes % 60)분" : "\(minutes)분"
+        if minutes >= 2_880 { return "\(minutes / 1_440)일" }
+        return minutes >= 60 ? "\(minutes / 60)시간 \(minutes % 60)분" : "\(minutes)분"
     }
 
     /// 지금 속도면 세션 한도에 도달하는 시각. 초기화 전에 도달하지 않으면 nil.
     static func limitHitDate(_ snapshot: UsageSnapshot, now: Date = Date()) -> Date? {
         guard let session = snapshot.session else { return nil }
-        return Forecast.limitHitDate(window: session, windowLength: LimitKind.session.length, now: now)
+        return Forecast.limitHitDate(window: session, windowLength: snapshot.length(.session), now: now)
     }
 
-    /// 예: "지금 속도면 48분 뒤 세션 한도 도달".
+    /// 예: "지금 속도면 48분 뒤 한도 도달".
     static func forecastWarning(_ snapshot: UsageSnapshot, now: Date = Date()) -> String? {
         guard let hit = limitHitDate(snapshot, now: now) else { return nil }
         let minutes = max(1, Int(hit.timeIntervalSince(now) / 60))
-        return "지금 속도면 \(duration(minutes: minutes)) 뒤 세션 한도 도달"
+        return "지금 속도면 \(duration(minutes: minutes)) 뒤 한도 도달"
     }
 }

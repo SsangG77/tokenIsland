@@ -21,8 +21,8 @@ struct IslandSettingsView: View {
                 .padding(.bottom, 14)
                 .background(Color(hex: 0x1A1A20), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-                SlotPicker(title: "왼쪽", slot: $model.islandConfig.leading)
-                SlotPicker(title: "오른쪽", slot: $model.islandConfig.trailing)
+                SlotPicker(title: "왼쪽", providers: model.visibleProviders, slot: $model.islandConfig.leading)
+                SlotPicker(title: "오른쪽", providers: model.visibleProviders, slot: $model.islandConfig.trailing)
 
                 VStack(alignment: .leading, spacing: 8) {
                     pickerLabel("표시 값")
@@ -83,13 +83,14 @@ struct IslandSettingsView: View {
     private var summary: String {
         let config = model.islandConfig
         if config.leading == config.trailing { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
-        if config.leading.provider == config.trailing.provider { return "같은 AI의 세션과 주간을 나란히 표시" }
+        if config.leading.provider == config.trailing.provider { return "같은 AI의 두 한도를 나란히 표시" }
         return "서로 다른 AI를 나란히 표시"
     }
 }
 
 private struct SlotPicker: View {
     let title: String
+    let providers: [Provider]
     @Binding var slot: IslandSlot
 
     var body: some View {
@@ -97,21 +98,43 @@ private struct SlotPicker: View {
             Text(title)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Theme.text2)
+            if providers.count <= 3 {
+                HStack(spacing: 8) {
+                    ForEach(providers) { provider in
+                        providerButton(provider)
+                    }
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(providers) { provider in
+                            providerButton(provider)
+                                .frame(width: 108)
+                        }
+                    }
+                    .padding(.vertical, 1)
+                    .padding(.horizontal, 1)
+                }
+            }
             HStack(spacing: 8) {
-                ForEach(Provider.allCases) { provider in
-                    OptionButton(title: provider.displayName, isOn: slot.provider == provider, accent: provider.tint) {
-                        slot.provider = provider
+                ForEach(slot.provider.kinds, id: \.self) { kind in
+                    OptionButton(
+                        title: "\(slot.provider.title(kind)) (\(slot.provider.tag(kind)))",
+                        isOn: slot.kind == kind,
+                        fillsWhenOn: true
+                    ) {
+                        slot.kind = kind
                     }
                 }
             }
-            HStack(spacing: 8) {
-                OptionButton(title: "현재 세션 (5h)", isOn: slot.kind == .session, fillsWhenOn: true) {
-                    slot.kind = .session
-                }
-                OptionButton(title: "주간 (7d)", isOn: slot.kind == .weekly, fillsWhenOn: true) {
-                    slot.kind = .weekly
-                }
-            }
+        }
+    }
+
+    private func providerButton(_ provider: Provider) -> some View {
+        OptionButton(title: provider.displayName, isOn: slot.provider == provider, accent: provider.tint) {
+            // 고른 서비스에 없는 한도 종류면 대표 한도로 바꿈.
+            let kind = provider.kinds.contains(slot.kind) ? slot.kind : .session
+            slot = IslandSlot(provider: provider, kind: kind)
         }
     }
 }
@@ -148,7 +171,7 @@ private struct IslandPreview: View {
     }
 
     private func tag(_ slot: IslandSlot) -> some View {
-        Text(slot.kind.shortTag)
+        Text(slot.provider.tag(slot.kind))
             .font(.system(size: 10, weight: .bold))
             .foregroundStyle(Theme.text2)
     }

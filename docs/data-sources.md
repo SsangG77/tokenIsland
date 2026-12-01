@@ -56,6 +56,33 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 4. 세 서비스 이용약관에서 자동 조회 관련 조항 확인
 5. 서버에서 대신 조회할 때 Cloudflare, 봇 차단 여부 확인
 
+## 10개 서비스 구현 경로 (2026-12-01, 0.3.0)
+
+전부 실제 계정으로 미검증. 응답 원문은 설정 탭의 "사용량 응답 원문"에서 확인함.
+조회 경로 근거는 오픈소스 CodexBar의 `docs/providers.md`와 서비스별 문서임. Grok, Copilot 경로는 근거가 약함.
+
+| 서비스 | 연결 | 요청 | 한도 자리 1 | 한도 자리 2 |
+| --- | --- | --- | --- | --- |
+| Claude | 웹 로그인, `sessionKey` | `GET claude.ai/api/organizations/{id}/usage` | 5시간 | 주간 |
+| ChatGPT | 웹 로그인, 쿠키 → `GET chatgpt.com/api/auth/session`의 `accessToken` | `GET chatgpt.com/backend-api/wham/usage` | `primary_window` | `secondary_window` |
+| Gemini | 웹 로그인, google.com 쿠키 | `GET gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery` (서명 `2/dWbCvkVB0X16r9NPnxifeOAAqdCqMf0xeWvau9yPy7g=`) | `GXU_FIVE_HOURLY` | `GXU_WEEKLY` |
+| Perplexity | 웹 로그인, 세션 토큰 쿠키 | `GET www.perplexity.ai/rest/billing/credits?version=2.18&source=default` | 월 크레딧 (`credit_grants`의 recurring 대비 `total_usage_cents`) | 없음 |
+| Grok | 웹 로그인, `sso` 쿠키 | `POST grok.com/rest/rate-limits` 본문 `{"requestKind":"DEFAULT","modelName":"grok-4"}` | `remainingQueries` / `totalQueries` | 없음 |
+| Copilot | github.com 웹 로그인, `user_session` 쿠키 | `GET github.com/github-copilot/chat/entitlement` | 프리미엄 요청 | 채팅 |
+| ElevenLabs | API 키 (공식 API) | `GET api.elevenlabs.io/v1/user/subscription`, 헤더 `xi-api-key` | `character_count` / `character_limit` | 없음 |
+| Manus | 웹 로그인, `session_id` 쿠키를 Bearer로 | `POST api.manus.im/user.v1.UserService/GetAvailableCredits` | 월 크레딧 | 일일 충전 |
+| Cursor | 웹 로그인, `WorkosCursorSessionToken` | `GET cursor.com/api/usage-summary` | `individualUsage.plan.totalPercentUsed` | 없음 (Auto, API는 추가 한도) |
+| T3 Chat | 웹 로그인, 쿠키 전체 | `GET t3.chat/api/trpc/getCustomerData?batch=1&input=...` | `usageFourHourPercentage` | `usageMonthPercentage` |
+
+알려진 위험
+
+- Grok: `rest/rate-limits` 경로와 모델 이름은 사용자 스크립트 기준 기억임. CodexBar는 gRPC-web 결제 경로를 씀
+- Copilot: `chat/entitlement` 응답 형식은 기억 기준임. CodexBar는 기기 인증 토큰과 `api.github.com/copilot_internal/user`를 씀. 그 방식은 VS Code의 GitHub 앱 ID가 필요해서 쓰지 않음
+- ChatGPT, Perplexity, Grok: Cloudflare가 앱의 조회 요청을 막을 수 있음 (HTTP 403)
+- Gemini: 앱 안 웹 화면에서 Google 로그인이 막힐 수 있음. Safari와 같은 브라우저 표시를 써서 줄임
+- T3 Chat: 로그인 쿠키 이름을 몰라 자동 연결이 안 됨. 로그인 뒤 "완료"를 눌러 연결함
+- 조회 불가로 제외: Microsoft Copilot, Meta AI, DeepSeek(구독 한도 없음), Poe(잔액만 있고 총량 없음), Notion AI(비즈니스 요금제만), Windsurf(protobuf)
+
 ## 출처
 
 - [CodexBar docs/claude.md](https://github.com/steipete/CodexBar/blob/main/docs/claude.md)

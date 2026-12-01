@@ -69,7 +69,7 @@ private struct CompactSlot: View {
     }
 
     private var tag: some View {
-        Text(state.slot.kind.shortTag)
+        Text(state.slot.provider.tag(state.slot.kind))
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(Theme.text2)
     }
@@ -122,7 +122,7 @@ private struct ExpandedSlot: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("\(state.slot.provider.displayName) \(state.slot.kind.shortTag)")
+            Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(state.slot.provider.tint)
                 .lineLimit(1)
@@ -169,7 +169,7 @@ private struct LockScreenCard: View {
     private var warning: String? {
         let slot = urgentSlot(state)
         guard slot.window.usedFraction >= warningLevel else { return nil }
-        return "\(slot.slot.provider.displayName) \(slot.slot.kind.shortTag): 한도 임박 (\(slot.window.usedPercent)%)"
+        return "\(slot.slot.provider.displayName) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(slot.window.usedPercent)%)"
     }
 }
 
@@ -180,7 +180,7 @@ private struct LockScreenSlot: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
-                Text("\(state.slot.provider.displayName) \(state.slot.kind.shortTag)")
+                Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)

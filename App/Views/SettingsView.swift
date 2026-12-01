@@ -5,8 +5,8 @@ import UIKit
 /// 설정: 서비스 연결, 알림, Pro, 확인용 화면.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var isShowingClaudeLogin = false
-    @State private var isConfirmingDisconnect = false
+    @State private var loginProvider: Provider?
+    @State private var disconnectProvider: Provider?
     @State private var isShowingPro = false
 
     var body: some View {
@@ -19,28 +19,23 @@ struct SettingsView: View {
                     )
 
                     VStack(spacing: 10) {
-                        ServiceRow(
-                            provider: .claude,
-                            status: claudeStatus,
-                            statusColor: model.isClaudeConnected ? Theme.good : Theme.text3,
-                            buttonTitle: model.isClaudeConnected ? "연결 해제" : "로그인",
-                            isPrimary: !model.isClaudeConnected,
-                            isEnabled: true
-                        ) {
-                            if model.isClaudeConnected {
-                                isConfirmingDisconnect = true
-                            } else {
-                                isShowingClaudeLogin = true
+                        ForEach(Provider.allCases) { provider in
+                            let isOn = model.isConnected(provider)
+                            ServiceRow(
+                                provider: provider,
+                                status: status(provider),
+                                statusColor: statusColor(provider),
+                                buttonTitle: isOn ? "연결 해제" : "연결",
+                                isPrimary: !isOn,
+                                isEnabled: true
+                            ) {
+                                if isOn {
+                                    disconnectProvider = provider
+                                } else {
+                                    loginProvider = provider
+                                }
                             }
                         }
-                        ServiceRow(
-                            provider: .chatgpt, status: "Plus, Pro 지원 준비 중", statusColor: Theme.text3,
-                            buttonTitle: "준비 중", isPrimary: false, isEnabled: false
-                        ) {}
-                        ServiceRow(
-                            provider: .gemini, status: "Google AI Pro, Ultra 지원 준비 중", statusColor: Theme.text3,
-                            buttonTitle: "준비 중", isPrimary: false, isEnabled: false
-                        ) {}
                     }
 
                     PrivacyBox()
@@ -61,9 +56,9 @@ struct SettingsView: View {
                             }
                             Divider().overlay(Theme.cardBorder)
                             NavigationLink {
-                                RawResponseView(text: model.lastClaudeResponse)
+                                RawResponseListView()
                             } label: {
-                                MenuRow(icon: "doc.text.magnifyingglass", title: "Claude 사용량 응답 원문", detail: "확인용")
+                                MenuRow(icon: "doc.text.magnifyingglass", title: "사용량 응답 원문", detail: "확인용")
                             }
                         }
                         .buttonStyle(.plain)
@@ -85,26 +80,38 @@ struct SettingsView: View {
             }
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $isShowingClaudeLogin) {
-                ClaudeLoginSheet()
+            .sheet(item: $loginProvider) { provider in
+                ProviderLoginSheet(provider: provider)
             }
             .sheet(isPresented: $isShowingPro) {
                 ProView()
             }
             .confirmationDialog(
-                "Claude 연결을 해제하고 저장된 사용 기록을 지움",
-                isPresented: $isConfirmingDisconnect,
+                "\(disconnectProvider?.displayName ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
+                isPresented: Binding(
+                    get: { disconnectProvider != nil },
+                    set: { if !$0 { disconnectProvider = nil } }
+                ),
                 titleVisibility: .visible
             ) {
-                Button("연결 해제", role: .destructive) { model.disconnectClaude() }
+                Button("연결 해제", role: .destructive) {
+                    if let provider = disconnectProvider { model.disconnect(provider) }
+                    disconnectProvider = nil
+                }
             }
         }
     }
 
-    private var claudeStatus: String {
-        guard model.isClaudeConnected else { return "Pro, Max 지원" }
-        if let plan = model.snapshot(for: .claude)?.plan { return "연결됨, \(plan)" }
+    private func status(_ provider: Provider) -> String {
+        guard model.isConnected(provider) else { return provider.connectHint }
+        if model.errors[provider] != nil { return "연결됨, 조회 실패" }
+        if let plan = model.snapshot(for: provider)?.plan { return "연결됨, \(plan)" }
         return "연결됨"
+    }
+
+    private func statusColor(_ provider: Provider) -> Color {
+        guard model.isConnected(provider) else { return Theme.text3 }
+        return model.errors[provider] == nil ? Theme.good : Theme.warn
     }
 
     private var alertSummary: String {
@@ -169,7 +176,7 @@ private struct ServiceRow: View {
 private struct PrivacyBox: View {
     private let lines = [
         "비밀번호는 저장하지 않음",
-        "로그인 세션은 기기 Keychain에 암호화 저장",
+        "로그인 세션과 API 키는 기기 Keychain에 암호화 저장",
         "사용량 조회에만 사용. 서버로 보내지 않음",
     ]
 
@@ -231,13 +238,58 @@ private struct MenuRow: View {
     }
 }
 
-/// 실제 계정 응답의 필드를 확인하는 화면. 사용량 수치만 들어 있음.
-private struct RawResponseView: View {
-    let text: String?
+/// 응답 원문을 볼 서비스를 고르는 화면.
+private struct RawResponseListView: View {
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
         ScrollView {
-            Text(text ?? "아직 응답 없음. Claude를 연결하고 사용량 탭에서 새로고침.")
+            VStack(spacing: 0) {
+                ForEach(Provider.allCases) { provider in
+                    NavigationLink {
+                        RawResponseView(provider: provider, text: model.lastResponses[provider], error: model.errors[provider])
+                    } label: {
+                        MenuRow(icon: "doc.text", title: provider.displayName, detail: detail(provider))
+                    }
+                    if provider != Provider.allCases.last {
+                        Divider().overlay(Theme.cardBorder)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Theme.cardBorder, lineWidth: 1)
+            )
+            .padding(20)
+        }
+        .background(Theme.background.ignoresSafeArea())
+        .navigationTitle("응답 원문")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.background, for: .navigationBar)
+    }
+
+    private func detail(_ provider: Provider) -> String {
+        guard model.isConnected(provider) else { return "연결 전" }
+        if model.errors[provider] != nil { return "오류" }
+        return model.lastResponses[provider] == nil ? "응답 없음" : "응답 있음"
+    }
+}
+
+/// 실제 계정 응답의 필드를 확인하는 화면. 사용량 수치와 플랜 정보가 들어 있음.
+private struct RawResponseView: View {
+    let provider: Provider
+    let text: String?
+    let error: String?
+
+    var body: some View {
+        ScrollView {
+            if let error {
+                WarnBanner(text: error)
+                    .padding([.horizontal, .top])
+            }
+            Text(text ?? "아직 응답 없음. \(provider.displayName)를 연결하고 사용량 탭에서 새로고침.")
                 .font(.system(.footnote, design: .monospaced))
                 .foregroundStyle(Theme.text2)
                 .textSelection(.enabled)
@@ -245,7 +297,7 @@ private struct RawResponseView: View {
                 .padding()
         }
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle("응답 원문")
+        .navigationTitle(provider.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.background, for: .navigationBar)
         .toolbar {

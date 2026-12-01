@@ -1,0 +1,367 @@
+import Foundation
+
+/// 서비스별 사용량 응답 해석. 전부 공개 문서가 없는 형식이라 관대하게 읽음.
+/// 가정한 형식은 docs/data-sources.md 참고. 실제 계정 응답으로 확인 필요.
+enum JSONRead {
+    static func object(_ data: Data) -> [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    static func dict(_ value: Any?) -> [String: Any]? {
+        value as? [String: Any]
+    }
+
+    /// 숫자. Bool은 숫자로 보지 않음.
+    static func number(_ value: Any?) -> Double? {
+        if let n = value as? NSNumber {
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { return nil }
+            let d = n.doubleValue
+            return d.isFinite ? d : nil
+        }
+        if let s = value as? String, let d = Double(s.trimmingCharacters(in: .whitespaces)), d.isFinite { return d }
+        return nil
+    }
+
+    static func string(_ value: Any?) -> String? {
+        guard let s = value as? String else { return nil }
+        let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// 유닉스 시각. 초와 밀리초를 모두 읽음.
+    static func unixDate(_ value: Any?) -> Date? {
+        guard let raw = number(value), raw > 0 else { return nil }
+        return Date(timeIntervalSince1970: raw > 100_000_000_000 ? raw / 1000 : raw)
+    }
+
+    /// ISO 8601 시각 또는 "YYYY-MM-DD" 날짜.
+    static func isoDate(_ value: Any?) -> Date? {
+        guard let s = string(value) else { return nil }
+        if let date = ClaudeUsageParser.parseDate(s) { return date }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: String(s.prefix(10)))
+    }
+
+    /// 사용량 / 한도. 한도가 0 이하면 nil.
+    static func fraction(used: Double, limit: Double) -> Double? {
+        guard limit > 0 else { return nil }
+        return min(max(used / limit, 0), 1)
+    }
+
+    /// 플랜 이름 표기. "pro_plus" -> "Pro Plus".
+    static func planName(_ value: Any?) -> String? {
+        guard let s = string(value) else { return nil }
+        let words = s.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
+            .split(separator: " ")
+            .map { $0.prefix(1).uppercased() + String($0.dropFirst()) }
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+}
+
+/// ChatGPT. `GET chatgpt.com/backend-api/wham/usage` (Codex 한도).
+/// 가정한 형식:
+/// `{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000,"reset_at":1764500000},"secondary_window":{...}}}`
+public enum ChatGPTUsageParser {
+    /// `GET chatgpt.com/api/auth/session` 응답에서 접근 토큰을 꺼냄.
+    public static func accessToken(_ data: Data) -> String? {
+        guard let root = JSONRead.object(data), let token = JSONRead.string(root["accessToken"]) else { return nil }
+        return token.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil ? token : nil
+    }
+
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        guard let limits = JSONRead.dict(root["rate_limit"]) else { throw UsageError.noQuota }
+        var session: LimitWindow?
+        var weekly: LimitWindow?
+        for key in ["primary_window", "secondary_window"] {
+            guard let item = window(limits[key], now: now) else { continue }
+            // 하루보다 긴 창은 주간 자리에 둠.
+            if (item.length ?? 0) > 86_400 || session != nil {
+                if weekly == nil { weekly = item }
+            } else {
+                session = item
+            }
+        }
+        guard session != nil || weekly != nil else { throw UsageError.noQuota }
+        return UsageSnapshot(
+            provider: .chatgpt, plan: JSONRead.planName(root["plan_type"]),
+            session: session, weekly: weekly, fetchedAt: now
+        )
+    }
+
+    static func window(_ value: Any?, now: Date) -> LimitWindow? {
+        guard let dict = JSONRead.dict(value), let percent = JSONRead.number(dict["used_percent"]) else { return nil }
+        var reset = JSONRead.unixDate(dict["reset_at"]) ?? JSONRead.unixDate(dict["resets_at"])
+        if reset == nil, let after = JSONRead.number(dict["reset_after_seconds"]), after > 0 {
+            reset = now.addingTimeInterval(after)
+        }
+        return LimitWindow(usedFraction: percent / 100, resetsAt: reset, length: JSONRead.number(dict["limit_window_seconds"]))
+    }
+}
+
+/// Gemini 앱. `gemini.google.com` 사용량 화면의 조회.
+/// 가정한 형식: `)]}'` 접두사 뒤에 `[{"data":{"viewer":{"rpcs":{"getUsageInfo":{"pools":[{"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.12,"gxu":{"windowRefreshesAt":"2026-12-01T05:00:00Z"}}]}}}}}]`
+public enum GeminiUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard var text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            throw UsageError.unexpectedResponse
+        }
+        // 로그인 화면(HTML)이 오면 세션 만료로 봄.
+        if text.hasPrefix("<") { throw UsageError.notSignedIn }
+        if text.hasPrefix(")]}'") { text = String(text.dropFirst(4)) }
+        guard let results = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [Any] else {
+            throw UsageError.unexpectedResponse
+        }
+        let payloads = results.compactMap { JSONRead.dict(JSONRead.dict($0)?["data"]) }
+        guard let payload = payloads.first(where: { $0["viewer"] != nil }) else { throw UsageError.unexpectedResponse }
+        guard let viewer = JSONRead.dict(payload["viewer"]) else { throw UsageError.notSignedIn }
+        guard let usage = JSONRead.dict(JSONRead.dict(viewer["rpcs"])?["getUsageInfo"]),
+              let pools = usage["pools"] as? [Any] else { throw UsageError.unexpectedResponse }
+
+        func window(_ type: String) -> LimitWindow? {
+            guard let pool = pools.compactMap({ JSONRead.dict($0) }).first(where: { JSONRead.string($0["poolType"]) == type }),
+                  let used = JSONRead.number(pool["percentageUsed"]), used >= 0 else { return nil }
+            let reset = JSONRead.isoDate(JSONRead.dict(pool["gxu"])?["windowRefreshesAt"])
+            return LimitWindow(usedFraction: used, resetsAt: reset)
+        }
+        let session = window("GXU_FIVE_HOURLY")
+        let weekly = window("GXU_WEEKLY")
+        guard session != nil || weekly != nil else { throw UsageError.noQuota }
+        let plan: String? = JSONRead.string(usage["subscriptionTier"]) == "TIER1" ? "Pro" : nil
+        return UsageSnapshot(provider: .gemini, plan: plan, session: session, weekly: weekly, fetchedAt: now)
+    }
+}
+
+/// Perplexity. `GET www.perplexity.ai/rest/billing/credits`.
+/// 가정한 형식: `{"balance_cents":..,"renewal_date_ts":1764500000,"total_usage_cents":120,"credit_grants":[{"type":"recurring","amount_cents":1000}]}`
+public enum PerplexityUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        guard let grants = (root["credit_grants"] ?? root["creditGrants"]) as? [Any] else {
+            throw UsageError.unexpectedResponse
+        }
+        var recurring = 0.0
+        var other = 0.0
+        for case let grant as [String: Any] in grants {
+            let amount = JSONRead.number(grant["amount_cents"] ?? grant["amountCents"]) ?? 0
+            if JSONRead.string(grant["type"]) == "recurring" { recurring += amount } else { other += amount }
+        }
+        let used = max(0, JSONRead.number(root["total_usage_cents"] ?? root["totalUsageCents"]) ?? 0)
+        let reset = JSONRead.unixDate(root["renewal_date_ts"] ?? root["renewalDateTs"])
+        let total = recurring > 0 ? recurring : other
+        guard let fraction = JSONRead.fraction(used: min(used, total), limit: total) else { throw UsageError.noQuota }
+        let plan: String? = recurring <= 0 ? nil : (recurring < 5000 ? "Pro" : "Max")
+        return UsageSnapshot(
+            provider: .perplexity, plan: plan,
+            session: LimitWindow(usedFraction: fraction, resetsAt: recurring > 0 ? reset : nil),
+            weekly: nil, fetchedAt: now
+        )
+    }
+}
+
+/// Grok. `POST grok.com/rest/rate-limits`.
+/// 가정한 형식: `{"windowSizeSeconds":7200,"remainingQueries":18,"totalQueries":20}`. 토큰 단위 필드가 오면 그것도 읽음.
+public enum GrokUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        let pairs = [("remainingQueries", "totalQueries"), ("remainingTokens", "totalTokens")]
+        var fraction: Double?
+        for (remainingKey, totalKey) in pairs {
+            guard let remaining = JSONRead.number(root[remainingKey]), let total = JSONRead.number(root[totalKey]),
+                  let value = JSONRead.fraction(used: total - remaining, limit: total) else { continue }
+            fraction = value
+            break
+        }
+        guard let fraction else { throw UsageError.unexpectedResponse }
+        var reset: Date?
+        if let wait = JSONRead.number(root["waitTimeSeconds"]), wait > 0 { reset = now.addingTimeInterval(wait) }
+        let length = JSONRead.number(root["windowSizeSeconds"])
+        return UsageSnapshot(
+            provider: .grok, plan: nil,
+            session: LimitWindow(usedFraction: fraction, resetsAt: reset, length: length),
+            weekly: nil, fetchedAt: now
+        )
+    }
+}
+
+/// GitHub Copilot. `GET github.com/github-copilot/chat/entitlement`.
+/// 가정한 형식 1 (웹): `{"plan":"pro","quotas":{"remaining":{"premiumInteractionsPercentage":41.0,"chatPercentage":100.0},"resetDate":"2026-12-31"}}`
+/// 가정한 형식 2 (API): `{"copilot_plan":"individual","quota_reset_date":"2026-12-31","quota_snapshots":{"premium_interactions":{"percent_remaining":41.0,"unlimited":false},"chat":{...}}}`
+public enum CopilotUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        var premium: Double?
+        var chat: Double?
+        var reset: Date?
+        var plan: String?
+
+        if let quotas = JSONRead.dict(root["quotas"]) {
+            let remaining = JSONRead.dict(quotas["remaining"])
+            premium = JSONRead.number(remaining?["premiumInteractionsPercentage"])
+            chat = JSONRead.number(remaining?["chatPercentage"])
+            reset = JSONRead.isoDate(quotas["resetDate"])
+            plan = JSONRead.planName(root["plan"])
+        } else if let snapshots = JSONRead.dict(root["quota_snapshots"]) {
+            premium = remainingPercent(snapshots["premium_interactions"])
+            chat = remainingPercent(snapshots["chat"])
+            reset = JSONRead.isoDate(root["quota_reset_date"])
+            plan = JSONRead.planName(root["copilot_plan"])
+        } else {
+            throw UsageError.unexpectedResponse
+        }
+        guard premium != nil || chat != nil else { throw UsageError.noQuota }
+        func window(_ remaining: Double?) -> LimitWindow? {
+            guard let remaining else { return nil }
+            return LimitWindow(usedFraction: 1 - remaining / 100, resetsAt: reset)
+        }
+        return UsageSnapshot(
+            provider: .copilot, plan: plan, session: window(premium), weekly: window(chat), fetchedAt: now
+        )
+    }
+
+    /// 무제한 한도는 표시하지 않음.
+    static func remainingPercent(_ value: Any?) -> Double? {
+        guard let dict = JSONRead.dict(value), (dict["unlimited"] as? Bool) != true else { return nil }
+        return JSONRead.number(dict["percent_remaining"])
+    }
+}
+
+/// ElevenLabs. `GET api.elevenlabs.io/v1/user/subscription` (공식 API).
+/// 형식: `{"tier":"creator","character_count":1200,"character_limit":100000,"next_character_count_reset_unix":1764500000}`
+public enum ElevenLabsUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data),
+              let used = JSONRead.number(root["character_count"]),
+              let limit = JSONRead.number(root["character_limit"]) else { throw UsageError.unexpectedResponse }
+        guard let fraction = JSONRead.fraction(used: used, limit: limit) else { throw UsageError.noQuota }
+        return UsageSnapshot(
+            provider: .elevenlabs, plan: JSONRead.planName(root["tier"]),
+            session: LimitWindow(usedFraction: fraction, resetsAt: JSONRead.unixDate(root["next_character_count_reset_unix"])),
+            weekly: nil, fetchedAt: now
+        )
+    }
+}
+
+/// Manus. `POST api.manus.im/user.v1.UserService/GetAvailableCredits`.
+/// 가정한 형식: `{"totalCredits":900,"proMonthlyCredits":1900,"periodicCredits":600,"refreshCredits":300,"maxRefreshCredits":300,"nextRefreshTime":"2026-12-02T00:00:00Z"}`
+public enum ManusUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        let body = JSONRead.dict(root["data"]) ?? JSONRead.dict(root["result"]) ?? JSONRead.dict(root["response"])
+            ?? JSONRead.dict(root["availableCredits"]) ?? root
+        let keys = ["totalCredits", "freeCredits", "periodicCredits", "refreshCredits", "maxRefreshCredits", "proMonthlyCredits"]
+        guard keys.contains(where: { body[$0] != nil }) else { throw UsageError.unexpectedResponse }
+        func value(_ key: String) -> Double { JSONRead.number(body[key]) ?? 0 }
+
+        var monthly: LimitWindow?
+        if let fraction = JSONRead.fraction(used: value("proMonthlyCredits") - value("periodicCredits"), limit: value("proMonthlyCredits")) {
+            monthly = LimitWindow(usedFraction: fraction, resetsAt: nil)
+        }
+        var daily: LimitWindow?
+        if let fraction = JSONRead.fraction(used: value("maxRefreshCredits") - value("refreshCredits"), limit: value("maxRefreshCredits")) {
+            // 숫자로 오는 초기화 시각은 2001년 기준 초임.
+            var reset = JSONRead.isoDate(body["nextRefreshTime"])
+            if reset == nil, let raw = JSONRead.number(body["nextRefreshTime"]), raw > 0 {
+                reset = Date(timeIntervalSinceReferenceDate: raw)
+            }
+            daily = LimitWindow(usedFraction: fraction, resetsAt: reset)
+        }
+        guard monthly != nil || daily != nil else { throw UsageError.noQuota }
+        return UsageSnapshot(provider: .manus, plan: nil, session: monthly, weekly: daily, fetchedAt: now)
+    }
+}
+
+/// Cursor. `GET cursor.com/api/usage-summary`.
+/// 가정한 형식: `{"billingCycleStart":"..","billingCycleEnd":"..","membershipType":"pro","individualUsage":{"plan":{"used":812,"limit":2000,"totalPercentUsed":40.6,"autoPercentUsed":10.1,"apiPercentUsed":30.5}}}`
+public enum CursorUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        let individual = JSONRead.dict(root["individualUsage"])
+        let plan = JSONRead.dict(individual?["plan"])
+        let overall = JSONRead.dict(individual?["overall"])
+        let pooled = JSONRead.dict(JSONRead.dict(root["teamUsage"])?["pooled"])
+
+        func ratio(_ dict: [String: Any]?) -> Double? {
+            guard let dict, let used = JSONRead.number(dict["used"]), let limit = JSONRead.number(dict["limit"]) else { return nil }
+            return JSONRead.fraction(used: used, limit: limit)
+        }
+        // 퍼센트 필드는 이미 % 단위임. 0.36은 0.36%.
+        let fraction = JSONRead.number(plan?["totalPercentUsed"]).map { $0 / 100 }
+            ?? ratio(plan) ?? ratio(overall) ?? ratio(pooled)
+        guard let fraction else {
+            if root["billingCycleEnd"] != nil || individual != nil { throw UsageError.noQuota }
+            throw UsageError.unexpectedResponse
+        }
+        let start = JSONRead.isoDate(root["billingCycleStart"])
+        let end = JSONRead.isoDate(root["billingCycleEnd"])
+        var length: TimeInterval?
+        if let start, let end, end > start { length = end.timeIntervalSince(start) }
+
+        var extras: [ExtraWindow] = []
+        if let auto = JSONRead.number(plan?["autoPercentUsed"]) {
+            extras.append(ExtraWindow(name: "Auto", window: LimitWindow(usedFraction: auto / 100, resetsAt: end)))
+        }
+        if let api = JSONRead.number(plan?["apiPercentUsed"]) {
+            extras.append(ExtraWindow(name: "API", window: LimitWindow(usedFraction: api / 100, resetsAt: end)))
+        }
+        return UsageSnapshot(
+            provider: .cursor, plan: JSONRead.planName(root["membershipType"]),
+            session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
+            weekly: nil, fetchedAt: now, extras: extras.isEmpty ? nil : extras
+        )
+    }
+}
+
+/// T3 Chat. `GET t3.chat/api/trpc/getCustomerData`. 응답은 줄마다 JSON임.
+/// 가정한 필드: `usageFourHourPercentage`(0~100), `usageFourHourNextResetAt`, `usageMonthPercentage`, `subscription.currentPeriodEnd`.
+public enum T3ChatUsageParser {
+    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let text = String(data: data, encoding: .utf8) else { throw UsageError.unexpectedResponse }
+        var found: [String: Any]?
+        for line in text.split(whereSeparator: \.isNewline) {
+            guard let value = try? JSONSerialization.jsonObject(with: Data(line.utf8)) else { continue }
+            if let match = find(value, depth: 0) {
+                found = match
+                break
+            }
+        }
+        guard let body = found else { throw UsageError.unexpectedResponse }
+        let subscription = JSONRead.dict(body["subscription"])
+
+        var base: LimitWindow?
+        if let percent = JSONRead.number(body["usageFourHourPercentage"]) {
+            let reset = JSONRead.unixDate(body["usageFourHourNextResetAt"]) ?? JSONRead.unixDate(body["usageWindowNextResetAt"])
+            base = LimitWindow(usedFraction: percent / 100, resetsAt: reset)
+        }
+        var month: LimitWindow?
+        if let percent = JSONRead.number(body["usageMonthPercentage"]) ?? JSONRead.number(body["usagePeriodPercentage"]) {
+            let reset = JSONRead.unixDate(subscription?["currentPeriodEnd"]) ?? JSONRead.unixDate(body["billingNextResetAt"])
+            month = LimitWindow(usedFraction: percent / 100, resetsAt: reset)
+        }
+        guard base != nil || month != nil else { throw UsageError.noQuota }
+        let plan = JSONRead.planName(subscription?["productName"]) ?? JSONRead.planName(body["subTier"])
+        return UsageSnapshot(provider: .t3chat, plan: plan, session: base, weekly: month, fetchedAt: now)
+    }
+
+    /// 사용량 필드가 든 객체를 찾음.
+    static func find(_ value: Any, depth: Int) -> [String: Any]? {
+        guard depth < 12 else { return nil }
+        if let dict = value as? [String: Any] {
+            if dict["usageFourHourPercentage"] != nil || dict["usageMonthPercentage"] != nil
+                || (dict["subscription"] != nil && dict["usageBand"] != nil) {
+                return dict
+            }
+            for child in dict.values {
+                if let match = find(child, depth: depth + 1) { return match }
+            }
+        } else if let list = value as? [Any] {
+            for child in list {
+                if let match = find(child, depth: depth + 1) { return match }
+            }
+        }
+        return nil
+    }
+}

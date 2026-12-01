@@ -4,7 +4,7 @@ import UserNotifications
 
 /// 알림 설정. 기기에만 저장함.
 struct AlertSettings: Codable, Equatable {
-    /// 세션 사용률 알림 기준(%).
+    /// 대표 한도 사용률 알림 기준(%).
     var threshold = 80
     var thresholdEnabled = false
     var resetEnabled = false
@@ -39,7 +39,7 @@ enum UsageNotifications {
 
     static func notifyThreshold(provider: Provider, percent: Int, threshold: Int) {
         let content = UNMutableNotificationContent()
-        content.title = "\(provider.displayName) 세션 \(percent)%"
+        content.title = "\(provider.displayName) \(provider.title(.session)) \(percent)%"
         content.body = "설정한 기준 \(threshold)%를 넘음."
         content.sound = .default
         let request = UNNotificationRequest(identifier: "threshold.\(provider.rawValue)", content: content, trigger: nil)
@@ -52,8 +52,8 @@ enum UsageNotifications {
         let interval = date.timeIntervalSinceNow
         guard interval > 5 else { return }
         let content = UNMutableNotificationContent()
-        content.title = "\(provider.displayName) 세션 한도 초기화"
-        content.body = "5시간 세션 한도가 다시 참."
+        content.title = "\(provider.displayName) \(provider.title(.session)) 초기화"
+        content.body = "한도가 다시 참."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         let request = UNNotificationRequest(identifier: resetIdentifier(provider), content: content, trigger: trigger)

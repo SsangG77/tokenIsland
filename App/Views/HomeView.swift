@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenIslandKit
 
-/// 홈: 연결된 서비스의 세션, 주간 사용률.
+/// 홈: 연결된 서비스의 한도 사용률.
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
@@ -12,9 +12,9 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     if model.isShowingSampleData {
-                        NoticeBanner(text: "예시 값임. 설정 탭에서 Claude를 연결하면 실제 사용량이 나옴.")
+                        NoticeBanner(text: "예시 값임. 설정 탭에서 서비스를 연결하면 실제 사용량이 나옴.")
                     }
-                    if let message = model.errorMessage {
+                    ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
                     }
                     ForEach(model.snapshots, id: \.provider) { snapshot in
@@ -114,7 +114,7 @@ private struct ServiceCard: View {
 
                 VStack(spacing: 6) {
                     HStack {
-                        Text("5시간 세션")
+                        Text(snapshot.provider.title(.session))
                         Spacer()
                         Text(UsageText.resetLong(snapshot.session?.resetsAt))
                     }
@@ -123,15 +123,17 @@ private struct ServiceCard: View {
                     UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 8)
                 }
 
-                VStack(spacing: 6) {
-                    HStack {
-                        Text("주간 한도 \(UsageText.percent(snapshot.weekly))")
-                        Spacer()
-                        Text(UsageText.resetLong(snapshot.weekly?.resetsAt))
+                if let weekly = snapshot.weekly {
+                    VStack(spacing: 6) {
+                        HStack {
+                            Text("\(snapshot.provider.title(.weekly)) \(UsageText.percent(weekly))")
+                            Spacer()
+                            Text(UsageText.resetLong(weekly.resetsAt))
+                        }
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text2)
+                        UsageBar(fraction: weekly.usedFraction, tint: Theme.text4, height: 6)
                     }
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.text2)
-                    UsageBar(fraction: snapshot.weekly?.usedFraction ?? 0, tint: Theme.text4, height: 6)
                 }
 
                 if let warning = UsageText.forecastWarning(snapshot) {

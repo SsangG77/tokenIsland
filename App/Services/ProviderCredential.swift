@@ -1,0 +1,89 @@
+import Foundation
+import TokenIslandKit
+
+/// 서비스 연결에 쓰는 값. 기기 Keychain에만 둠.
+struct ProviderCredential: Codable, Equatable {
+    /// 웹 로그인으로 얻은 Cookie 헤더 값.
+    var cookie: String?
+    /// 직접 입력한 API 키.
+    var token: String?
+    /// 로그인할 때 쓴 브라우저 표시. 조회 요청에도 같은 값을 씀.
+    var userAgent: String?
+}
+
+enum CredentialStore {
+    private static let legacyClaudeKey = ClaudeUsageProvider.keychainKey
+
+    private static func key(_ provider: Provider) -> String { "cred.\(provider.rawValue)" }
+
+    static func load(_ provider: Provider) -> ProviderCredential? {
+        guard let text = Keychain.get(key(provider)), let data = text.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(ProviderCredential.self, from: data)
+    }
+
+    @discardableResult
+    static func save(_ credential: ProviderCredential, for provider: Provider) -> Bool {
+        guard let data = try? JSONEncoder().encode(credential), let text = String(data: data, encoding: .utf8) else {
+            return false
+        }
+        return Keychain.set(text, for: key(provider))
+    }
+
+    static func delete(_ provider: Provider) {
+        Keychain.delete(key(provider))
+        if provider == .claude { Keychain.delete(legacyClaudeKey) }
+    }
+
+    /// 0.2.0까지 쓰던 Claude 저장 값을 새 형식으로 옮김.
+    static func migrateLegacyClaude() {
+        guard let sessionKey = Keychain.get(legacyClaudeKey) else { return }
+        if load(.claude) == nil {
+            save(ProviderCredential(cookie: "sessionKey=\(sessionKey)", token: nil, userAgent: nil), for: .claude)
+        }
+        Keychain.delete(legacyClaudeKey)
+    }
+}
+
+enum CookieHeader {
+    /// 쿠키가 이 호스트로 가는 요청에 붙는지 확인.
+    static func matches(_ cookie: HTTPCookie, host: String) -> Bool {
+        var domain = cookie.domain.lowercased()
+        if domain.hasPrefix(".") { domain.removeFirst() }
+        let host = host.lowercased()
+        return !domain.isEmpty && (host == domain || host.hasSuffix("." + domain))
+    }
+
+    /// Cookie 헤더 값을 만듦. 헤더를 깨는 문자가 든 쿠키는 뺌.
+    static func make(_ cookies: [HTTPCookie]) -> String {
+        cookies
+            .filter { isSafe($0.name) && isSafe($0.value) && !$0.name.isEmpty && !$0.value.isEmpty }
+            .map { "\($0.name)=\($0.value)" }
+            .joined(separator: "; ")
+    }
+
+    /// 사용자가 붙여 넣은 값을 Cookie 헤더 값으로 다듬음. 쓸 수 없으면 nil.
+    static func clean(_ text: String) -> String? {
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.lowercased().hasPrefix("cookie:") {
+            value = String(value.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+        }
+        guard !value.isEmpty, value.unicodeScalars.allSatisfy({ $0.isASCII && $0.value >= 0x20 && $0.value != 0x7F }) else {
+            return nil
+        }
+        return value
+    }
+
+    static func value(named name: String, in header: String) -> String? {
+        for part in header.split(separator: ";") {
+            let pair = part.split(separator: "=", maxSplits: 1)
+            guard pair.count == 2, pair[0].trimmingCharacters(in: .whitespaces) == name else { continue }
+            let value = pair[1].trimmingCharacters(in: .whitespaces)
+            return value.isEmpty ? nil : value
+        }
+        return nil
+    }
+
+    private static func isSafe(_ text: String) -> Bool {
+        text.unicodeScalars.allSatisfy { $0.isASCII && $0.value > 0x20 && $0.value != 0x7F && $0 != ";" && $0 != "," }
+    }
+}
