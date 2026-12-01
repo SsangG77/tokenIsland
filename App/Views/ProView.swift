@@ -1,7 +1,7 @@
 import SwiftUI
 import TokenIslandKit
 
-/// 페이월. 혜택을 무료와 Pro의 그림 비교로 보여 줌. 결제는 아직 연결하지 않음.
+/// 페이월. Pro 혜택만 그림으로 보여 줌. 무료와 비교하지 않음. 결제는 아직 연결하지 않음.
 struct ProView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPlan = "연간"
@@ -31,24 +31,15 @@ struct ProView: View {
                     .accessibilityLabel("닫기")
                 }
 
-                BenefitCard(
-                    title: "아일랜드 양쪽",
-                    freeLabel: "한쪽", proLabel: "양쪽",
-                    freeArt: AnyView(IslandArt(showsBoth: false)),
-                    proArt: AnyView(IslandArt(showsBoth: true))
-                )
-                BenefitCard(
-                    title: "AI 연결",
-                    freeLabel: "2개", proLabel: "전부",
-                    freeArt: AnyView(BadgesArt(count: 2)),
-                    proArt: AnyView(BadgesArt(count: Provider.shown.count))
-                )
-                BenefitCard(
-                    title: "사용 기록",
-                    freeLabel: "3일", proLabel: "90일",
-                    freeArt: AnyView(BarsArt(filled: 2)),
-                    proArt: AnyView(BarsArt(filled: BarsArt.heights.count))
-                )
+                BenefitCard(value: "양쪽", title: "아일랜드 표시") {
+                    IslandArt()
+                }
+                BenefitCard(value: "전부", title: "AI \(Provider.shown.count)개 모두 연결") {
+                    BadgesArt()
+                }
+                BenefitCard(value: "90일", title: "사용 기록 보기") {
+                    BarsArt()
+                }
 
                 VStack(spacing: 10) {
                     ForEach(plans, id: \.self) { plan in
@@ -91,74 +82,52 @@ struct ProView: View {
     }
 }
 
-/// 혜택 한 개. 왼쪽은 무료, 오른쪽은 Pro의 그림.
-private struct BenefitCard: View {
+/// Pro 혜택 한 개. 왼쪽은 그림, 오른쪽은 큰 값과 이름.
+private struct BenefitCard<Art: View>: View {
+    let value: String
     let title: String
-    let freeLabel: String
-    let proLabel: String
-    let freeArt: AnyView
-    let proArt: AnyView
+    @ViewBuilder let art: Art
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.system(size: 17, weight: .black))
-                .foregroundStyle(Theme.ink)
-            HStack(spacing: 8) {
-                side(label: freeLabel, tag: "무료", art: freeArt, fill: Theme.inset, isPro: false)
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 16, weight: .black))
+        HStack(spacing: 14) {
+            art
+                .frame(height: 40)
+                .padding(10)
+                .frame(maxWidth: .infinity)
+                .brutalPanel(fill: Theme.accent, shadow: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value)
+                    .font(.system(size: 26, weight: .black))
                     .foregroundStyle(Theme.ink)
-                side(label: proLabel, tag: "PRO", art: proArt, fill: Theme.accent, isPro: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(title)
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(Theme.text3)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(width: 112, alignment: .leading)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .brutalPanel()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title): 무료 \(freeLabel), Pro \(proLabel)")
-    }
-
-    private func side(label: String, tag: String, art: AnyView, fill: Color, isPro: Bool) -> some View {
-        VStack(spacing: 8) {
-            art
-                .frame(height: 40)
-                .opacity(isPro ? 1 : 0.7)
-            HStack(spacing: 6) {
-                Text(tag)
-                    .font(.system(size: 10, weight: .black))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .brutalPanel(fill: isPro ? Color(hex: 0xD0BFFF) : Theme.card, radius: 4, shadow: 0, border: 2)
-                Text(label)
-                    .font(.system(size: 20, weight: .black))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity)
-        .brutalPanel(fill: fill, shadow: isPro ? 3 : 0)
+        .accessibilityLabel("\(title): \(value)")
     }
 }
 
-/// 다이나믹 아일랜드 그림. 한쪽 또는 양쪽.
+/// 다이나믹 아일랜드 그림. 양쪽에 값이 보임.
 private struct IslandArt: View {
-    let showsBoth: Bool
-
     var body: some View {
         HStack(spacing: 3) {
             ProviderBadge(provider: .claude, size: 16)
             Text("72%")
                 .foregroundStyle(Provider.claude.tint)
             Spacer(minLength: 2)
-            if showsBoth {
-                Text("35%")
-                    .foregroundStyle(Provider.chatgpt.tint)
-                ProviderBadge(provider: .chatgpt, size: 16)
-            }
+            Text("35%")
+                .foregroundStyle(Provider.chatgpt.tint)
+            ProviderBadge(provider: .chatgpt, size: 16)
         }
         .font(.system(size: 11, weight: .black))
         .lineLimit(1)
@@ -169,30 +138,26 @@ private struct IslandArt: View {
     }
 }
 
-/// AI 로고 줄. 앞에서 `count`개만 켜짐.
+/// AI 로고 줄. 표시하는 AI 전부.
 private struct BadgesArt: View {
-    let count: Int
-
     var body: some View {
         HStack(spacing: 3) {
-            ForEach(Array(Provider.shown.enumerated()), id: \.element) { index, provider in
+            ForEach(Provider.shown, id: \.self) { provider in
                 ProviderBadge(provider: provider, size: 22)
-                    .opacity(index < count ? 1 : 0.18)
             }
         }
     }
 }
 
-/// 사용 기록 막대 그림. 뒤에서 `filled`개만 채움.
+/// 사용 기록 막대 그림.
 private struct BarsArt: View {
-    static let heights: [CGFloat] = [0.35, 0.6, 0.45, 0.8, 0.55, 0.9, 0.4, 0.7, 0.5, 0.85, 0.65, 0.95, 0.45, 0.75]
-    let filled: Int
+    private static let heights: [CGFloat] = [0.35, 0.6, 0.45, 0.8, 0.55, 0.9, 0.4, 0.7, 0.5, 0.85, 0.65, 0.95, 0.45, 0.75]
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(0..<Self.heights.count, id: \.self) { index in
                 Rectangle()
-                    .fill(index >= Self.heights.count - filled ? Theme.ink : Theme.track)
+                    .fill(Theme.ink)
                     .frame(maxWidth: .infinity)
                     .frame(height: 38 * Self.heights[index])
             }
