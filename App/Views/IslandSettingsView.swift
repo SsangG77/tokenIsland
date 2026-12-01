@@ -4,7 +4,6 @@ import TokenIslandKit
 /// 다이나믹 아일랜드 왼쪽, 오른쪽에 보여 줄 AI, 한도 종류, 표시 값을 따로 고름.
 struct IslandSettingsView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var isAskingPro = false
     @State private var isShowingPro = false
 
     var body: some View {
@@ -30,13 +29,22 @@ struct IslandSettingsView: View {
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
-                    // 무료도 오른쪽을 똑같이 고르고 미리보기로 봄. 시작할 때 Pro를 안내함.
+                    // 무료도 오른쪽 목록이 그대로 보임. 누르는 순간 페이월을 띄움.
                     SlotPicker(
                         title: "오른쪽", providers: Provider.shown, connected: model.connected,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing,
                         isProOnly: !model.isPro
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
+                    .overlay {
+                        if !model.isPro {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture { isShowingPro = true }
+                                .accessibilityLabel("오른쪽 설정, Pro 필요")
+                                .accessibilityAddTraits(.isButton)
+                        }
+                    }
                 }
 
                 Toggle(isOn: $model.autoStartIsland) {
@@ -51,11 +59,7 @@ struct IslandSettingsView: View {
                 .padding(.top, 6)
 
                 Button(model.isLiveActivityRunning ? "Live Activity 종료" : "Live Activity 시작") {
-                    if !model.isPro && !model.isLiveActivityRunning {
-                        isAskingPro = true
-                    } else {
-                        Task { await model.toggleLiveActivity() }
-                    }
+                    Task { await model.toggleLiveActivity() }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!model.canStartLiveActivity && !model.isLiveActivityRunning)
@@ -75,13 +79,6 @@ struct IslandSettingsView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
-        .alert("오른쪽까지 쓰려면 Pro 필요", isPresented: $isAskingPro) {
-            Button("Pro 보기") { isShowingPro = true }
-            Button("왼쪽만 시작") { Task { await model.toggleLiveActivity() } }
-            Button("취소", role: .cancel) {}
-        } message: {
-            Text("오른쪽 설정은 저장됨. 무료는 왼쪽 한 개만 표시함.")
-        }
         .sheet(isPresented: $isShowingPro) {
             ProView()
         }

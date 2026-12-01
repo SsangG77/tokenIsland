@@ -35,8 +35,11 @@ struct SettingsView: View {
                             ) {
                                 if isOn {
                                     disconnectProvider = provider
-                                } else {
+                                } else if model.canConnect(provider) {
                                     loginProvider = provider
+                                } else {
+                                    // 무료 연결 수를 넘으면 바로 페이월을 띄움.
+                                    isShowingPro = true
                                 }
                             }
                         }

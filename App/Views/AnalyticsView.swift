@@ -61,7 +61,14 @@ struct AnalyticsView: View {
                 HistorySection(provider: target, history: sample, period: $period, now: now)
                 ActivitySection(provider: target, history: sample, now: now)
             }
-            .loginLock(alignment: .top, topPadding: 110) { loginProvider = target }
+            .loginLock(alignment: .top, topPadding: 110) {
+                // 무료 연결 수를 넘으면 바로 페이월을 띄움.
+                if model.canConnect(target) {
+                    loginProvider = target
+                } else {
+                    isShowingPro = true
+                }
+            }
         } else if let snapshot = model.snapshot(for: provider), history.count >= 2 {
             CurrentSessionSection(snapshot: snapshot, history: history, now: now)
             // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.

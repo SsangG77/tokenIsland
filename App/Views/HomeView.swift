@@ -6,6 +6,7 @@ struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var loginProvider: Provider?
+    @State private var isShowingPro = false
 
     /// 연결된 서비스의 실제 값.
     private var liveSnapshots: [UsageSnapshot] {
@@ -36,7 +37,14 @@ struct HomeView: View {
                     }
                     ForEach(lockedProviders) { provider in
                         ServiceCard(snapshot: .sample(provider))
-                            .loginLock { loginProvider = provider }
+                            .loginLock {
+                                // 무료 연결 수를 넘으면 바로 페이월을 띄움.
+                                if model.canConnect(provider) {
+                                    loginProvider = provider
+                                } else {
+                                    isShowingPro = true
+                                }
+                            }
                             .accessibilityLabel("\(provider.displayName) 로그인")
                     }
                 }
@@ -51,6 +59,9 @@ struct HomeView: View {
             }
             .sheet(item: $loginProvider) { provider in
                 ProviderLoginSheet(provider: provider)
+            }
+            .sheet(isPresented: $isShowingPro) {
+                ProView()
             }
             .refreshable { await model.refresh() }
             .task { await model.refresh() }
