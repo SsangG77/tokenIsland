@@ -58,13 +58,13 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5시간 세션"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "주간 한도"
         case (.perplexity, _): "월 크레딧"
-        case (.grok, _): "질문 횟수"
+        case (.grok, _): "사용 한도"
         case (.copilot, .session): "프리미엄 요청"
         case (.copilot, .weekly): "채팅"
         case (.elevenlabs, _): "월 글자 수"
         case (.manus, .session): "월 크레딧"
         case (.manus, .weekly): "일일 충전"
-        case (.cursor, _): "플랜 사용"
+        case (.cursor, _): "월 플랜 사용량"
         case (.t3chat, .session): "4시간 한도"
         case (.t3chat, .weekly): "월 한도"
         }
@@ -76,7 +76,7 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5h"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "7d"
         case (.perplexity, _), (.elevenlabs, _), (.cursor, _): "월"
-        case (.grok, _): "질문"
+        case (.grok, _): "한도"
         case (.copilot, .session): "월"
         case (.copilot, .weekly): "채팅"
         case (.manus, .session): "월"
@@ -164,6 +164,49 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
     public func length(_ kind: LimitKind) -> TimeInterval {
         if let length = window(kind)?.length, length > 0 { return length }
         return provider.length(kind)
+    }
+
+    /// 응답의 창 길이로 이름을 정하는 서비스. 요금제마다 창 길이가 다름.
+    private var namesByLength: Bool {
+        switch provider {
+        case .chatgpt, .grok: true
+        default: false
+        }
+    }
+
+    /// 한도 창의 화면 이름. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5시간 한도".
+    public func title(_ kind: LimitKind) -> String {
+        if namesByLength, let length = window(kind)?.length, let name = LimitSpan.title(length) { return name }
+        return provider.title(kind)
+    }
+
+    /// 한도 창의 짧은 표시. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5h".
+    public func tag(_ kind: LimitKind) -> String {
+        if namesByLength, let length = window(kind)?.length, let name = LimitSpan.tag(length) { return name }
+        return provider.tag(kind)
+    }
+}
+
+/// 한도 창 길이(초)를 화면 이름으로 바꿈.
+public enum LimitSpan {
+    public static func title(_ length: TimeInterval) -> String? {
+        guard length.isFinite, length >= 60 else { return nil }
+        if length < 3600 { return "\(Int((length / 60).rounded()))분 한도" }
+        if length < 86_400 { return "\(Int((length / 3600).rounded()))시간 한도" }
+        let days = Int((length / 86_400).rounded())
+        if days == 1 { return "일일 한도" }
+        if days == 7 { return "주간 한도" }
+        if days >= 28 && days <= 31 { return "월 한도" }
+        return "\(days)일 한도"
+    }
+
+    public static func tag(_ length: TimeInterval) -> String? {
+        guard length.isFinite, length >= 60 else { return nil }
+        if length < 3600 { return "\(Int((length / 60).rounded()))m" }
+        if length < 86_400 { return "\(Int((length / 3600).rounded()))h" }
+        let days = Int((length / 86_400).rounded())
+        if days >= 28 && days <= 31 { return "월" }
+        return "\(days)d"
     }
 }
 

@@ -10,8 +10,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var isRefreshing = false
     /// 서비스별 마지막 조회 오류.
     @Published private(set) var errors: [Provider: String] = [:]
-    /// 서비스별 마지막 사용량 응답 원문. 필드 확인 화면에서 보여 줌.
-    @Published private(set) var lastResponses: [Provider: String] = [:]
     @Published private(set) var isLiveActivityRunning = LiveActivityController.isRunning
     /// 알림 권한이 거부됨. 알림 화면에서 안내함.
     @Published var isNotificationDenied = false
@@ -131,13 +129,10 @@ final class AppModel: ObservableObject {
         case .success(let result):
             let previous = store.snapshots().first { $0.provider == provider }
             store.save(result.snapshot)
-            lastResponses[provider] = String(data: result.raw, encoding: .utf8)
             errors[provider] = nil
             notifyIfNeeded(previous: previous, current: result.snapshot)
         case .failure(let error):
             if let failure = error as? FetchFailure {
-                // 해석에 실패한 응답도 확인 화면에서 볼 수 있게 남김.
-                lastResponses[provider] = String(decoding: failure.raw.prefix(20_000), as: UTF8.self)
                 errors[provider] = Self.message(for: failure.underlying, provider: provider)
             } else {
                 errors[provider] = Self.message(for: error, provider: provider)
@@ -161,7 +156,6 @@ final class AppModel: ObservableObject {
         store.removeHistory(for: provider)
         UsageNotifications.cancelReset(provider: provider)
         connected.remove(provider)
-        lastResponses[provider] = nil
         errors[provider] = nil
         snapshots = connected.isEmpty
             ? Self.sampleSnapshots()
@@ -229,7 +223,7 @@ final class AppModel: ObservableObject {
         case UsageError.http(let status):
             return "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 쪽 차단일 수 있음."
         case UsageError.unexpectedResponse:
-            return "\(name) 응답 형식이 예상과 다름. 설정의 응답 원문 화면 참고."
+            return "\(name) 응답 형식이 예상과 다름."
         case UsageError.noQuota:
             return "\(name) 계정에 표시할 한도가 없음."
         default:

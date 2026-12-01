@@ -133,7 +133,7 @@ private struct ServiceCard: View {
 
                 VStack(spacing: 6) {
                     HStack {
-                        Text(snapshot.provider.title(.session))
+                        Text(snapshot.title(.session))
                         Spacer()
                         Text(UsageText.resetLong(snapshot.session?.resetsAt))
                     }
@@ -145,13 +145,26 @@ private struct ServiceCard: View {
                 if let weekly = snapshot.weekly {
                     VStack(spacing: 6) {
                         HStack {
-                            Text("\(snapshot.provider.title(.weekly)) \(UsageText.percent(weekly))")
+                            Text("\(snapshot.title(.weekly)) \(UsageText.percent(weekly))")
                             Spacer()
                             Text(UsageText.resetLong(weekly.resetsAt))
                         }
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text2)
                         UsageBar(fraction: weekly.usedFraction, tint: Theme.ink, height: 12)
+                    }
+                }
+
+                ForEach(snapshot.extras ?? [], id: \.name) { extra in
+                    VStack(spacing: 6) {
+                        HStack {
+                            Text("\(extra.name) \(UsageText.percent(extra.window))")
+                            Spacer()
+                            Text(UsageText.resetLong(extra.window.resetsAt))
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.text2)
+                        UsageBar(fraction: extra.window.usedFraction, tint: Theme.ink, height: 12)
                     }
                 }
 

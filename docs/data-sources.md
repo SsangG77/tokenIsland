@@ -58,7 +58,7 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 
 ## 10개 서비스 구현 경로 (2026-12-01, 0.3.0)
 
-전부 실제 계정으로 미검증. 응답 원문은 설정 탭의 "사용량 응답 원문"에서 확인함.
+전부 실제 계정으로 미검증. 설정의 "사용량 응답 원문" 화면은 0.3.7에서 제거함.
 조회 경로 근거는 오픈소스 CodexBar의 `docs/providers.md`와 서비스별 문서임. Grok, Copilot 경로는 근거가 약함.
 
 | 서비스 | 연결 | 요청 | 한도 자리 1 | 한도 자리 2 |
@@ -89,3 +89,19 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 - [CodexBar docs/codex.md](https://github.com/steipete/CodexBar/blob/main/docs/codex.md)
 - [CodexBar docs/gemini.md](https://github.com/steipete/CodexBar/blob/main/docs/gemini.md)
 - [CodexBar docs/providers.md](https://github.com/steipete/CodexBar/blob/main/docs/providers.md)
+
+## 서비스별 한도 기준 (2026-12-01, 0.3.7)
+
+응답에 있는 항목만 표시함. 없는 항목은 화면에 나오지 않음.
+
+| 서비스 | 대표 한도 | 두 번째 한도 | 추가 한도 (응답에 있을 때) |
+| --- | --- | --- | --- |
+| Claude | 5시간 세션 (`five_hour`) | 주간 (`seven_day`, 없으면 `seven_day_oauth_apps`) | `seven_day_opus`, `seven_day_sonnet`, `seven_day_routines`, `seven_day_cowork`, 그 밖의 `seven_day_*`, `extra_usage` |
+| Codex | `primary_window` (이름은 `limit_window_seconds`로 정함) | `secondary_window` | `additional_rate_limits[]`, `code_review_rate_limit` |
+| Gemini | `GXU_FIVE_HOURLY` | `GXU_WEEKLY` | 그 밖의 `pools[]` 항목 |
+| Grok | `rest/rate-limits` 한도 (이름은 `windowSizeSeconds`로 정함) | 없음 | 없음 |
+| Cursor | 월 플랜 사용량 (결제 주기) | 없음 | Auto, API |
+
+- Gemini 앱은 2026-05부터 5시간, 주간 한도를 씀 (CodexBar docs/gemini.md, gemini.google.com/usage)
+- Grok 구독은 주간 크레딧 방식으로 바뀜 (CodexBar docs/grok.md). 앱의 `rest/rate-limits` 경로가 이 값을 주는지는 미확인
+- Codex `additional_rate_limits[]`의 항목 이름 필드(`limit_name`, `metered_feature`)는 미확인

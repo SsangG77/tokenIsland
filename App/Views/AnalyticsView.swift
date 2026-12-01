@@ -223,16 +223,16 @@ private struct CurrentSessionSection: View {
 
     var body: some View {
         SectionCard {
-            SectionHeading(title: snapshot.provider.title(.session), detail: resetText)
+            SectionHeading(title: snapshot.title(.session), detail: resetText)
             Canvas { context, size in
                 draw(&context, size: size)
             }
             .frame(height: 200)
             .accessibilityLabel("현재 세션과 주간 사용률 추이, 재설정까지 예측 포함")
             HStack(spacing: 16) {
-                LegendItem(color: snapshot.provider.tint, text: snapshot.provider.tag(.session))
+                LegendItem(color: snapshot.provider.tint, text: snapshot.tag(.session))
                 if snapshot.provider.kinds.contains(.weekly) {
-                    LegendItem(color: Theme.weeklyLine, text: snapshot.provider.tag(.weekly))
+                    LegendItem(color: Theme.weeklyLine, text: snapshot.tag(.weekly))
                 }
                 LegendItem(color: Theme.text4, text: "점선은 예측")
             }
