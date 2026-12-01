@@ -6,14 +6,15 @@ struct AnalyticsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var provider = Provider.claude
     @State private var period = HistoryPeriod.day
+    @State private var loginProvider: Provider?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                ProviderTabs(providers: model.visibleProviders, selection: $provider)
-                if model.isShowingSampleData {
-                    NoticeBanner(text: "예시 기록임. 서비스를 연결하면 실제 기록이 15분 간격으로 쌓임.")
+                ProviderTabs(providers: Provider.shown, selection: $provider)
+                if !model.isConnected(provider) {
+                    NoticeBanner(text: "흐린 화면은 예시 기록임. 로그인하면 실제 기록이 15분 간격으로 쌓임.")
                 }
                 content
             }
@@ -22,14 +23,8 @@ struct AnalyticsView: View {
             .padding(.bottom, 32)
         }
         .background(Theme.background.ignoresSafeArea())
-        .onAppear { fixSelection() }
-        .onChange(of: model.visibleProviders) { _, _ in fixSelection() }
-    }
-
-    /// 고른 서비스가 목록에서 빠졌으면 첫 서비스로 바꿈.
-    private func fixSelection() {
-        if !model.visibleProviders.contains(provider), let first = model.visibleProviders.first {
-            provider = first
+        .sheet(item: $loginProvider) { provider in
+            ProviderLoginSheet(provider: provider)
         }
     }
 
@@ -39,7 +34,7 @@ struct AnalyticsView: View {
                 .font(.system(size: 28, weight: .black))
                 .foregroundStyle(Theme.text)
             Spacer()
-            if let plan = model.snapshot(for: provider)?.plan {
+            if model.isConnected(provider), let plan = model.snapshot(for: provider)?.plan {
                 Text(plan)
                     .font(.system(size: 12, weight: .heavy))
                     .foregroundStyle(Theme.ink)
@@ -54,22 +49,29 @@ struct AnalyticsView: View {
     private var content: some View {
         let now = Date()
         let history = model.history(for: provider)
-        if let snapshot = model.snapshot(for: provider), history.count >= 2 {
+        if !model.isConnected(provider) {
+            let target = provider
+            let sample = UsageAnalytics.sampleHistory(target, now: now)
+            VStack(alignment: .leading, spacing: 16) {
+                CurrentSessionSection(snapshot: .sample(target, now: now), history: sample, now: now)
+                HistorySection(provider: target, history: sample, period: $period, now: now)
+                ActivitySection(provider: target, history: sample, now: now)
+            }
+            .loginLock(alignment: .top, topPadding: 110) { loginProvider = target }
+        } else if let snapshot = model.snapshot(for: provider), history.count >= 2 {
             CurrentSessionSection(snapshot: snapshot, history: history, now: now)
             HistorySection(provider: provider, history: history, period: $period, now: now)
             ActivitySection(provider: provider, history: history, now: now)
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
-        } else if model.isConnected(provider) {
-            NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
         } else {
-            NoticeBanner(text: "\(provider.displayName) 연결 전임. 설정 탭에서 연결.")
+            NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
         }
     }
 
     /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
     private var compareRows: [CompareItem] {
         Provider.shown.compactMap { item in
-            guard model.snapshot(for: item) != nil,
+            guard model.isConnected(item), model.snapshot(for: item) != nil,
                   let average = UsageAnalytics.insights(model.history(for: item)).averageWeekly else { return nil }
             return CompareItem(provider: item, average: average)
         }

@@ -5,6 +5,17 @@ import TokenIslandKit
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var loginProvider: Provider?
+
+    /// 연결된 서비스의 실제 값.
+    private var liveSnapshots: [UsageSnapshot] {
+        model.snapshots.filter { model.isConnected($0.provider) }
+    }
+
+    /// 로그인 전 서비스. 예시 값을 흐리게 보여 줌.
+    private var lockedProviders: [Provider] {
+        Provider.shown.filter { !model.isConnected($0) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -12,16 +23,21 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     if model.isShowingSampleData {
-                        NoticeBanner(text: "예시 값임. 설정 탭에서 서비스를 연결하면 실제 사용량이 나옴.")
+                        NoticeBanner(text: "흐린 카드는 예시 값임. 로그인하면 실제 사용량이 나옴.")
                     }
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
                     }
-                    ForEach(model.snapshots, id: \.provider) { snapshot in
+                    ForEach(liveSnapshots, id: \.provider) { snapshot in
                         NavigationLink(value: snapshot.provider) {
                             ServiceCard(snapshot: snapshot)
                         }
                         .buttonStyle(.plain)
+                    }
+                    ForEach(lockedProviders) { provider in
+                        ServiceCard(snapshot: .sample(provider))
+                            .loginLock { loginProvider = provider }
+                            .accessibilityLabel("\(provider.displayName) 로그인")
                     }
                 }
                 .padding(.horizontal, 20)
@@ -32,6 +48,9 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Provider.self) { provider in
                 DetailView(provider: provider)
+            }
+            .sheet(item: $loginProvider) { provider in
+                ProviderLoginSheet(provider: provider)
             }
             .refreshable { await model.refresh() }
             .task { await model.refresh() }
@@ -78,9 +97,9 @@ struct HomeView: View {
     }
 
     private func summary(now: Date) -> String {
-        let count = "\(model.snapshots.count)개 서비스"
-        if model.isShowingSampleData { return "\(count), 예시 값" }
-        guard let latest = model.snapshots.map({ $0.fetchedAt }).max() else { return count }
+        if model.isShowingSampleData { return "연결된 서비스 없음" }
+        let count = "\(liveSnapshots.count)개 서비스"
+        guard let latest = liveSnapshots.map({ $0.fetchedAt }).max() else { return count }
         return "\(count), \(UsageText.updated(latest, now: now))"
     }
 }
