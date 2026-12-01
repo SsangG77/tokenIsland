@@ -21,17 +21,31 @@ struct IslandSettingsView: View {
                 .padding(.bottom, 14)
                 .brutalPanel(fill: Theme.accent)
 
-                SlotPicker(
-                    title: "왼쪽", providers: model.visibleProviders,
-                    fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
-                )
-                if model.isPro {
+                // 왼쪽, 오른쪽 설정을 두 열로 나란히 둠.
+                HStack(alignment: .top, spacing: 12) {
                     SlotPicker(
-                        title: "오른쪽", providers: model.visibleProviders,
-                        fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
+                        title: "왼쪽", providers: model.visibleProviders,
+                        fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
-                } else {
-                    ProLockNote(text: "오른쪽은 Pro에서 사용 가능. 무료는 한쪽만 표시함.")
+                    .frame(maxWidth: .infinity, alignment: .top)
+                    if model.isPro {
+                        SlotPicker(
+                            title: "오른쪽", providers: model.visibleProviders,
+                            fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
+                        )
+                        .frame(maxWidth: .infinity, alignment: .top)
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("오른쪽")
+                                .font(.system(size: 13, weight: .heavy))
+                                .foregroundStyle(Theme.text2)
+                            ProLockNote(text: "Pro에서 사용 가능")
+                            Text("무료는 왼쪽 한 개만 표시함.")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.text3)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
                 }
 
                 Toggle(isOn: $model.autoStartIsland) {
@@ -91,25 +105,17 @@ private struct SlotPicker: View {
             Text(title)
                 .font(.system(size: 13, weight: .heavy))
                 .foregroundStyle(Theme.text2)
-            if providers.count <= 3 {
-                HStack(spacing: 8) {
-                    ForEach(providers) { provider in
-                        providerButton(provider)
-                    }
-                }
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(providers) { provider in
-                            providerButton(provider)
-                                .frame(width: 108)
-                        }
-                    }
-                    .padding(.vertical, 1)
-                    .padding(.horizontal, 1)
+            // 열 너비가 좁아서 선택지를 세로로 쌓음.
+            VStack(spacing: 8) {
+                ForEach(providers) { provider in
+                    providerButton(provider)
                 }
             }
-            HStack(spacing: 8) {
+            Text("한도 종류")
+                .font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(Theme.text3)
+                .padding(.top, 4)
+            VStack(spacing: 8) {
                 ForEach(slot.provider.kinds, id: \.self) { kind in
                     OptionButton(
                         title: "\(slot.provider.title(kind)) (\(slot.provider.tag(kind)))",
@@ -120,7 +126,11 @@ private struct SlotPicker: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
+            Text("표시 값")
+                .font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(Theme.text3)
+                .padding(.top, 4)
+            VStack(spacing: 8) {
                 OptionButton(title: "사용률 %", isOn: mode == .percent) {
                     slot.mode = .percent
                 }
