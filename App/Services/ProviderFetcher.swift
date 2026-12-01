@@ -14,9 +14,18 @@ struct FetchFailure: Error {
 }
 
 enum WebIdentity {
-    /// 로그인 화면과 조회 요청이 같이 쓰는 브라우저 표시.
-    static let userAgent =
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    /// 앱 안 웹 화면의 기본 표시 뒤에 붙이는 Safari 표시. 기기의 실제 OS 버전을 씀.
+    static let safariSuffix: String = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "Version/\(version.majorVersion).\(version.minorVersion) Mobile/15E148 Safari/604.1"
+    }()
+
+    /// 웹 화면에서 표시를 읽지 못했을 때 쓰는 값.
+    static let userAgent: String = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "Mozilla/5.0 (iPhone; CPU iPhone OS \(version.majorVersion)_\(version.minorVersion) like Mac OS X) "
+            + "AppleWebKit/605.1.15 (KHTML, like Gecko) \(safariSuffix)"
+    }()
 }
 
 /// 서비스별 사용량 조회. 경로와 형식은 docs/data-sources.md 참고.
