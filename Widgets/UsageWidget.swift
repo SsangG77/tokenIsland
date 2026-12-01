@@ -217,7 +217,7 @@ private struct CircularView: View {
 
     var body: some View {
         Gauge(value: snapshot.session?.usedFraction ?? 0) {
-            Text(snapshot.provider.shortCode)
+            ProviderLogo(provider: snapshot.provider, size: 11)
         } currentValueLabel: {
             Text("\(snapshot.session?.usedPercent ?? 0)")
         }

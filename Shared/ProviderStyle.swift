@@ -66,4 +66,28 @@ extension Provider {
         case .t3chat: "T3"
         }
     }
+
+    /// 에셋 카탈로그(Shared/Logos.xcassets)의 로고 이름. 로고 파일이 없으면 nil.
+    var logoAsset: String? {
+        switch self {
+        case .claude: "logo-claude"
+        case .chatgpt: "logo-chatgpt"
+        case .gemini: "logo-gemini"
+        case .perplexity: "logo-perplexity"
+        case .grok: "logo-grok"
+        case .copilot: "logo-copilot"
+        case .elevenlabs: "logo-elevenlabs"
+        case .manus: "logo-manus"
+        case .cursor: "logo-cursor"
+        case .t3chat: nil
+        }
+    }
+
+    /// 로고 파일이 없을 때 쓰는 글자.
+    var logoFallback: String {
+        switch self {
+        case .t3chat: "T3"
+        default: initial
+        }
+    }
 }

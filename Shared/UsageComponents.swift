@@ -64,16 +64,38 @@ struct UsageBar: View {
     }
 }
 
-/// 서비스 한 글자 배지.
+/// 서비스 로고 배지. 로고가 없는 서비스는 짧은 글자를 씀.
 struct ProviderBadge: View {
     let provider: Provider
     var size: CGFloat = 32
 
     var body: some View {
-        Text(provider.initial)
-            .font(.system(size: size * 0.47, weight: .heavy))
+        ProviderLogo(provider: provider, size: size * 0.62)
             .foregroundStyle(Color.black)
             .frame(width: size, height: size)
             .background(provider.tint, in: RoundedRectangle(cornerRadius: size * 0.31, style: .continuous))
+            .accessibilityLabel(provider.displayName)
+    }
+}
+
+/// 서비스 로고 한 개. 바깥에서 준 색으로 칠함.
+struct ProviderLogo: View {
+    let provider: Provider
+    let size: CGFloat
+
+    var body: some View {
+        if let name = provider.logoAsset {
+            Image(name)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Text(provider.logoFallback)
+                .font(.system(size: size * 0.72, weight: .heavy))
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .frame(width: size, height: size)
+        }
     }
 }
