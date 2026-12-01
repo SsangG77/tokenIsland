@@ -69,7 +69,8 @@ public final class UsageStore: @unchecked Sendable {
 
     public func snapshots() -> [UsageSnapshot] {
         lock.lock(); defer { lock.unlock() }
-        return loadSnapshots()
+        // 숨긴 서비스의 예전 스냅샷은 화면과 위젯에 내보내지 않음.
+        return loadSnapshots().filter { Provider.shown.contains($0.provider) }
     }
 
     /// 서비스별 최신 스냅샷을 바꿔 넣고, 간격이 지났으면 기록에도 추가함.
@@ -134,7 +135,7 @@ public final class UsageStore: @unchecked Sendable {
     }()
 
     private static func order(_ provider: Provider) -> Int {
-        Provider.allCases.firstIndex(of: provider) ?? 0
+        Provider.shown.firstIndex(of: provider) ?? Provider.shown.count
     }
 
     private func loadSnapshots() -> [UsageSnapshot] {

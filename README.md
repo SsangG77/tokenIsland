@@ -1,6 +1,6 @@
 # TokenIsland
 
-Claude, ChatGPT, Gemini 구독 한도를 다이나믹 아일랜드, Live Activity, 잠금화면, 위젯에서 보여 주는 iOS 앱.
+Claude, Gemini, Codex, Grok, Cursor 구독 한도를 다이나믹 아일랜드, Live Activity, 잠금화면, 위젯에서 보여 주는 iOS 앱.
 
 ## 구조
 
@@ -26,7 +26,8 @@ Claude, ChatGPT, Gemini 구독 한도를 다이나믹 아일랜드, Live Activit
 ## 현재 상태
 
 - 화면: 시안 기준 4개 탭 (사용량, 분석, 아일랜드, 설정)과 서비스 상세, 알림, Pro 안내
-- 서비스 10개: Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs, Manus, Cursor, T3 Chat
+- 화면에 보이는 서비스 5개: Claude, Gemini, Codex, Grok, Cursor (`Provider.shown`)
+- 숨긴 서비스(코드만 유지): Perplexity, Copilot, ElevenLabs, Manus, T3 Chat
 - 연결: 앱 안 로그인(WKWebView) 또는 쿠키 붙여넣기. ElevenLabs만 API 키 입력
 - 서비스마다 한도 뜻이 다름 (5시간, 주간, 월 크레딧 등). `Provider.title`, `Provider.kinds` 참고
 - 연결 전에는 예시 값과 예시 기록 표시

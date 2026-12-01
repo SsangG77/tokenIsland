@@ -19,7 +19,7 @@ struct SettingsView: View {
                     )
 
                     VStack(spacing: 10) {
-                        ForEach(Provider.allCases) { provider in
+                        ForEach(Provider.shown) { provider in
                             let isOn = model.isConnected(provider)
                             ServiceRow(
                                 provider: provider,
@@ -245,13 +245,13 @@ private struct RawResponseListView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(Provider.allCases) { provider in
+                ForEach(Provider.shown) { provider in
                     NavigationLink {
                         RawResponseView(provider: provider, text: model.lastResponses[provider], error: model.errors[provider])
                     } label: {
                         MenuRow(icon: "doc.text", title: provider.displayName, detail: detail(provider))
                     }
-                    if provider != Provider.allCases.last {
+                    if provider != Provider.shown.last {
                         Divider().overlay(Theme.cardBorder)
                     }
                 }

@@ -34,7 +34,7 @@ final class AppModel: ObservableObject {
             guard alerts != oldValue else { return }
             alerts.save()
             if !alerts.resetEnabled {
-                Provider.allCases.forEach { UsageNotifications.cancelReset(provider: $0) }
+                Provider.shown.forEach { UsageNotifications.cancelReset(provider: $0) }
             }
         }
     }
@@ -46,7 +46,7 @@ final class AppModel: ObservableObject {
 
     init() {
         CredentialStore.migrateLegacyClaude()
-        let linked = Set(Provider.allCases.filter { CredentialStore.load($0) != nil })
+        let linked = Set(Provider.shown.filter { CredentialStore.load($0) != nil })
         connected = linked
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
@@ -59,12 +59,12 @@ final class AppModel: ObservableObject {
 
     /// 화면에서 고를 수 있는 서비스. 연결 전에는 예시 서비스.
     var visibleProviders: [Provider] {
-        isShowingSampleData ? Provider.sampleSet : Provider.allCases.filter { connected.contains($0) }
+        isShowingSampleData ? Provider.sampleSet : Provider.shown.filter { connected.contains($0) }
     }
 
     /// 화면 위에 보여 줄 오류 문구. 서비스 순서대로.
     var errorMessages: [String] {
-        Provider.allCases.compactMap { errors[$0] }
+        Provider.shown.compactMap { errors[$0] }
     }
 
     func snapshot(for provider: Provider) -> UsageSnapshot? {
@@ -88,7 +88,7 @@ final class AppModel: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        let targets = Provider.allCases.filter { connected.contains($0) }
+        let targets = Provider.shown.filter { connected.contains($0) }
         guard !targets.isEmpty else {
             snapshots = Self.sampleSnapshots()
             errors = [:]

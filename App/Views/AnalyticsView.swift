@@ -68,7 +68,7 @@ struct AnalyticsView: View {
 
     /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
     private var compareRows: [CompareItem] {
-        Provider.allCases.compactMap { item in
+        Provider.shown.compactMap { item in
             guard model.snapshot(for: item) != nil,
                   let average = UsageAnalytics.insights(model.history(for: item)).averageWeekly else { return nil }
             return CompareItem(provider: item, average: average)

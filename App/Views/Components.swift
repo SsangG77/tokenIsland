@@ -140,7 +140,7 @@ struct SectionLabel: View {
 
 /// 서비스 선택 탭. 고른 탭은 서비스 색으로 채움. 서비스가 많으면 옆으로 넘김.
 struct ProviderTabs: View {
-    var providers: [Provider] = Provider.allCases
+    var providers: [Provider] = Provider.shown
     @Binding var selection: Provider
 
     var body: some View {

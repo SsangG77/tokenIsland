@@ -58,7 +58,7 @@ extension Provider {
     var connectHint: String {
         switch self {
         case .claude: "Pro, Max"
-        case .chatgpt: "Plus, Pro (Codex 한도)"
+        case .chatgpt: "ChatGPT Plus, Pro 계정"
         case .gemini: "Google AI Pro, Ultra"
         case .perplexity: "Pro, Max 크레딧"
         case .grok: "SuperGrok, 무료"

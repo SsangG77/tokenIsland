@@ -55,7 +55,7 @@ extension Provider {
     var shortCode: String {
         switch self {
         case .claude: "CL"
-        case .chatgpt: "GPT"
+        case .chatgpt: "CDX"
         case .gemini: "GEM"
         case .perplexity: "PPX"
         case .grok: "GRK"
@@ -71,7 +71,7 @@ extension Provider {
     var logoAsset: String? {
         switch self {
         case .claude: "logo-claude"
-        case .chatgpt: "logo-chatgpt"
+        case .chatgpt: "logo-codex"
         case .gemini: "logo-gemini"
         case .perplexity: "logo-perplexity"
         case .grok: "logo-grok"
