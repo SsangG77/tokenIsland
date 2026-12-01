@@ -42,8 +42,6 @@ final class AppModel: ObservableObject {
     static let autoStartLevel = 0.7
     /// 무료에서 연결할 수 있는 서비스 수.
     static let freeConnectionLimit = 2
-    /// 무료에서 볼 수 있는 사용 기록 기간.
-    static let freeHistoryLength: TimeInterval = 3 * 86_400
     private static let developerKey = "developer.mode.v1"
     private static let autoStartKey = "island.autoStart.v1"
 
@@ -111,9 +109,8 @@ final class AppModel: ObservableObject {
         if isShowingSampleData {
             return UsageAnalytics.sampleHistory(provider)
         }
-        // 무료는 최근 3일만 보여 줌. 저장은 그대로 해서 유료 전환 뒤 전체가 보임.
-        let since = isPro ? Date.distantPast : Date().addingTimeInterval(-Self.freeHistoryLength)
-        return store.history(for: provider, since: since)
+        // 무료의 3일 제한은 화면에서 흐리게 가려서 적용함. 기록은 전부 넘김.
+        return store.history(for: provider)
     }
 
     func refresh() async {

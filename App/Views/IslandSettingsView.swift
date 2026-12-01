@@ -4,6 +4,8 @@ import TokenIslandKit
 /// 다이나믹 아일랜드 왼쪽, 오른쪽에 보여 줄 AI, 한도 종류, 표시 값을 따로 고름.
 struct IslandSettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var isAskingPro = false
+    @State private var isShowingPro = false
 
     var body: some View {
         ScrollView {
@@ -11,7 +13,7 @@ struct IslandSettingsView: View {
                 ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값을 따로 선택")
 
                 VStack(spacing: 10) {
-                    IslandPreview(config: model.islandConfig, snapshots: model.snapshots, single: !model.isPro)
+                    IslandPreview(config: model.islandConfig, snapshots: model.snapshots, isRightLocked: !model.isPro)
                     Text(summary)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text3)
@@ -28,24 +30,13 @@ struct IslandSettingsView: View {
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
-                    if model.isPro {
-                        SlotPicker(
-                            title: "오른쪽", providers: Provider.shown, connected: model.connected,
-                            fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing
-                        )
-                        .frame(maxWidth: .infinity, alignment: .top)
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("오른쪽")
-                                .font(.system(size: 13, weight: .heavy))
-                                .foregroundStyle(Theme.text2)
-                            ProLockNote(text: "Pro에서 사용 가능")
-                            Text("무료는 왼쪽 한 개만 표시함.")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Theme.text3)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
+                    // 무료도 오른쪽을 똑같이 고르고 미리보기로 봄. 시작할 때 Pro를 안내함.
+                    SlotPicker(
+                        title: "오른쪽", providers: Provider.shown, connected: model.connected,
+                        fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing,
+                        isProOnly: !model.isPro
+                    )
+                    .frame(maxWidth: .infinity, alignment: .top)
                 }
 
                 Toggle(isOn: $model.autoStartIsland) {
@@ -60,7 +51,11 @@ struct IslandSettingsView: View {
                 .padding(.top, 6)
 
                 Button(model.isLiveActivityRunning ? "Live Activity 종료" : "Live Activity 시작") {
-                    Task { await model.toggleLiveActivity() }
+                    if !model.isPro && !model.isLiveActivityRunning {
+                        isAskingPro = true
+                    } else {
+                        Task { await model.toggleLiveActivity() }
+                    }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!model.canStartLiveActivity && !model.isLiveActivityRunning)
@@ -80,11 +75,21 @@ struct IslandSettingsView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .alert("오른쪽까지 쓰려면 Pro 필요", isPresented: $isAskingPro) {
+            Button("Pro 보기") { isShowingPro = true }
+            Button("왼쪽만 시작") { Task { await model.toggleLiveActivity() } }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("오른쪽 설정은 저장됨. 무료는 왼쪽 한 개만 표시함.")
+        }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
+        }
     }
 
     private var summary: String {
         let config = model.islandConfig
-        if !model.isPro { return "무료는 왼쪽 한 개만 표시" }
+        if !model.isPro { return "오른쪽은 Pro에서 표시됨. 무료는 왼쪽만 나옴" }
         if config.leading == config.trailing { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
         if config.leading.provider == config.trailing.provider { return "같은 AI의 두 한도를 나란히 표시" }
         return "서로 다른 AI를 나란히 표시"
@@ -100,14 +105,19 @@ private struct SlotPicker: View {
     /// 쪽별 선택이 없을 때 켜진 것으로 보여 줄 값.
     let fallback: IslandValueMode
     @Binding var slot: IslandSlot
+    /// 유료에서만 실제로 표시되는 쪽. 제목 옆에 PRO 표시를 붙임.
+    var isProOnly = false
 
     private var mode: IslandValueMode { slot.mode ?? fallback }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 15, weight: .black))
-                .foregroundStyle(Theme.text)
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.system(size: 15, weight: .black))
+                    .foregroundStyle(Theme.text)
+                if isProOnly { ProTag() }
+            }
             heading("AI")
             PickList {
                 ForEach(Array(providers.enumerated()), id: \.element) { index, provider in
@@ -229,15 +239,20 @@ private struct PickRow: View {
 private struct IslandPreview: View {
     let config: IslandConfig
     let snapshots: [UsageSnapshot]
-    let single: Bool
+    /// 무료. 오른쪽 값은 보이지만 자물쇠를 붙임.
+    let isRightLocked: Bool
 
     var body: some View {
         HStack {
             side(config.leading, badgeFirst: true)
             Spacer(minLength: 24)
-            if !single {
-                side(config.trailing, badgeFirst: false)
+            if isRightLocked {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(Color.white.opacity(0.7))
             }
+            side(config.trailing, badgeFirst: false)
+                .opacity(isRightLocked ? 0.6 : 1)
         }
         .padding(.horizontal, 12)
         .frame(width: 290, height: 37)

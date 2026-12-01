@@ -228,3 +228,54 @@ struct ProLockNote: View {
         .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 0)
     }
 }
+
+/// 유료 기능의 내용을 흐리게 보여 주고 Pro 버튼을 겹침. 내용이 보여야 아쉬움이 생김.
+struct ProLock: ViewModifier {
+    let isLocked: Bool
+    let title: String
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if isLocked {
+            content
+                .blur(radius: 4)
+                .opacity(0.6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .overlay {
+                    Button(action: action) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "lock.open.fill")
+                            Text(title)
+                        }
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 16)
+                        .frame(height: 44)
+                        .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 3)
+                    }
+                    .buttonStyle(.plain)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func proLock(_ isLocked: Bool, title: String, action: @escaping () -> Void) -> some View {
+        modifier(ProLock(isLocked: isLocked, title: title, action: action))
+    }
+}
+
+/// 작은 PRO 표시.
+struct ProTag: View {
+    var body: some View {
+        Text("PRO")
+            .font(.system(size: 10, weight: .black))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .brutalPanel(fill: Color(hex: 0xD0BFFF), radius: 4, shadow: 0, border: 2)
+    }
+}

@@ -7,6 +7,7 @@ struct AnalyticsView: View {
     @State private var provider = Provider.claude
     @State private var period = HistoryPeriod.day
     @State private var loginProvider: Provider?
+    @State private var isShowingPro = false
 
     var body: some View {
         ScrollView {
@@ -26,13 +27,9 @@ struct AnalyticsView: View {
         .sheet(item: $loginProvider) { provider in
             ProviderLoginSheet(provider: provider)
         }
-        .onAppear { limitPeriod() }
-        .onChange(of: model.isPro) { _, _ in limitPeriod() }
-    }
-
-    /// 무료에서 볼 수 없는 기간이 골라져 있으면 24시간으로 바꿈.
-    private func limitPeriod() {
-        if !model.isPro && !period.isFree { period = .day }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
+        }
     }
 
     private var header: some View {
@@ -67,9 +64,12 @@ struct AnalyticsView: View {
             .loginLock(alignment: .top, topPadding: 110) { loginProvider = target }
         } else if let snapshot = model.snapshot(for: provider), history.count >= 2 {
             CurrentSessionSection(snapshot: snapshot, history: history, now: now)
-            HistorySection(provider: provider, history: history, period: $period, now: now)
+            // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
+            HistorySection(provider: provider, history: history, period: $period, now: now, onPro: { isShowingPro = true })
             ActivitySection(provider: provider, history: history, now: now)
+                .proLock(!model.isPro, title: "Pro로 22주 활동 보기") { isShowingPro = true }
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
+                .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
         } else {
             NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
         }
@@ -375,6 +375,8 @@ private struct HistorySection: View {
     let history: [UsageSample]
     @Binding var period: HistoryPeriod
     let now: Date
+    /// 잠긴 기간의 Pro 버튼을 눌렀을 때.
+    var onPro: () -> Void = {}
     @EnvironmentObject private var model: AppModel
 
     private let bucketCount = 24
@@ -385,7 +387,7 @@ private struct HistorySection: View {
             SectionHeading(title: "사용 기록")
             periodTabs
             if !model.isPro {
-                Text("무료는 최근 3일까지 표시함. 더 긴 기간은 Pro에서 사용 가능.")
+                Text("무료는 최근 3일까지 표시함. 7d부터는 Pro에서 전체가 보임.")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
@@ -397,6 +399,7 @@ private struct HistorySection: View {
                 resetMarks(buckets)
             }
             .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간, 아래 표시는 초기화 시점")
+            .proLock(!model.isPro && !period.isFree, title: "Pro로 \(period.rawValue) 기록 보기", action: onPro)
             HStack(spacing: 14) {
                 LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
                 if provider.kinds.contains(.weekly) {
@@ -433,8 +436,7 @@ private struct HistorySection: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .disabled(isLocked)
-                .opacity(isLocked ? 0.35 : 1)
+                .opacity(isLocked ? 0.6 : 1)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
