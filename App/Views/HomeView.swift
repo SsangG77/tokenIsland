@@ -8,14 +8,14 @@ struct HomeView: View {
     @State private var loginProvider: Provider?
     @State private var isShowingPro = false
 
-    /// 연결된 서비스의 실제 값.
+    /// 값을 보여 줄 서비스. 로그인한 서비스와 개발자 모드의 더미 서비스.
     private var liveSnapshots: [UsageSnapshot] {
-        model.snapshots.filter { model.isConnected($0.provider) }
+        model.snapshots.filter { model.hasData($0.provider) }
     }
 
     /// 로그인 전 서비스. 예시 값을 흐리게 보여 줌.
     private var lockedProviders: [Provider] {
-        Provider.shown.filter { !model.isConnected($0) }
+        Provider.shown.filter { !model.hasData($0) }
     }
 
     var body: some View {
@@ -25,6 +25,9 @@ struct HomeView: View {
                     header
                     if model.isShowingSampleData {
                         NoticeBanner(text: "흐린 카드는 예시 값임. 로그인하면 실제 사용량이 나옴.")
+                    }
+                    if Provider.shown.contains(where: { model.isDemo($0) }) {
+                        NoticeBanner(text: "개발자 모드: 로그인하지 않은 AI는 더미 값임.")
                     }
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)

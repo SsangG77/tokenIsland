@@ -25,13 +25,13 @@ struct IslandSettingsView: View {
                 // 왼쪽, 오른쪽 설정을 두 열로 나란히 둠.
                 HStack(alignment: .top, spacing: 12) {
                     SlotPicker(
-                        title: "왼쪽", providers: Provider.shown, connected: model.connected,
+                        title: "왼쪽", providers: Provider.shown, connected: model.available,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
                     // 무료도 오른쪽 목록이 그대로 보임. 누르는 순간 페이월을 띄움.
                     SlotPicker(
-                        title: "오른쪽", providers: Provider.shown, connected: model.connected,
+                        title: "오른쪽", providers: Provider.shown, connected: model.available,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing,
                         isProOnly: !model.isPro
                     )
@@ -97,7 +97,7 @@ private struct SlotPicker: View {
     let title: String
     /// 목록에 보여 줄 AI. 로그인 여부와 상관없이 전부 보여 줌.
     let providers: [Provider]
-    /// 로그인된 AI. 목록에서 로그인 필요 표시에 씀.
+    /// 값을 보여 줄 수 있는 AI. 나머지에 로그인 필요 표시를 붙임.
     let connected: Set<Provider>
     /// 쪽별 선택이 없을 때 켜진 것으로 보여 줄 값.
     let fallback: IslandValueMode
