@@ -1,0 +1,225 @@
+import Foundation
+
+/// 지원하는 AI 서비스. 화면에 보이는 것과 순서는 `shown`이 정함.
+public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
+    case claude, chatgpt, gemini, perplexity, grok, copilot, elevenlabs, manus, cursor, t3chat
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .claude: "Claude"
+        case .chatgpt: "Codex"
+        case .gemini: "Gemini"
+        case .perplexity: "Perplexity"
+        case .grok: "Grok"
+        case .copilot: "Copilot"
+        case .elevenlabs: "ElevenLabs"
+        case .manus: "Manus"
+        case .cursor: "Cursor"
+        case .t3chat: "T3 Chat"
+        }
+    }
+
+    /// 다이나믹 아일랜드에 쓰는 한 글자 표시.
+    public var initial: String {
+        switch self {
+        case .claude: "C"
+        case .chatgpt: "O"
+        case .gemini: "G"
+        case .perplexity: "P"
+        case .grok: "X"
+        case .copilot: "H"
+        case .elevenlabs: "E"
+        case .manus: "M"
+        case .cursor: "R"
+        case .t3chat: "T"
+        }
+    }
+
+    /// 화면에 보여 주는 서비스와 순서. 나머지는 코드만 남기고 숨김.
+    /// `.chatgpt`는 Codex 한도를 뜻함 (ChatGPT 계정으로 로그인).
+    public static let shown: [Provider] = [.claude, .gemini, .chatgpt, .grok, .cursor]
+
+    /// 연결 전 예시 화면에 쓰는 서비스.
+    public static let sampleSet: [Provider] = [.claude, .gemini, .chatgpt]
+
+    /// 이 서비스가 주는 한도 창. 첫 번째가 대표 한도.
+    public var kinds: [LimitKind] {
+        switch self {
+        case .claude, .chatgpt, .gemini, .copilot, .manus, .t3chat: [.session, .weekly]
+        case .perplexity, .grok, .elevenlabs, .cursor: [.session]
+        }
+    }
+
+    /// 한도 창의 화면 이름. 예: "5시간 세션".
+    public func title(_ kind: LimitKind) -> String {
+        switch (self, kind) {
+        case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5시간 세션"
+        case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "주간 한도"
+        case (.perplexity, _): "월 크레딧"
+        case (.grok, _): "사용 한도"
+        case (.copilot, .session): "프리미엄 요청"
+        case (.copilot, .weekly): "채팅"
+        case (.elevenlabs, _): "월 글자 수"
+        case (.manus, .session): "월 크레딧"
+        case (.manus, .weekly): "일일 충전"
+        case (.cursor, _): "월 플랜 사용량"
+        case (.t3chat, .session): "4시간 한도"
+        case (.t3chat, .weekly): "월 한도"
+        }
+    }
+
+    /// 한도 창의 짧은 표시. 다이나믹 아일랜드와 위젯에 씀.
+    public func tag(_ kind: LimitKind) -> String {
+        switch (self, kind) {
+        case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5h"
+        case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "7d"
+        case (.perplexity, _), (.elevenlabs, _), (.cursor, _): "월"
+        case (.grok, _): "한도"
+        case (.copilot, .session): "월"
+        case (.copilot, .weekly): "채팅"
+        case (.manus, .session): "월"
+        case (.manus, .weekly): "일"
+        case (.t3chat, .session): "4h"
+        case (.t3chat, .weekly): "월"
+        }
+    }
+
+    /// 한도 창의 기본 길이(초). 응답에 길이가 있으면 그 값이 먼저임.
+    public func length(_ kind: LimitKind) -> TimeInterval {
+        switch (self, kind) {
+        case (.claude, .session), (.chatgpt, .session), (.gemini, .session): 5 * 3600
+        case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): 7 * 86_400
+        case (.grok, _): 2 * 3600
+        case (.manus, .weekly): 86_400
+        case (.t3chat, .session): 4 * 3600
+        case (.perplexity, _), (.elevenlabs, _), (.cursor, _), (.copilot, _), (.manus, .session), (.t3chat, .weekly): 30 * 86_400
+        }
+    }
+}
+
+/// 한도 자리. 서비스마다 뜻이 다름. 이름과 길이는 `Provider.title`, `Provider.length` 참고.
+/// Claude 기준으로 session은 5시간 창, weekly는 7일 창.
+public enum LimitKind: String, Codable, CaseIterable, Sendable {
+    case session, weekly
+}
+
+/// 한 한도 창의 현재 상태.
+public struct LimitWindow: Codable, Hashable, Sendable {
+    /// 사용률. 0.0 ~ 1.0.
+    public var usedFraction: Double
+    /// 한도가 초기화되는 시각. 서비스가 주지 않으면 nil.
+    public var resetsAt: Date?
+    /// 한도 창 길이(초). 서비스가 주지 않으면 nil.
+    public var length: TimeInterval?
+
+    public init(usedFraction: Double, resetsAt: Date?, length: TimeInterval? = nil) {
+        self.usedFraction = min(max(usedFraction.isFinite ? usedFraction : 0, 0), 1)
+        self.resetsAt = resetsAt
+        self.length = length
+    }
+
+    public var usedPercent: Int { Int((usedFraction * 100).rounded()) }
+}
+
+/// 기본 두 창 외의 추가 한도. 예: Claude 주간 Opus.
+public struct ExtraWindow: Codable, Hashable, Sendable {
+    public var name: String
+    public var window: LimitWindow
+
+    public init(name: String, window: LimitWindow) {
+        self.name = name
+        self.window = window
+    }
+}
+
+/// 한 서비스 계정의 사용량 스냅샷.
+public struct UsageSnapshot: Codable, Hashable, Sendable {
+    public var provider: Provider
+    public var plan: String?
+    public var session: LimitWindow?
+    public var weekly: LimitWindow?
+    public var fetchedAt: Date
+    /// 추가 한도. 없으면 nil.
+    public var extras: [ExtraWindow]?
+
+    public init(provider: Provider, plan: String? = nil, session: LimitWindow?, weekly: LimitWindow?, fetchedAt: Date, extras: [ExtraWindow]? = nil) {
+        self.provider = provider
+        self.plan = plan
+        self.session = session
+        self.weekly = weekly
+        self.fetchedAt = fetchedAt
+        self.extras = extras
+    }
+
+    public func window(_ kind: LimitKind) -> LimitWindow? {
+        switch kind {
+        case .session: session
+        case .weekly: weekly
+        }
+    }
+
+    /// 한도 창 길이(초). 응답 값이 없으면 서비스 기본값.
+    public func length(_ kind: LimitKind) -> TimeInterval {
+        if let length = window(kind)?.length, length > 0 { return length }
+        return provider.length(kind)
+    }
+
+    /// 응답의 창 길이로 이름을 정하는 서비스. 요금제마다 창 길이가 다름.
+    private var namesByLength: Bool {
+        switch provider {
+        case .chatgpt, .grok: true
+        default: false
+        }
+    }
+
+    /// 한도 창의 화면 이름. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5시간 한도".
+    public func title(_ kind: LimitKind) -> String {
+        if namesByLength, let length = window(kind)?.length, let name = LimitSpan.title(length) { return name }
+        return provider.title(kind)
+    }
+
+    /// 한도 창의 짧은 표시. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5h".
+    public func tag(_ kind: LimitKind) -> String {
+        if namesByLength, let length = window(kind)?.length, let name = LimitSpan.tag(length) { return name }
+        return provider.tag(kind)
+    }
+}
+
+/// 한도 창 길이(초)를 화면 이름으로 바꿈.
+public enum LimitSpan {
+    public static func title(_ length: TimeInterval) -> String? {
+        guard length.isFinite, length >= 60 else { return nil }
+        if length < 3600 { return "\(Int((length / 60).rounded()))분 한도" }
+        if length < 86_400 { return "\(Int((length / 3600).rounded()))시간 한도" }
+        let days = Int((length / 86_400).rounded())
+        if days == 1 { return "일일 한도" }
+        if days == 7 { return "주간 한도" }
+        if days >= 28 && days <= 31 { return "월 한도" }
+        return "\(days)일 한도"
+    }
+
+    public static func tag(_ length: TimeInterval) -> String? {
+        guard length.isFinite, length >= 60 else { return nil }
+        if length < 3600 { return "\(Int((length / 60).rounded()))m" }
+        if length < 86_400 { return "\(Int((length / 3600).rounded()))h" }
+        let days = Int((length / 86_400).rounded())
+        if days >= 28 && days <= 31 { return "월" }
+        return "\(days)d"
+    }
+}
+
+/// 다이나믹 아일랜드 한쪽에 무엇을 보여 줄지. 양쪽이 같은 서비스여도 됨.
+public struct IslandSlot: Codable, Hashable, Sendable {
+    public var provider: Provider
+    public var kind: LimitKind
+    /// 이 쪽에 보여 줄 값(사용률 또는 남은 시간). nil이면 `IslandConfig.valueMode`를 따름.
+    public var mode: IslandValueMode?
+
+    public init(provider: Provider, kind: LimitKind, mode: IslandValueMode? = nil) {
+        self.provider = provider
+        self.kind = kind
+        self.mode = mode
+    }
+}

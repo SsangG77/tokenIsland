@@ -1,0 +1,726 @@
+import SwiftUI
+import TokenIslandKit
+
+/// 사용 분석: 현재 세션 추이와 예측, 사용 기록, 활동 히트맵, 월 인사이트.
+struct AnalyticsView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var provider = Provider.claude
+    @State private var period = HistoryPeriod.day
+    @State private var loginProvider: Provider?
+    @State private var isShowingPro = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                ProviderTabs(providers: Provider.shown, selection: $provider)
+                if model.isDemo(provider) {
+                    NoticeBanner(text: "개발자 모드: 더미 기록임.")
+                } else if !model.isConnected(provider) {
+                    NoticeBanner(text: "흐린 화면은 예시 기록임. 로그인하면 실제 기록이 15분 간격으로 쌓임.")
+                }
+                content
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 32)
+        }
+        .background(Theme.background.ignoresSafeArea())
+        .sheet(item: $loginProvider) { provider in
+            ProviderLoginSheet(provider: provider)
+        }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("분석")
+                .font(.system(size: 28, weight: .black))
+                .foregroundStyle(Theme.text)
+            Spacer()
+            if model.hasData(provider), let plan = model.snapshot(for: provider)?.plan {
+                Text(plan)
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .brutalPanel(fill: provider.tint, radius: 4, shadow: 0, border: 2)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let now = Date()
+        let history = model.history(for: provider)
+        if !model.hasData(provider) {
+            let target = provider
+            let sample = UsageAnalytics.sampleHistory(target, now: now)
+            VStack(alignment: .leading, spacing: 16) {
+                CurrentSessionSection(snapshot: .sample(target, now: now), history: sample, now: now)
+                HistorySection(provider: target, history: sample, period: $period, now: now)
+                ActivitySection(provider: target, history: sample, now: now)
+            }
+            .loginLock(alignment: .top, topPadding: 110) {
+                // 무료 연결 수를 넘으면 바로 페이월을 띄움.
+                if model.canConnect(target) {
+                    loginProvider = target
+                } else {
+                    isShowingPro = true
+                }
+            }
+        } else if let snapshot = model.snapshot(for: provider), history.count >= 2 {
+            CurrentSessionSection(snapshot: snapshot, history: history, now: now)
+            // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
+            HistorySection(provider: provider, history: history, period: $period, now: now, onPro: { isShowingPro = true })
+            ActivitySection(provider: provider, history: history, now: now)
+                .proLock(!model.isPro, title: "Pro로 22주 활동 보기") { isShowingPro = true }
+            InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
+                .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
+        } else {
+            NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
+        }
+    }
+
+    /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
+    private var compareRows: [CompareItem] {
+        Provider.shown.compactMap { item in
+            guard model.hasData(item), model.snapshot(for: item) != nil,
+                  let average = UsageAnalytics.insights(model.history(for: item)).averageWeekly else { return nil }
+            return CompareItem(provider: item, average: average)
+        }
+    }
+}
+
+struct CompareItem: Identifiable {
+    let provider: Provider
+    let average: Double
+
+    var id: String { provider.rawValue }
+}
+
+enum HistoryPeriod: String, CaseIterable, Identifiable {
+    case halfDay = "12h"
+    case day = "24h"
+    case threeDays = "3d"
+    case week = "7d"
+    case twoWeeks = "14d"
+    case month = "30d"
+    case quarter = "90d"
+
+    var id: String { rawValue }
+
+    /// 무료에서 볼 수 있는 기간. 3일까지.
+    var isFree: Bool {
+        switch self {
+        case .halfDay, .day, .threeDays: true
+        default: false
+        }
+    }
+
+    var length: TimeInterval {
+        switch self {
+        case .halfDay: 12 * 3600
+        case .day: 24 * 3600
+        case .threeDays: 3 * 86_400
+        case .week: 7 * 86_400
+        case .twoWeeks: 14 * 86_400
+        case .month: 30 * 86_400
+        case .quarter: 90 * 86_400
+        }
+    }
+}
+
+/// 분석 화면의 묶음 카드.
+private struct SectionCard<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            content
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .brutalPanel()
+    }
+}
+
+private struct SectionHeading: View {
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.system(size: 18, weight: .black))
+                .foregroundStyle(Theme.text)
+            Spacer()
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text3)
+            }
+        }
+    }
+}
+
+private struct LegendItem: View {
+    let color: Color
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 10, height: 10)
+            Text(text)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(Theme.text2)
+    }
+}
+
+/// 차트 그리기 영역. 왼쪽에 % 눈금, 아래에 시간 눈금.
+private struct PlotArea {
+    let rect: CGRect
+
+    init(size: CGSize, bottom: CGFloat = 22) {
+        rect = CGRect(x: 34, y: 8, width: max(1, size.width - 42), height: max(1, size.height - 8 - bottom))
+    }
+
+    func x(_ fraction: Double) -> CGFloat {
+        rect.minX + rect.width * CGFloat(min(max(fraction, 0), 1))
+    }
+
+    func y(_ fraction: Double) -> CGFloat {
+        rect.maxY - rect.height * CGFloat(min(max(fraction, 0), 1))
+    }
+
+    func point(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: self.x(x), y: self.y(y))
+    }
+
+    /// 눈금선, 90% 경고선, % 글자.
+    func drawGrid(_ context: inout GraphicsContext) {
+        for step in 0...4 {
+            let level = Double(step) / 4
+            var line = Path()
+            line.move(to: CGPoint(x: rect.minX, y: y(level)))
+            line.addLine(to: CGPoint(x: rect.maxX, y: y(level)))
+            context.stroke(line, with: .color(Theme.grid), lineWidth: 1)
+            context.draw(
+                Text("\(step * 25)%").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
+                at: CGPoint(x: rect.minX - 6, y: y(level)),
+                anchor: .trailing
+            )
+        }
+        var limit = Path()
+        limit.move(to: CGPoint(x: rect.minX, y: y(0.9)))
+        limit.addLine(to: CGPoint(x: rect.maxX, y: y(0.9)))
+        context.stroke(limit, with: .color(Theme.danger), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+    }
+
+    func line(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() {
+            path.addLine(to: point)
+        }
+        return path
+    }
+}
+
+// MARK: 현재 세션
+
+private struct CurrentSessionSection: View {
+    let snapshot: UsageSnapshot
+    let history: [UsageSample]
+    let now: Date
+
+    var body: some View {
+        SectionCard {
+            SectionHeading(title: snapshot.title(.session), detail: resetText)
+            Canvas { context, size in
+                draw(&context, size: size)
+            }
+            .frame(height: 200)
+            .accessibilityLabel("현재 세션과 주간 사용률 추이, 재설정까지 예측 포함")
+            HStack(spacing: 16) {
+                LegendItem(color: snapshot.provider.tint, text: snapshot.tag(.session))
+                if snapshot.provider.kinds.contains(.weekly) {
+                    LegendItem(color: Theme.weeklyLine, text: snapshot.tag(.weekly))
+                }
+                LegendItem(color: Theme.text4, text: "점선은 예측")
+            }
+            WarnBanner(text: forecastText)
+        }
+    }
+
+    private var windowLength: TimeInterval { snapshot.length(.session) }
+
+    /// 세션 창의 끝. 초기화 시각을 모르면 지금부터 1시간 뒤로 둠.
+    private var windowEnd: Date {
+        if let reset = snapshot.session?.resetsAt, reset > now { return reset }
+        return now.addingTimeInterval(3600)
+    }
+
+    private var windowStart: Date { windowEnd.addingTimeInterval(-windowLength) }
+
+    private var resetText: String {
+        guard let reset = snapshot.session?.resetsAt, reset > now else { return "재설정 시각 없음" }
+        return "재설정 \(reset.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private var projectedSession: Double? {
+        guard let session = snapshot.session else { return nil }
+        return Forecast.projectedFraction(window: session, windowLength: windowLength, now: now)
+    }
+
+    private var forecastText: String {
+        guard let projected = projectedSession else { return "예측에 필요한 초기화 시각이 없음" }
+        let percent = Int((projected * 100).rounded())
+        if projected >= 1 {
+            return UsageText.forecastWarning(snapshot, now: now) ?? "지금 속도면 재설정 전에 한도 도달"
+        }
+        return "지금 속도면 재설정 전 \(percent)% 예상, 한도 여유 있음"
+    }
+
+    private func position(_ date: Date) -> Double {
+        date.timeIntervalSince(windowStart) / windowLength
+    }
+
+    private func draw(_ context: inout GraphicsContext, size: CGSize) {
+        let plot = PlotArea(size: size)
+        plot.drawGrid(&context)
+
+        let samples = history.filter { $0.date >= windowStart && $0.date <= now }
+        let nowX = position(now)
+        let tint = snapshot.provider.tint
+
+        var sessionPoints = samples.compactMap { sample -> CGPoint? in
+            guard let value = sample.session else { return nil }
+            return plot.point(position(sample.date), value)
+        }
+        if let current = snapshot.session?.usedFraction {
+            sessionPoints.append(plot.point(nowX, current))
+        }
+        var weeklyPoints = samples.compactMap { sample -> CGPoint? in
+            guard let value = sample.weekly else { return nil }
+            return plot.point(position(sample.date), value)
+        }
+        if let current = snapshot.weekly?.usedFraction {
+            weeklyPoints.append(plot.point(nowX, current))
+        }
+
+        if let first = sessionPoints.first, let last = sessionPoints.last, sessionPoints.count > 1 {
+            var area = plot.line(sessionPoints)
+            area.addLine(to: CGPoint(x: last.x, y: plot.rect.maxY))
+            area.addLine(to: CGPoint(x: first.x, y: plot.rect.maxY))
+            area.closeSubpath()
+            context.fill(area, with: .color(tint.opacity(0.16)))
+        }
+        context.stroke(plot.line(sessionPoints), with: .color(tint), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+        context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+
+        // 지금부터 재설정까지의 예측. 점선.
+        if let current = snapshot.session?.usedFraction, let projected = projectedSession {
+            let forecast = plot.line([plot.point(nowX, current), plot.point(1, min(projected, 1))])
+            context.stroke(forecast, with: .color(tint), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+        }
+        if let weekly = snapshot.weekly,
+           let projected = Forecast.projectedFraction(window: weekly, windowLength: snapshot.length(.weekly), now: now) {
+            // 세션 창이 끝날 때의 주간 사용률.
+            let weeklyRate = (projected - weekly.usedFraction) / max(1, weekly.resetsAt?.timeIntervalSince(now) ?? 1)
+            let atReset = weekly.usedFraction + weeklyRate * windowEnd.timeIntervalSince(now)
+            let forecast = plot.line([plot.point(nowX, weekly.usedFraction), plot.point(1, min(max(atReset, 0), 1))])
+            context.stroke(forecast, with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 1.6, dash: [5, 4]))
+        }
+
+        var nowLine = Path()
+        nowLine.move(to: CGPoint(x: plot.x(nowX), y: plot.rect.minY))
+        nowLine.addLine(to: CGPoint(x: plot.x(nowX), y: plot.rect.maxY))
+        context.stroke(nowLine, with: .color(Theme.ink), lineWidth: 1)
+
+        var resetLine = Path()
+        resetLine.move(to: CGPoint(x: plot.rect.maxX, y: plot.rect.minY))
+        resetLine.addLine(to: CGPoint(x: plot.rect.maxX, y: plot.rect.maxY))
+        context.stroke(resetLine, with: .color(tint), style: StrokeStyle(lineWidth: 1.4, dash: [3, 3]))
+
+        let labelY = plot.rect.maxY + 12
+        context.draw(
+            Text(windowStart.formatted(date: .omitted, time: .shortened)).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
+            at: CGPoint(x: plot.rect.minX, y: labelY), anchor: .leading
+        )
+        if nowX > 0.25 && nowX < 0.8 {
+            context.draw(
+                Text("지금").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text),
+                at: CGPoint(x: plot.x(nowX), y: labelY), anchor: .center
+            )
+        }
+        context.draw(
+            Text("재설정").font(.system(size: 10, weight: .medium)).foregroundColor(tint),
+            at: CGPoint(x: plot.rect.maxX, y: labelY), anchor: .trailing
+        )
+    }
+}
+
+// MARK: 사용 기록
+
+private struct ResetMark: Identifiable {
+    let id: Int
+    let isWeekly: Bool
+}
+
+private struct HistorySection: View {
+    let provider: Provider
+    let history: [UsageSample]
+    @Binding var period: HistoryPeriod
+    let now: Date
+    /// 잠긴 기간의 Pro 버튼을 눌렀을 때.
+    var onPro: () -> Void = {}
+    @EnvironmentObject private var model: AppModel
+
+    private let bucketCount = 24
+
+    var body: some View {
+        let buckets = UsageAnalytics.buckets(history, from: now.addingTimeInterval(-period.length), to: now, count: bucketCount)
+        SectionCard {
+            SectionHeading(title: "사용 기록")
+            periodTabs
+            if !model.isPro {
+                Text("무료는 최근 3일까지 표시함. 7d부터는 Pro에서 전체가 보임.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text3)
+            }
+            Canvas { context, size in
+                draw(&context, size: size, buckets: buckets)
+            }
+            .frame(height: 176)
+            .overlay(alignment: .bottom) {
+                resetMarks(buckets)
+            }
+            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간, 아래 표시는 초기화 시점")
+            .proLock(!model.isPro && !period.isFree, title: "Pro로 \(period.rawValue) 기록 보기", action: onPro)
+            HStack(spacing: 14) {
+                LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
+                if provider.kinds.contains(.weekly) {
+                    LegendItem(color: Theme.weeklyLine, text: provider.tag(.weekly))
+                }
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 10, weight: .heavy))
+                    Text("초기화")
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.text2)
+            }
+        }
+    }
+
+    private var periodTabs: some View {
+        HStack(spacing: 0) {
+            ForEach(HistoryPeriod.allCases) { item in
+                let isOn = item == period
+                let isLocked = !model.isPro && !item.isFree
+                Button {
+                    period = item
+                } label: {
+                    Text(item.rawValue)
+                        .font(.system(size: 13, weight: isOn ? .heavy : .medium))
+                        .foregroundStyle(Theme.text)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(isOn ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(isOn ? Theme.ink : Color.clear, lineWidth: 2)
+                        )
+                }
+                .buttonStyle(.plain)
+                .opacity(isLocked ? 0.6 : 1)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .brutalPanel(shadow: 0, border: 2)
+    }
+
+    /// 초기화가 있던 칸 아래에 표시를 둠.
+    private func resetMarks(_ buckets: [UsageBucket]) -> some View {
+        let marks: [ResetMark] = buckets.enumerated().compactMap { index, bucket in
+            guard bucket.sessionReset || bucket.weeklyReset else { return nil }
+            return ResetMark(id: index, isWeekly: bucket.weeklyReset)
+        }
+        return GeometryReader { proxy in
+            let plot = PlotArea(size: proxy.size, bottom: 0)
+            ForEach(marks) { mark in
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 9, weight: .heavy))
+                    .foregroundStyle(mark.isWeekly ? Theme.weeklyLine : provider.tint)
+                    .position(
+                        x: plot.x((Double(mark.id) + 0.5) / Double(bucketCount)),
+                        y: proxy.size.height / 2
+                    )
+            }
+        }
+        .frame(height: 18)
+    }
+
+    private func draw(_ context: inout GraphicsContext, size: CGSize, buckets: [UsageBucket]) {
+        let plot = PlotArea(size: size)
+        plot.drawGrid(&context)
+        guard !buckets.isEmpty else { return }
+
+        let slot = plot.rect.width / CGFloat(buckets.count)
+        var weeklyPoints: [CGPoint] = []
+        for (index, bucket) in buckets.enumerated() {
+            let center = (Double(index) + 0.5) / Double(buckets.count)
+            if let peak = bucket.sessionPeak, peak > 0 {
+                let top = plot.y(peak)
+                let bar = CGRect(
+                    x: plot.rect.minX + slot * CGFloat(index) + 1,
+                    y: top,
+                    width: max(1, slot - 2),
+                    height: plot.rect.maxY - top
+                )
+                let color = peak >= 0.9 ? Theme.danger : provider.tint.opacity(0.75)
+                context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(color))
+            }
+            if let weekly = bucket.weekly {
+                weeklyPoints.append(plot.point(center, weekly))
+            }
+        }
+        context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+    }
+}
+
+// MARK: 활동 히트맵
+
+private struct ActivitySection: View {
+    let provider: Provider
+    let history: [UsageSample]
+    let now: Date
+
+    private let weeks = 22
+
+    var body: some View {
+        let columns = heatmapColumns
+        SectionCard {
+            SectionHeading(title: "활동", detail: "최근 \(weeks)주")
+            HStack(spacing: 3) {
+                ForEach(columns.indices, id: \.self) { column in
+                    VStack(spacing: 3) {
+                        ForEach(columns[column].indices, id: \.self) { row in
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(color(columns[column][row]))
+                                .frame(height: 12)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("최근 \(weeks)주 일별 사용량 히트맵")
+            HStack(spacing: 4) {
+                Text("적음")
+                ForEach(0..<6, id: \.self) { level in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(color(Double(level) / 5))
+                        .frame(width: 12, height: 12)
+                }
+                Text("많음")
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.text3)
+        }
+    }
+
+    /// 주 단위 열. 값은 그날 세션 최고치. 기록이 없거나 미래인 날은 nil.
+    private var heatmapColumns: [[Double?]] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let peaks = UsageAnalytics.dailyPeaks(history, calendar: calendar)
+        let weekday = calendar.component(.weekday, from: today)
+        guard let weekStart = calendar.date(byAdding: .day, value: -(weekday - 1), to: today) else { return [] }
+        var result: [[Double?]] = []
+        for week in stride(from: weeks - 1, through: 0, by: -1) {
+            var column: [Double?] = []
+            for day in 0..<7 {
+                let offset = -week * 7 + day
+                if let date = calendar.date(byAdding: .day, value: offset, to: weekStart), date <= today {
+                    column.append(peaks[date])
+                } else {
+                    column.append(nil)
+                }
+            }
+            result.append(column)
+        }
+        return result
+    }
+
+    private func color(_ value: Double?) -> Color {
+        guard let value, value > 0.02 else { return Color(hex: 0xEFE7CF) }
+        let level = min(5, Int(value * 5) + 1)
+        return provider.tint.opacity(0.18 + Double(level) * 0.16)
+    }
+}
+
+// MARK: 인사이트
+
+private struct StatItem: Identifiable {
+    let label: String
+    let value: String
+    let detail: String
+    let color: Color
+
+    var id: String { label }
+}
+
+private struct InsightsSection: View {
+    let provider: Provider
+    let history: [UsageSample]
+    let now: Date
+    let compare: [CompareItem]
+
+    var body: some View {
+        let insights = UsageAnalytics.insights(monthSamples)
+        SectionCard {
+            SectionHeading(title: "인사이트 (\(Calendar.current.component(.month, from: now))월)")
+
+            InsightRow(
+                icon: "bolt.circle",
+                iconColor: Theme.danger,
+                title: "한도 도달",
+                line: "한도에 \(insights.limitHits)번 도달",
+                lineColor: Theme.danger,
+                detail: "기록이 있는 날 \(insights.activeDays)일"
+            )
+            InsightRow(
+                icon: "gauge.medium",
+                iconColor: provider.tint,
+                title: "구독 가치",
+                line: valueText(insights),
+                lineColor: Theme.text2,
+                detail: "주간 평균 \(percent(insights.averageWeekly)), 한도 도달 \(insights.limitHits)회"
+            )
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(stats(insights)) { stat in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(stat.label)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.text2)
+                        Text(stat.value)
+                            .font(.system(size: 28, weight: .black))
+                            .foregroundStyle(stat.color)
+                        Text(stat.detail)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Theme.text3)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .brutalPanel(fill: Theme.inset, shadow: 0, border: 2)
+                }
+            }
+
+            if compare.count > 1 {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("구독 \(compare.count)사 비교")
+                        .font(.system(size: 16, weight: .black))
+                        .foregroundStyle(Theme.text)
+                    ForEach(compare) { item in
+                        VStack(spacing: 4) {
+                            HStack {
+                                Text(item.provider.displayName)
+                                    .font(.system(size: 12, weight: .heavy))
+                                    .foregroundStyle(Theme.ink)
+                                Spacer()
+                                Text("\(item.provider.tag(.weekly)) 평균 \(percent(item.average))")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Theme.text2)
+                            }
+                            UsageBar(fraction: item.average, tint: item.provider.tint, height: 12)
+                        }
+                    }
+                    if let lowest = compare.min(by: { $0.average < $1.average }), lowest.average < 0.2 {
+                        Text("\(lowest.provider.displayName) 사용률이 낮음. 요금제 낮추기 검토 가능")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.text3)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .brutalPanel(fill: Theme.inset, shadow: 0, border: 2)
+            }
+        }
+    }
+
+    /// 이번 달 기록.
+    private var monthSamples: [UsageSample] {
+        let calendar = Calendar.current
+        guard let start = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) else { return history }
+        return history.filter { $0.date >= start }
+    }
+
+    private func percent(_ value: Double?) -> String {
+        guard let value else { return "-" }
+        return "\(Int((value * 100).rounded()))%"
+    }
+
+    private func valueText(_ insights: UsageInsights) -> String {
+        guard let average = insights.averageWeekly else { return "기록이 더 필요함" }
+        if average >= 0.4 { return "요금제를 충분히 쓰고 있음" }
+        if average >= 0.15 { return "적정 활용" }
+        return "낮은 활용. 하위 요금제로도 충분할 수 있음"
+    }
+
+    private func stats(_ insights: UsageInsights) -> [StatItem] {
+        [
+            StatItem(label: "많이 쓴 날", value: "\(insights.heavyDays)", detail: "90% 이상인 날", color: Theme.danger),
+            StatItem(label: "적게 쓴 날", value: "\(insights.lightDays)", detail: "25% 미만인 날", color: Theme.good),
+            StatItem(label: "평균 \(provider.tag(.session))", value: percent(insights.averageSession), detail: provider.title(.session), color: provider.tint),
+            StatItem(label: "평균 \(provider.tag(.weekly))", value: percent(insights.averageWeekly), detail: provider.title(.weekly), color: provider.tint),
+        ]
+    }
+}
+
+private struct InsightRow: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let line: String
+    let lineColor: Color
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 30, weight: .medium))
+                .foregroundStyle(iconColor)
+                .frame(width: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 16, weight: .black))
+                    .foregroundStyle(Theme.text)
+                Text(line)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(lineColor)
+                Text(detail)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text3)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .brutalPanel(fill: Theme.inset, shadow: 0, border: 2)
+    }
+}

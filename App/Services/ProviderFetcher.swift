@@ -1,0 +1,176 @@
+import Foundation
+import TokenIslandKit
+
+struct ProviderResult: Sendable {
+    var snapshot: UsageSnapshot
+    /// 사용량 응답 원문. 필드 확인용.
+    var raw: Data
+}
+
+/// 응답은 받았지만 해석하지 못함. 원문을 같이 넘김.
+struct FetchFailure: Error {
+    let underlying: Error
+    let raw: Data
+}
+
+enum WebIdentity {
+    /// 앱 안 웹 화면의 기본 표시 뒤에 붙이는 Safari 표시. 기기의 실제 OS 버전을 씀.
+    static let safariSuffix: String = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "Version/\(version.majorVersion).\(version.minorVersion) Mobile/15E148 Safari/604.1"
+    }()
+
+    /// 웹 화면에서 표시를 읽지 못했을 때 쓰는 값.
+    static let userAgent: String = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "Mozilla/5.0 (iPhone; CPU iPhone OS \(version.majorVersion)_\(version.minorVersion) like Mac OS X) "
+            + "AppleWebKit/605.1.15 (KHTML, like Gecko) \(safariSuffix)"
+    }()
+}
+
+/// 서비스별 사용량 조회. 경로와 형식은 docs/data-sources.md 참고.
+enum ProviderFetcher {
+    static func fetch(_ provider: Provider, credential: ProviderCredential) async throws -> ProviderResult {
+        let agent = credential.userAgent ?? WebIdentity.userAgent
+        switch provider {
+        case .claude:
+            guard let raw = CookieHeader.value(named: "sessionKey", in: credential.cookie ?? ""),
+                  let sessionKey = ClaudeUsageProvider.sanitize(raw) else { throw UsageError.notSignedIn }
+            let result = try await ClaudeUsageProvider(sessionKey: sessionKey).fetch()
+            return ProviderResult(snapshot: result.snapshot, raw: result.rawUsage)
+
+        case .chatgpt:
+            let cookie = try cookieHeader(credential)
+            let base = ["Cookie": cookie, "User-Agent": agent, "Accept": "application/json"]
+            let session = try await send("https://chatgpt.com/api/auth/session", headers: base)
+            guard let token = ChatGPTUsageParser.accessToken(session) else { throw UsageError.notSignedIn }
+            var headers = base
+            headers["Authorization"] = "Bearer \(token)"
+            let raw = try await send("https://chatgpt.com/backend-api/wham/usage", headers: headers)
+            return try parsed(raw) { try ChatGPTUsageParser.parseUsage($0) }
+
+        case .gemini:
+            let signature = "2/dWbCvkVB0X16r9NPnxifeOAAqdCqMf0xeWvau9yPy7g="
+            let variables = #"{"g1Request":{"entrypoints":["GEMINI_USAGE_SETTINGS_UPGRADE_BANNER"]},"workspaceRequest":{"recommendationsForSurfaceRequests":[]}}"#
+            let url = "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery"
+                + "?query_signature=\(encode(signature))&variables=\(encode(variables))"
+            let raw = try await send(url, headers: [
+                "Cookie": try cookieHeader(credential), "User-Agent": agent,
+                "Accept": "application/json", "Referer": "https://gemini.google.com/usage",
+            ])
+            return try parsed(raw) { try GeminiUsageParser.parseUsage($0) }
+
+        case .perplexity:
+            let raw = try await send("https://www.perplexity.ai/rest/billing/credits?version=2.18&source=default", headers: [
+                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "application/json",
+                "Origin": "https://www.perplexity.ai", "Referer": "https://www.perplexity.ai/account/usage",
+            ])
+            try rejectHTML(raw)
+            return try parsed(raw) { try PerplexityUsageParser.parseUsage($0) }
+
+        case .grok:
+            let body = Data(#"{"requestKind":"DEFAULT","modelName":"grok-4"}"#.utf8)
+            let raw = try await send("https://grok.com/rest/rate-limits", method: "POST", headers: [
+                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "application/json",
+                "Content-Type": "application/json", "Origin": "https://grok.com", "Referer": "https://grok.com/",
+            ], body: body)
+            try rejectHTML(raw)
+            return try parsed(raw) { try GrokUsageParser.parseUsage($0) }
+
+        case .copilot:
+            let raw = try await send("https://github.com/github-copilot/chat/entitlement", headers: [
+                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "application/json",
+                "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true",
+                "Referer": "https://github.com/copilot",
+            ])
+            try rejectHTML(raw)
+            return try parsed(raw) { try CopilotUsageParser.parseUsage($0) }
+
+        case .elevenlabs:
+            guard let key = credential.token, !key.isEmpty else { throw UsageError.notSignedIn }
+            let raw = try await send("https://api.elevenlabs.io/v1/user/subscription", headers: [
+                "xi-api-key": key, "Accept": "application/json",
+            ])
+            return try parsed(raw) { try ElevenLabsUsageParser.parseUsage($0) }
+
+        case .manus:
+            guard let token = CookieHeader.value(named: "session_id", in: try cookieHeader(credential)) else {
+                throw UsageError.notSignedIn
+            }
+            let raw = try await send("https://api.manus.im/user.v1.UserService/GetAvailableCredits", method: "POST", headers: [
+                "Authorization": "Bearer \(token)", "User-Agent": agent, "Accept": "application/json",
+                "Content-Type": "application/json", "Connect-Protocol-Version": "1",
+                "Origin": "https://manus.im", "Referer": "https://manus.im/",
+            ], body: Data("{}".utf8))
+            return try parsed(raw) { try ManusUsageParser.parseUsage($0) }
+
+        case .cursor:
+            let raw = try await send("https://cursor.com/api/usage-summary", headers: [
+                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "application/json",
+            ])
+            try rejectHTML(raw)
+            return try parsed(raw) { try CursorUsageParser.parseUsage($0) }
+
+        case .t3chat:
+            let input = #"{"0":{"json":{"sessionId":null},"meta":{"values":{"sessionId":["undefined"]}}}}"#
+            let raw = try await send("https://t3.chat/api/trpc/getCustomerData?batch=1&input=\(encode(input))", headers: [
+                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "*/*",
+                "Referer": "https://t3.chat/settings/customization",
+                "trpc-accept": "application/jsonl", "x-trpc-source": "web-client", "x-trpc-batch": "true",
+            ])
+            try rejectHTML(raw)
+            return try parsed(raw) { try T3ChatUsageParser.parseUsage($0) }
+        }
+    }
+
+    private static func parsed(_ raw: Data, _ parse: (Data) throws -> UsageSnapshot) throws -> ProviderResult {
+        do {
+            return ProviderResult(snapshot: try parse(raw), raw: raw)
+        } catch {
+            throw FetchFailure(underlying: error, raw: raw)
+        }
+    }
+
+    private static func cookieHeader(_ credential: ProviderCredential) throws -> String {
+        guard let cookie = credential.cookie.flatMap(CookieHeader.clean) else { throw UsageError.notSignedIn }
+        return cookie
+    }
+
+    /// JSON 대신 웹 화면(HTML)이 오면 로그인 만료로 봄.
+    private static func rejectHTML(_ data: Data) throws {
+        let head = String(decoding: data.prefix(64), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if head.hasPrefix("<") { throw UsageError.notSignedIn }
+    }
+
+    private static func encode(_ text: String) -> String {
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+    }
+
+    private static func send(_ address: String, method: String = "GET", headers: [String: String], body: Data? = nil) async throws -> Data {
+        guard let url = URL(string: address) else { throw UsageError.unexpectedResponse }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.httpShouldHandleCookies = false
+        request.timeoutInterval = 20
+        for (name, value) in headers {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw UsageError.unexpectedResponse }
+        switch http.statusCode {
+        case 200..<300: return data
+        case 401: throw UsageError.notSignedIn
+        default: throw UsageError.http(status: http.statusCode)
+        }
+    }
+
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
+}
