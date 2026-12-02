@@ -3,7 +3,13 @@
 ## 브랜치
 
 - `develop`: 평소 작업. 푸시해도 빌드가 돌지 않음
-- `testflight`: 푸시하면 Xcode Cloud "Internal TestFlight Build"가 돌고 TestFlight에 올라감
+- `testflight`: 푸시하면 Xcode Cloud "Internal TestFlight Build"가 돌고 TestFlight에 올라감. 내부 테스트 전용 빌드임
+- `main`: 푸시하면 Xcode Cloud "App Store Build"가 돌고 App Store에 제출할 수 있는 빌드가 올라감
+
+| 브랜치 | 워크플로 | 배포 대상 | App Store 버전에 선택 |
+|---|---|---|---|
+| `testflight` | Internal TestFlight Build | 내부 테스트 전용 | 불가 |
+| `main` | App Store Build | TestFlight 및 App Store | 가능 |
 
 ## TestFlight에 올리는 순서
 
@@ -12,6 +18,19 @@
 3. `testflight`에서 `git merge --no-ff develop`로 머지 커밋을 만듦
 4. `testflight`를 푸시함
 5. 푸시한 커밋의 check-run으로 빌드 시작과 결과를 확인함
+
+## App Store용 빌드를 올리는 순서
+
+1. `testflight` 빌드로 확인을 마침
+2. `MARKETING_VERSION`이 App Store Connect 버전과 같은지 확인함
+3. `main`에서 `git merge --no-ff testflight`로 머지 커밋을 만듦
+4. `main`을 푸시함
+5. 푸시한 커밋의 check-run으로 빌드 시작과 결과를 확인함
+6. App Store Connect 버전 화면의 "빌드 추가"에서 새 빌드를 고름
+
+- `main` 머지는 상진이 지시할 때만 함
+- 내부 테스트 전용 빌드는 나중에 배포 대상을 바꿀 수 없음. App Store용은 `main`에서 새로 만들어야 함
+- Xcode Cloud는 심사 제출을 하지 않음. 빌드 선택과 심사 제출은 App Store Connect에서 따로 함
 
 ## 머지 커밋을 쓰는 이유
 
