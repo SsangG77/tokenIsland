@@ -114,18 +114,18 @@ extension Provider {
         }
     }
 
-    /// 에셋 카탈로그(Shared/Logos.xcassets)의 로고 이름. 로고 파일이 없으면 nil.
-    var logoAsset: String? {
+    /// 로고 경로 값 (Shared/LogoPaths.swift). 로고가 없으면 nil.
+    var logoPath: String? {
         switch self {
-        case .claude: "logo-claude"
-        case .chatgpt: "logo-codex"
-        case .gemini: "logo-gemini"
-        case .perplexity: "logo-perplexity"
-        case .grok: "logo-grok"
-        case .copilot: "logo-copilot"
-        case .elevenlabs: "logo-elevenlabs"
-        case .manus: "logo-manus"
-        case .cursor: "logo-cursor"
+        case .claude: LogoPaths.claude
+        case .chatgpt: LogoPaths.codex
+        case .gemini: LogoPaths.gemini
+        case .perplexity: LogoPaths.perplexity
+        case .grok: LogoPaths.grok
+        case .copilot: LogoPaths.copilot
+        case .elevenlabs: LogoPaths.elevenlabs
+        case .manus: LogoPaths.manus
+        case .cursor: LogoPaths.cursor
         case .t3chat: nil
         }
     }

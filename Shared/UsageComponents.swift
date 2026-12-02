@@ -88,11 +88,10 @@ struct ProviderLogo: View {
     let size: CGFloat
 
     var body: some View {
-        if let name = provider.logoAsset {
-            Image(name)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
+        if let data = provider.logoPath {
+            // 바깥에서 준 색(foregroundStyle)으로 칠함. 구멍이 있는 로고는 even-odd로 뚫음.
+            LogoShape(data: data)
+                .fill(style: FillStyle(eoFill: true))
                 .frame(width: size, height: size)
         } else {
             Text(provider.logoFallback)
