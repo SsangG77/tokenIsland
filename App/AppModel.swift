@@ -13,6 +13,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var isLiveActivityRunning = LiveActivityController.isRunning
     /// 개발자 모드. TestFlight 빌드에서만 켤 수 있고, 켜면 유료 기능을 모두 씀.
     @Published private(set) var isDeveloperMode: Bool
+    /// Pro 구매 또는 구독이 유효함.
+    @Published private(set) var hasPurchase: Bool
     /// 알림 권한이 거부됨. 알림 화면에서 안내함.
     @Published var isNotificationDenied = false
 
@@ -46,20 +48,32 @@ final class AppModel: ObservableObject {
     private static let autoStartKey = "island.autoStart.v1"
 
     private let store = SharedStore.make()
+    /// 결제. 페이월이 직접 봄.
+    let purchases = PurchaseStore()
 
     init() {
         CredentialStore.migrateLegacyClaude()
         let linked = Set(Provider.shown.filter { CredentialStore.load($0) != nil })
         connected = linked
         isDeveloperMode = BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)
+        hasPurchase = purchases.isEntitled
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
         alerts = AlertSettings.load()
         snapshots = linked.isEmpty ? Self.sampleSnapshots() : store.snapshots().filter { linked.contains($0.provider) }
+        purchases.onChange = { [weak self] isEntitled in
+            self?.purchaseChanged(isEntitled)
+        }
     }
 
-    /// 유료 기능을 쓸 수 있는지. 결제를 붙이면 구매 상태도 여기서 봄.
-    var isPro: Bool { isDeveloperMode }
+    /// 유료 기능을 쓸 수 있는지. 구매했거나 개발자 모드일 때.
+    var isPro: Bool { hasPurchase || isDeveloperMode }
+
+    private func purchaseChanged(_ isEntitled: Bool) {
+        hasPurchase = isEntitled
+        WidgetCenter.shared.reloadAllTimelines()
+        Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
+    }
 
     /// 이 서비스를 새로 연결할 수 있는지. 무료는 2개까지.
     func canConnect(_ provider: Provider) -> Bool {

@@ -1,12 +1,26 @@
+import StoreKit
 import SwiftUI
 import TokenIslandKit
 
-/// 페이월. Pro 혜택만 그림으로 보여 줌. 무료와 비교하지 않음. 결제는 아직 연결하지 않음.
+/// 페이월. Pro 혜택만 그림으로 보여 줌. 무료와 비교하지 않음.
 struct ProView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var selectedPlan = "연간"
+    @EnvironmentObject private var model: AppModel
 
-    private let plans = ["연간", "월간", "평생 이용"]
+    var body: some View {
+        Paywall(store: model.purchases, isPro: model.isPro)
+    }
+}
+
+private struct Paywall: View {
+    @ObservedObject var store: PurchaseStore
+    let isPro: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedPlan = ProPlan.yearly
+    @State private var isWorking = false
+    @State private var message: String?
+
+    private static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
     var body: some View {
         ScrollView {
@@ -42,35 +56,50 @@ struct ProView: View {
                 }
 
                 VStack(spacing: 10) {
-                    ForEach(plans, id: \.self) { plan in
-                        let isOn = plan == selectedPlan
-                        Button {
+                    ForEach(ProPlan.allCases) { plan in
+                        PlanRow(plan: plan, product: store.products[plan], isOn: plan == selectedPlan) {
                             selectedPlan = plan
-                        } label: {
-                            HStack {
-                                Text(plan)
-                                    .font(.system(size: 15, weight: .heavy))
-                                Spacer()
-                                Text("가격 미정")
-                                    .font(.system(size: 14, weight: .heavy))
-                                    .foregroundStyle(Theme.text3)
-                            }
-                            .foregroundStyle(Theme.text)
-                            .padding(.horizontal, 16)
-                            .frame(height: 52)
-                            .brutalPanel(fill: isOn ? Theme.accent : Theme.card, shadow: isOn ? 3 : 0)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isOn ? .isSelected : [])
                     }
 
-                    Button("출시 준비 중") {}
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(true)
-                        .padding(.top, 4)
-                    Text("가격과 결제는 출시 전에 확정함.")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.text4)
+                    Button(buttonTitle) {
+                        Task { await buy() }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(isPro || isWorking || store.products[selectedPlan] == nil)
+                    .padding(.top, 4)
+
+                    if store.didFailLoading {
+                        Button("가격 다시 불러오기") {
+                            Task { await store.loadProducts() }
+                        }
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(Theme.text)
+                        .frame(minHeight: 44)
+                    }
+
+                    if selectedPlan.isSubscription {
+                        Text("구독은 기간이 끝나기 24시간 전까지 해지하지 않으면 같은 가격으로 자동 갱신됨. 해지는 App Store 계정의 구독에서 함.")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.text4)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("한 번 결제하면 계속 사용함.")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.text4)
+                    }
+
+                    HStack(spacing: 18) {
+                        Button("구매 복원") {
+                            Task { await restore() }
+                        }
+                        .disabled(isWorking)
+                        Link("이용약관", destination: Self.termsURL)
+                    }
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(Theme.text)
+                    .frame(minHeight: 44)
                 }
                 .padding(.top, 4)
             }
@@ -79,6 +108,91 @@ struct ProView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .task { await store.loadProducts() }
+        .alert("Pro", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("확인") {}
+        } message: {
+            Text(message ?? "")
+        }
+    }
+
+    private var buttonTitle: String {
+        if isPro { return "Pro 사용 중" }
+        if isWorking { return "처리 중" }
+        if store.products[selectedPlan] == nil {
+            return store.didFailLoading ? "가격을 불러오지 못함" : "가격 불러오는 중"
+        }
+        return "Pro 시작"
+    }
+
+    private func buy() async {
+        isWorking = true
+        defer { isWorking = false }
+        switch await store.purchase(selectedPlan) {
+        case .success:
+            dismiss()
+        case .pending:
+            message = "승인을 기다리는 중. 승인되면 Pro가 켜짐."
+        case .cancelled:
+            break
+        case .failed(let reason):
+            message = reason
+        }
+    }
+
+    private func restore() async {
+        isWorking = true
+        defer { isWorking = false }
+        if await store.restore() {
+            dismiss()
+        } else {
+            message = "복원할 구매가 없음."
+        }
+    }
+}
+
+/// 상품 한 줄. 이름과 가격.
+private struct PlanRow: View {
+    let plan: ProPlan
+    let product: Product?
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(plan.title)
+                    .font(.system(size: 15, weight: .heavy))
+                Spacer()
+                if let product {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(product.displayPrice + plan.unit)
+                            .font(.system(size: 15, weight: .black))
+                        if let monthly {
+                            Text("월 \(monthly)")
+                                .font(.system(size: 11, weight: .heavy))
+                                .foregroundStyle(Theme.text3)
+                        }
+                    }
+                } else {
+                    Text("…")
+                        .font(.system(size: 14, weight: .heavy))
+                        .foregroundStyle(Theme.text3)
+                }
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+            .brutalPanel(fill: isOn ? Theme.accent : Theme.card, shadow: isOn ? 3 : 0)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// 연간 상품의 한 달 가격.
+    private var monthly: String? {
+        guard plan == .yearly, let product else { return nil }
+        return (product.price / 12).formatted(product.priceFormatStyle)
     }
 }
 
