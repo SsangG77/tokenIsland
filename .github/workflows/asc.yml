@@ -1,0 +1,34 @@
+name: ASC API
+
+on:
+  workflow_dispatch:
+    inputs:
+      ops:
+        description: 'JSON list of {"method","path","body"} App Store Connect API calls'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyjwt[crypto]
+      - name: Run calls
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_OPS: ${{ inputs.ops }}
+        run: python3 scripts/asc_run.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asc-results
+          path: asc-results.json
+          retention-days: 7
