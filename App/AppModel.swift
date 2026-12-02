@@ -60,7 +60,7 @@ final class AppModel: ObservableObject {
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
         alerts = AlertSettings.load()
-        snapshots = linked.isEmpty ? Self.sampleSnapshots() : store.snapshots().filter { linked.contains($0.provider) }
+        rebuildSnapshots()
         purchases.onChange = { [weak self] isEntitled in
             self?.purchaseChanged(isEntitled)
         }
@@ -94,15 +94,49 @@ final class AppModel: ObservableObject {
     private func setDeveloperMode(_ isOn: Bool) {
         isDeveloperMode = isOn
         UserDefaults.standard.set(isOn, forKey: Self.developerKey)
+        rebuildSnapshots()
+        WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
     }
 
     /// 연결된 서비스가 없으면 화면 확인용 예시 값을 보여 줌.
-    var isShowingSampleData: Bool { connected.isEmpty }
+    var isShowingSampleData: Bool { connected.isEmpty && !isDeveloperMode }
+
+    /// 개발자 모드에서 더미 값으로 보여 주는 서비스. 로그인하지 않은 서비스임.
+    func isDemo(_ provider: Provider) -> Bool {
+        isDeveloperMode && !connected.contains(provider)
+    }
+
+    /// 값을 보여 줄 수 있는 서비스. 로그인했거나 개발자 모드의 더미 값이 있음.
+    func hasData(_ provider: Provider) -> Bool {
+        isDeveloperMode || connected.contains(provider)
+    }
+
+    /// 값을 보여 줄 수 있는 서비스 전체.
+    var available: Set<Provider> {
+        isDeveloperMode ? Set(Provider.shown) : connected
+    }
+
+    /// 화면에 쓸 값을 다시 만듦.
+    /// 개발자 모드에서는 로그인하지 않은 서비스의 더미 값을 저장소에도 넣어 위젯과 아일랜드가 같이 씀.
+    private func rebuildSnapshots() {
+        for provider in Provider.shown where !connected.contains(provider) {
+            if isDeveloperMode {
+                store.save(.sample(provider), recordsHistory: false)
+            } else {
+                store.removeSnapshot(for: provider)
+            }
+        }
+        if isShowingSampleData {
+            snapshots = Self.sampleSnapshots()
+        } else {
+            snapshots = store.snapshots().filter { hasData($0.provider) }
+        }
+    }
 
     /// 화면에서 고를 수 있는 서비스. 연결 전에는 예시 서비스.
     var visibleProviders: [Provider] {
-        isShowingSampleData ? Provider.sampleSet : Provider.shown.filter { connected.contains($0) }
+        isShowingSampleData ? Provider.sampleSet : Provider.shown.filter { hasData($0) }
     }
 
     /// 화면 위에 보여 줄 오류 문구. 서비스 순서대로.
@@ -120,7 +154,7 @@ final class AppModel: ObservableObject {
 
     /// 사용 기록. 연결 전에는 예시 기록.
     func history(for provider: Provider) -> [UsageSample] {
-        if isShowingSampleData {
+        if isShowingSampleData || isDemo(provider) {
             return UsageAnalytics.sampleHistory(provider)
         }
         // 무료의 3일 제한은 화면에서 흐리게 가려서 적용함. 기록은 전부 넘김.
@@ -134,8 +168,12 @@ final class AppModel: ObservableObject {
 
         let targets = Provider.shown.filter { connected.contains($0) }
         guard !targets.isEmpty else {
-            snapshots = Self.sampleSnapshots()
+            rebuildSnapshots()
             errors = [:]
+            if isDeveloperMode {
+                WidgetCenter.shared.reloadAllTimelines()
+                await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro)
+            }
             return
         }
 
@@ -161,7 +199,7 @@ final class AppModel: ObservableObject {
         for outcome in outcomes {
             apply(outcome.result, for: outcome.provider)
         }
-        snapshots = store.snapshots().filter { connected.contains($0.provider) }
+        rebuildSnapshots()
 
         WidgetCenter.shared.reloadAllTimelines()
         await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro)
@@ -190,6 +228,8 @@ final class AppModel: ObservableObject {
     func connect(_ provider: Provider, credential: ProviderCredential) async -> Bool {
         guard canConnect(provider), CredentialStore.save(credential, for: provider) else { return false }
         if connected.isEmpty { snapshots = [] }
+        // 더미 값이 들어 있었으면 지움. 실제 값과 섞이지 않게 함.
+        if isDemo(provider) { store.removeSnapshot(for: provider) }
         connected.insert(provider)
         errors[provider] = nil
         await refresh()
@@ -203,9 +243,7 @@ final class AppModel: ObservableObject {
         UsageNotifications.cancelReset(provider: provider)
         connected.remove(provider)
         errors[provider] = nil
-        snapshots = connected.isEmpty
-            ? Self.sampleSnapshots()
-            : store.snapshots().filter { connected.contains($0.provider) }
+        rebuildSnapshots()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

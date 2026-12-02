@@ -77,7 +77,8 @@ public final class UsageStore: @unchecked Sendable {
     }
 
     /// 서비스별 최신 스냅샷을 바꿔 넣고, 간격이 지났으면 기록에도 추가함.
-    public func save(_ snapshot: UsageSnapshot) {
+    /// 더미 값은 `recordsHistory`를 false로 넘겨 기록에 넣지 않음.
+    public func save(_ snapshot: UsageSnapshot, recordsHistory: Bool = true) {
         lock.lock(); defer { lock.unlock() }
         var all = loadSnapshots().filter { $0.provider != snapshot.provider }
         all.append(snapshot)
@@ -85,7 +86,9 @@ public final class UsageStore: @unchecked Sendable {
         if let data = try? Self.encoder.encode(all) {
             defaults.set(data, forKey: Key.snapshots)
         }
-        appendHistory(snapshot)
+        if recordsHistory {
+            appendHistory(snapshot)
+        }
     }
 
     public func removeSnapshot(for provider: Provider) {

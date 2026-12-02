@@ -44,7 +44,7 @@ struct DetailView: View {
 
     private func subtitle(_ snapshot: UsageSnapshot) -> String {
         let plan = snapshot.plan ?? "플랜 정보 없음"
-        return model.isShowingSampleData ? "\(plan), 예시 값" : "\(plan), 계정 1개"
+        return model.isShowingSampleData ? "\(plan), 예시 값" : model.isDemo(provider) ? "\(plan), 더미 값" : "\(plan), 계정 1개"
     }
 
     /// 오늘까지 7일의 날짜와 대표 한도 최고치.

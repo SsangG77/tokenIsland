@@ -14,7 +14,9 @@ struct AnalyticsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 ProviderTabs(providers: Provider.shown, selection: $provider)
-                if !model.isConnected(provider) {
+                if model.isDemo(provider) {
+                    NoticeBanner(text: "개발자 모드: 더미 기록임.")
+                } else if !model.isConnected(provider) {
                     NoticeBanner(text: "흐린 화면은 예시 기록임. 로그인하면 실제 기록이 15분 간격으로 쌓임.")
                 }
                 content
@@ -38,7 +40,7 @@ struct AnalyticsView: View {
                 .font(.system(size: 28, weight: .black))
                 .foregroundStyle(Theme.text)
             Spacer()
-            if model.isConnected(provider), let plan = model.snapshot(for: provider)?.plan {
+            if model.hasData(provider), let plan = model.snapshot(for: provider)?.plan {
                 Text(plan)
                     .font(.system(size: 12, weight: .heavy))
                     .foregroundStyle(Theme.ink)
@@ -53,7 +55,7 @@ struct AnalyticsView: View {
     private var content: some View {
         let now = Date()
         let history = model.history(for: provider)
-        if !model.isConnected(provider) {
+        if !model.hasData(provider) {
             let target = provider
             let sample = UsageAnalytics.sampleHistory(target, now: now)
             VStack(alignment: .leading, spacing: 16) {
@@ -85,7 +87,7 @@ struct AnalyticsView: View {
     /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
     private var compareRows: [CompareItem] {
         Provider.shown.compactMap { item in
-            guard model.isConnected(item), model.snapshot(for: item) != nil,
+            guard model.hasData(item), model.snapshot(for: item) != nil,
                   let average = UsageAnalytics.insights(model.history(for: item)).averageWeekly else { return nil }
             return CompareItem(provider: item, average: average)
         }
