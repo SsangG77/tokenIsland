@@ -140,11 +140,14 @@ private struct ExpandedSlot: View {
     }
 }
 
+/// 잠금화면 카드. 시스템이 그리는 바깥 틀 자체를 브루탈 판으로 씀 (안쪽 박스 없음).
 private struct LockScreenCard: View {
     let state: UsageActivityAttributes.ContentState
 
+    private let line: CGFloat = 3
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
             HStack {
                 Text("AI 사용량")
                     .font(.system(size: 14, weight: .black))
@@ -154,22 +157,33 @@ private struct LockScreenCard: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text4)
             }
-            HStack(alignment: .top, spacing: 14) {
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(Theme.accent)
+            Rectangle().fill(Theme.ink).frame(height: line)
+            HStack(spacing: 0) {
                 LockScreenSlot(state: state.leading)
                 if state.single != true {
+                    Rectangle().fill(Theme.ink).frame(width: line)
                     LockScreenSlot(state: state.trailing)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if let warning {
+                Rectangle().fill(Theme.ink).frame(height: line)
                 Text(warning)
                     .font(.system(size: 12, weight: .heavy))
                     .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .brutalPanel(fill: Theme.warnBackground, shadow: 0, border: 2)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Theme.warnBackground)
             }
         }
-        .padding(16)
+        .background(Theme.background)
+        // 바깥 틀 모양을 따라 굵은 검정 테두리.
+        .overlay(ContainerRelativeShape().strokeBorder(Theme.ink, lineWidth: 3.5))
     }
 
     private var warning: String? {
@@ -201,7 +215,8 @@ private struct LockScreenSlot: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .brutalPanel(shadow: 3)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
     }
 }

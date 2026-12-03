@@ -2,6 +2,9 @@ import SwiftUI
 import UIKit
 
 struct RootView: View {
+    /// 위젯의 Pro 칸을 누르면 열림 (tokenisland://pro).
+    @State private var isShowingPro = false
+
     init() {
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
@@ -29,5 +32,13 @@ struct RootView: View {
                 .tabItem { Label("설정", systemImage: "gearshape") }
         }
         .tint(Theme.text)
+        .onOpenURL { url in
+            if url.scheme == WidgetLink.scheme, url.host == WidgetLink.proHost {
+                isShowingPro = true
+            }
+        }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
+        }
     }
 }
