@@ -216,7 +216,7 @@ private struct PlotArea {
             line.addLine(to: CGPoint(x: rect.maxX, y: y(level)))
             context.stroke(line, with: .color(Theme.grid), lineWidth: 1)
             context.draw(
-                Text("\(step * 25)%").scaledFont(10, .medium).foregroundColor(Theme.text4),
+                Text("\(step * 25)%").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
                 at: CGPoint(x: rect.minX - 6, y: y(level)),
                 anchor: .trailing
             )
@@ -356,17 +356,17 @@ private struct CurrentSessionSection: View {
 
         let labelY = plot.rect.maxY + 12
         context.draw(
-            Text(windowStart.formatted(date: .omitted, time: .shortened)).scaledFont(10, .medium).foregroundColor(Theme.text4),
+            Text(windowStart.formatted(date: .omitted, time: .shortened)).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
             at: CGPoint(x: plot.rect.minX, y: labelY), anchor: .leading
         )
         if nowX > 0.25 && nowX < 0.8 {
             context.draw(
-                Text("지금").scaledFont(10, .medium).foregroundColor(Theme.text),
+                Text("지금").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text),
                 at: CGPoint(x: plot.x(nowX), y: labelY), anchor: .center
             )
         }
         context.draw(
-            Text("재설정").scaledFont(10, .medium).foregroundColor(tint),
+            Text("재설정").font(.system(size: 10, weight: .medium)).foregroundColor(tint),
             at: CGPoint(x: plot.rect.maxX, y: labelY), anchor: .trailing
         )
     }
