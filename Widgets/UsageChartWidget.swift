@@ -46,11 +46,15 @@ struct ChartEntry: TimelineEntry {
     let snapshot: UsageSnapshot?
     /// 최근 24시간 기록.
     let samples: [UsageSample]
+    /// 무료는 최근 6시간만 보이고 앞쪽은 잠금.
+    var isPro = true
 }
 
 struct ChartTimelineProvider: AppIntentTimelineProvider {
     /// 그래프로 보여 줄 기간.
     static let span: TimeInterval = 24 * 3600
+    /// 무료에서 보이는 최근 기간.
+    static let freeSpan: TimeInterval = 6 * 3600
 
     func placeholder(in context: Context) -> ChartEntry {
         Self.sample(.claude)
@@ -81,7 +85,8 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
             date: now,
             provider: provider,
             snapshot: snapshots.first { $0.provider == provider },
-            samples: samples
+            samples: samples,
+            isPro: store.isPro
         )
     }
 
@@ -146,6 +151,11 @@ private struct UsageChartView: View {
                 }
             }
             chart(tint: provider.tint, hasWeekly: snapshot.weekly != nil)
+                .overlay(alignment: .leading) {
+                    if !entry.isPro {
+                        FreeLockOverlay()
+                    }
+                }
                 .padding(10)
                 .brutalPanel(fill: Theme.card, shadow: 3)
             HStack(spacing: 12) {
@@ -154,16 +164,23 @@ private struct UsageChartView: View {
                     Legend(color: Theme.ink, text: snapshot.tag(.weekly), dashed: true)
                 }
                 Spacer()
-                Text("최근 24시간")
+                Text(entry.isPro ? "최근 24시간" : "최근 6시간")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.text3)
             }
         }
     }
 
+    /// 무료는 최근 6시간만 그림.
+    private var visibleSamples: [UsageSample] {
+        guard !entry.isPro else { return entry.samples }
+        let start = entry.date.addingTimeInterval(-ChartTimelineProvider.freeSpan)
+        return entry.samples.filter { $0.date >= start }
+    }
+
     private func chart(tint: Color, hasWeekly: Bool) -> some View {
         Chart {
-            ForEach(entry.samples, id: \.date) { sample in
+            ForEach(visibleSamples, id: \.date) { sample in
                 if let session = sample.session {
                     AreaMark(x: .value("시각", sample.date), y: .value("사용률", session * 100))
                         .foregroundStyle(tint.opacity(0.35))
@@ -201,10 +218,37 @@ private struct UsageChartView: View {
             }
         }
         .overlay {
-            if entry.samples.count < 2 {
+            if visibleSamples.count < 2 && entry.isPro {
                 Text("기록이 쌓이면 그래프가 보여요")
                     .font(.system(size: 12, weight: .heavy))
                     .foregroundStyle(Theme.text3)
+            }
+        }
+    }
+}
+
+/// 무료 그래프의 앞쪽 18시간을 덮는 잠금. 누르면 앱의 Pro 화면.
+private struct FreeLockOverlay: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width * CGFloat(1 - ChartTimelineProvider.freeSpan / ChartTimelineProvider.span)
+            Link(destination: WidgetLink.pro) {
+                ZStack {
+                    Rectangle()
+                        .fill(Theme.card.opacity(0.88))
+                    VStack(spacing: 6) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 18, weight: .black))
+                            .foregroundStyle(Theme.ink)
+                        Text("Pro로 24시간 보기")
+                            .font(.system(size: 11, weight: .black))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)
+                    }
+                }
+                .frame(width: width, height: proxy.size.height)
             }
         }
     }
