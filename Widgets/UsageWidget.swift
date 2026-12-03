@@ -197,46 +197,17 @@ private struct LockedSlot: View {
     }
 }
 
-/// 잠금화면 원형. 대표 한도 사용률을 둥글게 놓은 세로 네모 칸으로.
+/// 잠금화면 원형 게이지. 대표 한도 사용률.
 private struct CircularView: View {
     let snapshot: UsageSnapshot
 
     var body: some View {
-        ZStack {
-            AccessoryWidgetBackground()
-            SegmentRing(fraction: snapshot.session?.usedFraction ?? 0)
-                .padding(3)
-            VStack(spacing: 0) {
-                Text("\(snapshot.session?.usedPercent ?? 0)")
-                    .scaledFont(17, .black)
-                    .minimumScaleFactor(0.6)
-                ProviderLogo(provider: snapshot.provider, size: 10)
-            }
+        Gauge(value: snapshot.session?.usedFraction ?? 0) {
+            ProviderLogo(provider: snapshot.provider, size: 11)
+        } currentValueLabel: {
+            Text("\(snapshot.session?.usedPercent ?? 0)")
         }
-    }
-}
-
-/// 원을 따라 놓은 세로 네모 칸. 앱의 칸 막대(`UsageBar`)를 둥글게 만든 모양.
-private struct SegmentRing: View {
-    let fraction: Double
-    static let count = 24
-
-    var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2
-            let length = radius * 0.24
-            let width = max(2, radius * 2 * .pi / CGFloat(Self.count) * 0.5)
-            let filled = UsageBar.filledCount(fraction: fraction, count: Self.count)
-            for index in 0..<Self.count {
-                let angle = Double(index) / Double(Self.count) * 2 * .pi
-                var piece = context
-                piece.translateBy(x: center.x, y: center.y)
-                piece.rotate(by: .radians(angle))
-                let rect = CGRect(x: -width / 2, y: -radius, width: width, height: length)
-                piece.fill(Path(rect), with: .color(index < filled ? Color.primary : Color.primary.opacity(0.25)))
-            }
-        }
+        .gaugeStyle(.accessoryCircular)
     }
 }
 
