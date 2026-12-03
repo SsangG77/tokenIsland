@@ -61,6 +61,8 @@ public final class UsageStore: @unchecked Sendable {
     private enum Key {
         static let snapshots = "usage.snapshots.v1"
         static let islandConfig = "island.config.v1"
+        static let isPro = "pro.active.v1"
+        static let isDeveloperMode = "developer.mode.shared.v1"
     }
 
     public init(defaults: UserDefaults, historyDirectory: URL) {
@@ -112,6 +114,20 @@ public final class UsageStore: @unchecked Sendable {
                 defaults.set(data, forKey: Key.islandConfig)
             }
         }
+    }
+
+    // MARK: 위젯이 같이 보는 상태
+
+    /// Pro 사용 중. 앱이 쓰고 위젯이 읽음 (무료 위젯의 잠금 칸).
+    public var isPro: Bool {
+        get { defaults.bool(forKey: Key.isPro) }
+        set { defaults.set(newValue, forKey: Key.isPro) }
+    }
+
+    /// 개발자 모드. 위젯이 더미 기록을 보여 줄지 정할 때 씀.
+    public var isDeveloperMode: Bool {
+        get { defaults.bool(forKey: Key.isDeveloperMode) }
+        set { defaults.set(newValue, forKey: Key.isDeveloperMode) }
     }
 
     // MARK: 사용 기록

@@ -61,6 +61,7 @@ final class AppModel: ObservableObject {
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
         alerts = AlertSettings.load()
         rebuildSnapshots()
+        syncWidgetFlags()
         purchases.onChange = { [weak self] isEntitled in
             self?.purchaseChanged(isEntitled)
         }
@@ -71,6 +72,7 @@ final class AppModel: ObservableObject {
 
     private func purchaseChanged(_ isEntitled: Bool) {
         hasPurchase = isEntitled
+        syncWidgetFlags()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
     }
@@ -95,8 +97,15 @@ final class AppModel: ObservableObject {
         isDeveloperMode = isOn
         UserDefaults.standard.set(isOn, forKey: Self.developerKey)
         rebuildSnapshots()
+        syncWidgetFlags()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
+    }
+
+    /// 위젯이 읽는 Pro, 개발자 모드 값을 저장소에 씀.
+    private func syncWidgetFlags() {
+        store.isPro = isPro
+        store.isDeveloperMode = isDeveloperMode
     }
 
     /// 연결된 서비스가 없으면 화면 확인용 예시 값을 보여 줌.
