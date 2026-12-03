@@ -193,7 +193,7 @@ private struct ServiceRow: View {
             Button(action: action) {
                 Text(buttonTitle)
                     .scaledFont(14, .heavy)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(isPrimary ? Theme.onAccent : Theme.ink)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
                     .brutalPanel(fill: isPrimary ? Theme.accent : Theme.card, shadow: isPrimary ? 3 : 0)
@@ -220,10 +220,10 @@ private struct PrivacyBox: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield")
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onAccent)
                 Text("로그인 정보 보호")
                     .scaledFont(14, .heavy)
-                    .foregroundStyle(Theme.text)
+                    .foregroundStyle(Theme.onAccent)
             }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(lines, id: \.self) { line in
@@ -232,13 +232,13 @@ private struct PrivacyBox: View {
                         Text(line)
                     }
                     .scaledFont(13, .medium)
-                    .foregroundStyle(Theme.text2)
+                    .foregroundStyle(Theme.onAccent)
                 }
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .brutalPanel(fill: Color(hex: 0xA5D8FF))
+        .brutalPanel(fill: Theme.info)
     }
 }
 

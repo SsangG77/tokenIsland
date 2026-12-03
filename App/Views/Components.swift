@@ -27,7 +27,7 @@ struct WarnBanner: View {
     var body: some View {
         Text(text)
             .scaledFont(12, .heavy)
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +61,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         return configuration.label
             .scaledFont(16, .black)
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(isEnabled ? Theme.onAccent : Theme.text)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 52)
             .brutalPanel(fill: isEnabled ? Theme.accent : Theme.track, shadow: pressed ? 0 : Brutal.shadow)
@@ -82,7 +82,7 @@ struct OptionButton: View {
         Button(action: action) {
             Text(title)
                 .scaledFont(14, .black)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 6)
@@ -162,7 +162,7 @@ struct ProviderTabs: View {
         } label: {
             Text(provider.displayName)
                 .scaledFont(14, .black)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, fills ? 0 : 14)
                 .frame(maxWidth: fills ? .infinity : nil)
                 .frame(minHeight: 40)
@@ -193,7 +193,7 @@ struct LoginLock: ViewModifier {
                 Button(action: action) {
                     Text("로그인")
                         .scaledFont(16, .black)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 28)
                         .frame(minHeight: 48)
                         .brutalPanel(fill: Theme.accent, shadow: 4)
@@ -222,10 +222,10 @@ struct ProLockNote: View {
                 .scaledFont(13, .heavy)
             Spacer(minLength: 0)
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Theme.onAccent)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 0)
+        .brutalPanel(fill: Theme.pro, shadow: 0)
     }
 }
 
@@ -249,10 +249,10 @@ struct ProLock: ViewModifier {
                             Text(title)
                         }
                         .scaledFont(14, .black)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 44)
-                        .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 3)
+                        .brutalPanel(fill: Theme.pro, shadow: 3)
                     }
                     .buttonStyle(.plain)
                 }
@@ -273,9 +273,9 @@ struct ProTag: View {
     var body: some View {
         Text("PRO")
             .scaledFont(10, .black)
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .brutalPanel(fill: Color(hex: 0xD0BFFF), radius: 4, shadow: 0, border: 2)
+            .brutalPanel(fill: Theme.pro, radius: 4, shadow: 0, border: 2)
     }
 }

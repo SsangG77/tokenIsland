@@ -43,7 +43,7 @@ struct AnalyticsView: View {
             if model.hasData(provider), let plan = model.snapshot(for: provider)?.plan {
                 Text(plan)
                     .scaledFont(12, .heavy)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .brutalPanel(fill: provider.tint, radius: 4, shadow: 0, border: 2)
@@ -435,7 +435,7 @@ private struct HistorySection: View {
                 } label: {
                     Text(item.rawValue)
                         .scaledFont(13, isOn ? .heavy : .medium)
-                        .foregroundStyle(Theme.text)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 36)
                         .background(isOn ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -567,7 +567,7 @@ private struct ActivitySection: View {
     }
 
     private func color(_ value: Double?) -> Color {
-        guard let value, value > 0.02 else { return Color(hex: 0xEFE7CF) }
+        guard let value, value > 0.02 else { return Theme.heatEmpty }
         let level = min(5, Int(value * 5) + 1)
         return provider.tint.opacity(0.18 + Double(level) * 0.16)
     }

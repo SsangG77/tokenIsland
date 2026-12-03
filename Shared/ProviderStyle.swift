@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import TokenIslandKit
 
 extension Color {
@@ -14,29 +15,52 @@ extension Color {
     }
 }
 
-/// 네오 브루탈리즘 색. 밝은 바탕, 검정 테두리, 강한 원색. 앱과 위젯이 같이 씀.
+extension Color {
+    /// 라이트/다크 모드에 따라 바뀌는 색. 앱, 위젯, 잠금화면 모두 시스템 모드를 따름.
+    init(light: UInt32, dark: UInt32) {
+        self.init(UIColor { traits in
+            UIColor(Color(hex: traits.userInterfaceStyle == .dark ? dark : light))
+        })
+    }
+}
+
+/// 네오 브루탈리즘 색. 라이트는 크림 바탕 + 검정 테두리,
+/// 다크(시안 A "반전")는 검정 바탕 + 크림색 테두리와 그림자. 앱과 위젯이 같이 씀.
 enum Theme {
-    /// 테두리, 그림자, 글자에 쓰는 검정.
-    static let ink = Color(hex: 0x111111)
-    /// 강조 노랑. 주 버튼과 선택 표시에 씀.
+    /// 테두리, 그림자, 글자에 쓰는 선 색. 라이트는 검정, 다크는 크림.
+    static let ink = Color(light: 0x111111, dark: 0xF5F0E6)
+    /// 판 그림자 색.
+    static let shadow = ink
+    /// 노랑, 서비스 색, 파스텔 같은 밝은 칸 위의 글자. 모드와 상관없이 검정.
+    static let onAccent = Color(hex: 0x111111)
+    /// 강조 노랑. 주 버튼과 선택 표시에 씀. 두 모드 같음.
     static let accent = Color(hex: 0xFFD43B)
-    static let background = Color(hex: 0xFFF3D6)
-    static let card = Color(hex: 0xFFFFFF)
-    static let cardBorder = Color(hex: 0x111111)
-    static let inset = Color(hex: 0xFFF3D6)
-    static let track = Color(hex: 0xDDD5BD)
-    static let control = Color(hex: 0xFFFFFF)
-    static let tabBar = Color(hex: 0xFFFFFF)
-    static let text = Color(hex: 0x111111)
-    static let text2 = Color(hex: 0x2B2B2B)
-    static let text3 = Color(hex: 0x4A4A4A)
-    static let text4 = Color(hex: 0x6B6B6B)
-    static let warn = Color(hex: 0xD9480F)
+    static let background = Color(light: 0xFFF3D6, dark: 0x121212)
+    static let card = Color(light: 0xFFFFFF, dark: 0x1E1E1E)
+    static let cardBorder = ink
+    static let inset = Color(light: 0xFFF3D6, dark: 0x161616)
+    static let track = Color(light: 0xDDD5BD, dark: 0x3A3A3A)
+    static let control = Color(light: 0xFFFFFF, dark: 0x1E1E1E)
+    static let tabBar = Color(light: 0xFFFFFF, dark: 0x1E1E1E)
+    static let text = Color(light: 0x111111, dark: 0xF5F0E6)
+    static let text2 = Color(light: 0x2B2B2B, dark: 0xDDD8CE)
+    static let text3 = Color(light: 0x4A4A4A, dark: 0xB3AEA4)
+    static let text4 = Color(light: 0x6B6B6B, dark: 0x9A958C)
+    static let warn = Color(light: 0xD9480F, dark: 0xFF8A4C)
+    /// 경고 줄 바탕. 두 모드 같음 (위 글자는 `onAccent`).
     static let warnBackground = Color(hex: 0xFFE066)
-    static let danger = Color(hex: 0xE03131)
-    static let good = Color(hex: 0x2B8A3E)
-    static let weeklyLine = Color(hex: 0x111111)
-    static let grid = Color(hex: 0xDDD5BD)
+    static let danger = Color(light: 0xE03131, dark: 0xFF6B6B)
+    static let good = Color(light: 0x2B8A3E, dark: 0x51CF66)
+    static let weeklyLine = ink
+    static let grid = Color(light: 0xDDD5BD, dark: 0x3A3A3A)
+    /// 히트맵 빈 칸.
+    static let heatEmpty = Color(light: 0xEFE7CF, dark: 0x2A2A2A)
+    /// 지난 날 막대.
+    static let pastBar = Color(light: 0xB9B19A, dark: 0x5A5A5A)
+    /// Pro 표시에 쓰는 보라 파스텔. 두 모드 같음 (위 글자는 `onAccent`).
+    static let pro = Color(hex: 0xD0BFFF)
+    /// 안내 상자 하늘색 파스텔. 두 모드 같음.
+    static let info = Color(hex: 0xA5D8FF)
 }
 
 /// 네오 브루탈리즘 치수.
@@ -58,7 +82,7 @@ struct BrutalPanel: ViewModifier {
             ZStack {
                 if shadow > 0 {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(Theme.ink)
+                        .fill(Theme.shadow)
                         .offset(x: shadow, y: shadow)
                 }
                 RoundedRectangle(cornerRadius: radius, style: .continuous)

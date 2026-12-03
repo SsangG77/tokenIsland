@@ -95,11 +95,11 @@ struct HomeView: View {
                 ZStack {
                     Color.clear.brutalPanel(fill: Theme.accent, shadow: 3)
                     if model.isRefreshing {
-                        ProgressView().tint(Theme.text)
+                        ProgressView().tint(Theme.onAccent)
                     } else {
                         Image(systemName: "arrow.clockwise")
                             .scaledFont(17, .bold)
-                            .foregroundStyle(Theme.text)
+                            .foregroundStyle(Theme.onAccent)
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -133,7 +133,7 @@ private struct ServiceCard: View {
                         if let plan = snapshot.plan {
                             Text(plan)
                                 .scaledFont(11, .heavy)
-                                .foregroundStyle(Theme.ink)
+                                .foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .brutalPanel(fill: snapshot.provider.tint, radius: 4, shadow: 0, border: 2)

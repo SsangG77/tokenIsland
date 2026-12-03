@@ -186,7 +186,7 @@ private struct LockedSlot: View {
             .frame(width: 76, height: 76)
             Text("Pro")
                 .scaledFont(11, .black)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 1)
                 .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)

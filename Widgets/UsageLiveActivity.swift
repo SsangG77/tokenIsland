@@ -158,11 +158,11 @@ private struct LockScreenCard: View {
             HStack {
                 Text("AI 사용량")
                     .scaledFont(14, .black)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onAccent)
                 Spacer()
                 (Text(state.updatedAt, style: .time) + Text(" 갱신"))
                     .scaledFont(11)
-                    .foregroundStyle(Theme.text4)
+                    .foregroundStyle(Theme.onAccent.opacity(0.7))
             }
             .padding(.horizontal, 14)
             .frame(height: 34)
@@ -180,7 +180,7 @@ private struct LockScreenCard: View {
                 Rectangle().fill(Theme.ink).frame(height: line)
                 Text(warning)
                     .scaledFont(12, .heavy)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)

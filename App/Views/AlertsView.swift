@@ -57,7 +57,7 @@ struct AlertsView: View {
                             } label: {
                                 Text("\(preset)%")
                                     .scaledFont(12, .heavy)
-                                    .foregroundStyle(Theme.ink)
+                                    .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 32)
                                     .brutalPanel(fill: isOn ? Theme.accent : Theme.card, radius: 4, shadow: isOn ? 2 : 0, border: 2)
@@ -177,10 +177,10 @@ private struct AlertRow: View {
             if isPro {
                 Text("PRO")
                     .scaledFont(11, .heavy)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .brutalPanel(fill: Color(hex: 0xD0BFFF), radius: 4, shadow: 0, border: 2)
+                    .brutalPanel(fill: Theme.pro, radius: 4, shadow: 0, border: 2)
             }
             Toggle(title, isOn: $isOn)
                 .labelsHidden()

@@ -28,9 +28,9 @@ private struct Paywall: View {
                 HStack {
                     Text("PRO")
                         .scaledFont(34, .black)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 12)
-                        .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 3)
+                        .brutalPanel(fill: Theme.pro, shadow: 3)
                     Spacer()
                     Button {
                         dismiss()
@@ -171,16 +171,16 @@ private struct PlanRow: View {
                         if let monthly {
                             Text("월 \(monthly)")
                                 .scaledFont(11, .heavy)
-                                .foregroundStyle(Theme.text3)
+                                .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
                         }
                     }
                 } else {
                     Text("…")
                         .scaledFont(14, .heavy)
-                        .foregroundStyle(Theme.text3)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
                 }
             }
-            .foregroundStyle(Theme.text)
+            .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
             .brutalPanel(fill: isOn ? Theme.accent : Theme.card, shadow: isOn ? 3 : 0)
@@ -271,7 +271,7 @@ private struct BarsArt: View {
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(0..<Self.heights.count, id: \.self) { index in
                 Rectangle()
-                    .fill(Theme.ink)
+                    .fill(Theme.onAccent)
                     .frame(maxWidth: .infinity)
                     .frame(height: 38 * Self.heights[index])
             }

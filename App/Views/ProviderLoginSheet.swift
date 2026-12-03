@@ -105,7 +105,7 @@ struct ProviderLoginSheet: View {
             VStack(spacing: 0) {
                 Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음. 2단계 인증은 \"다른 방법 시도\"를 선택.")
                     .scaledFont(12, .medium)
-                    .foregroundStyle(Theme.text2)
+                    .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)

@@ -202,7 +202,7 @@ private struct RecentDaysCard: View {
     private func color(_ item: DayPeak) -> Color {
         guard let peak = item.peak else { return Theme.track }
         if peak >= 0.995 { return Theme.danger }
-        return item.isToday ? provider.tint : Color(hex: 0xB9B19A)
+        return item.isToday ? provider.tint : Theme.pastBar
     }
 
     private func label(_ item: DayPeak) -> String {

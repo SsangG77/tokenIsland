@@ -244,7 +244,7 @@ private struct FreeLockOverlay: View {
                             .foregroundStyle(Theme.ink)
                         Text("Pro로 24시간 보기")
                             .scaledFont(11, .black)
-                            .foregroundStyle(Theme.ink)
+                            .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)

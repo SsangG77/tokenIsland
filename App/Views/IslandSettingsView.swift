@@ -15,7 +15,7 @@ struct IslandSettingsView: View {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots, isRightLocked: !model.isPro)
                     Text(summary)
                         .scaledFont(12, .medium)
-                        .foregroundStyle(Theme.text3)
+                        .foregroundStyle(Theme.onAccent)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 20)
@@ -201,7 +201,7 @@ private struct PickRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .scaledFont(14, .black)
-                        .foregroundStyle(needsLogin && !isOn ? Theme.text4 : Theme.ink)
+                        .foregroundStyle(isOn ? Theme.onAccent : (needsLogin ? Theme.text4 : Theme.ink))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if needsLogin {
@@ -211,14 +211,14 @@ private struct PickRow: View {
                             Text("로그인 필요")
                                 .scaledFont(10, .heavy)
                         }
-                        .foregroundStyle(isOn ? Theme.ink : Theme.warn)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.warn)
                     }
                 }
                 Spacer(minLength: 2)
                 if isOn {
                     Image(systemName: "checkmark")
                         .scaledFont(13, .black)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.onAccent)
                 }
             }
             .padding(.horizontal, 8)
