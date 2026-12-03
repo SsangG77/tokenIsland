@@ -82,7 +82,7 @@ private struct UsageWidgetView: View {
             case .accessoryCircular:
                 CircularView(snapshot: entry.snapshots[0])
             case .accessoryRectangular:
-                RectangularView(snapshot: entry.snapshots[0], now: entry.date)
+                RectangularView(snapshot: entry.snapshots[0], now: entry.date, isPro: entry.isPro)
             default:
                 SmallRingView(snapshot: entry.snapshots[0], now: entry.date)
             }
@@ -193,24 +193,55 @@ private struct LockedSlot: View {
     }
 }
 
-/// 잠금화면 원형 게이지. 대표 한도 사용률.
+/// 잠금화면 원형. 대표 한도 사용률을 둥글게 놓은 세로 네모 칸으로.
 private struct CircularView: View {
     let snapshot: UsageSnapshot
 
     var body: some View {
-        Gauge(value: snapshot.session?.usedFraction ?? 0) {
-            ProviderLogo(provider: snapshot.provider, size: 11)
-        } currentValueLabel: {
-            Text("\(snapshot.session?.usedPercent ?? 0)")
+        ZStack {
+            AccessoryWidgetBackground()
+            SegmentRing(fraction: snapshot.session?.usedFraction ?? 0)
+                .padding(3)
+            VStack(spacing: 0) {
+                Text("\(snapshot.session?.usedPercent ?? 0)")
+                    .font(.system(size: 17, weight: .black))
+                    .minimumScaleFactor(0.6)
+                ProviderLogo(provider: snapshot.provider, size: 10)
+            }
         }
-        .gaugeStyle(.accessoryCircular)
     }
 }
 
-/// 잠금화면 직사각형. 대표 한도와 두 번째 한도를 막대 게이지로.
+/// 원을 따라 놓은 세로 네모 칸. 앱의 칸 막대(`UsageBar`)를 둥글게 만든 모양.
+private struct SegmentRing: View {
+    let fraction: Double
+    static let count = 24
+
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let radius = min(size.width, size.height) / 2
+            let length = radius * 0.24
+            let width = max(2, radius * 2 * .pi / CGFloat(Self.count) * 0.5)
+            let filled = UsageBar.filledCount(fraction: fraction, count: Self.count)
+            for index in 0..<Self.count {
+                let angle = Double(index) / Double(Self.count) * 2 * .pi
+                var piece = context
+                piece.translateBy(x: center.x, y: center.y)
+                piece.rotate(by: .radians(angle))
+                let rect = CGRect(x: -width / 2, y: -radius, width: width, height: length)
+                piece.fill(Path(rect), with: .color(index < filled ? Color.primary : Color.primary.opacity(0.25)))
+            }
+        }
+    }
+}
+
+/// 잠금화면 직사각형. 한도마다 세로 네모 칸 막대.
+/// 무료는 대표 한도만 보여 주고, 두 번째 한도는 흐리게 잠금 표시.
 private struct RectangularView: View {
     let snapshot: UsageSnapshot
     let now: Date
+    let isPro: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -221,33 +252,45 @@ private struct RectangularView: View {
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .font(.system(size: 11, weight: .medium))
             }
-            LimitGaugeRow(tag: snapshot.tag(.session), window: snapshot.session)
+            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false)
             if snapshot.weekly != nil {
-                LimitGaugeRow(tag: snapshot.tag(.weekly), window: snapshot.weekly)
+                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-private struct LimitGaugeRow: View {
+private struct LimitSegmentRow: View {
     let tag: String
     let window: LimitWindow?
+    /// 무료의 두 번째 한도. 칸은 비워서 흐리게, 값 대신 자물쇠.
+    let isLocked: Bool
 
     var body: some View {
         HStack(spacing: 4) {
             Text(tag)
                 .font(.system(size: 10, weight: .heavy))
-                .frame(width: 22, alignment: .leading)
-            Gauge(value: window?.usedFraction ?? 0) {
-                EmptyView()
+                .frame(width: 20, alignment: .leading)
+            UsageBar(
+                fraction: isLocked ? 0 : (window?.usedFraction ?? 0),
+                tint: Color.primary,
+                height: 9,
+                track: Color.primary.opacity(0.25)
+            )
+            Group {
+                if isLocked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9, weight: .black))
+                } else {
+                    Text(UsageText.percent(window))
+                        .font(.system(size: 10, weight: .heavy))
+                        .monospacedDigit()
+                }
             }
-            .gaugeStyle(.accessoryLinearCapacity)
-            Text(UsageText.percent(window))
-                .font(.system(size: 10, weight: .heavy))
-                .monospacedDigit()
-                .frame(width: 30, alignment: .trailing)
+            .frame(width: 30, alignment: .trailing)
         }
+        .opacity(isLocked ? 0.55 : 1)
     }
 }
 
