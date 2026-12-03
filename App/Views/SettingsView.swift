@@ -67,7 +67,7 @@ struct SettingsView: View {
                     }
 
                     Text(model.isDeveloperMode ? "TokenIsland \(appVersion), 개발자 모드" : "TokenIsland \(appVersion)")
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -183,19 +183,19 @@ private struct ServiceRow: View {
             ProviderBadge(provider: provider, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.displayName)
-                    .font(.system(size: 16, weight: .heavy))
+                    .scaledFont(16, .heavy)
                     .foregroundStyle(Theme.text)
                 Text(status)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(statusColor)
             }
             Spacer(minLength: 8)
             Button(action: action) {
                 Text(buttonTitle)
-                    .font(.system(size: 14, weight: .heavy))
+                    .scaledFont(14, .heavy)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 16)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
                     .brutalPanel(fill: isPrimary ? Theme.accent : Theme.card, shadow: isPrimary ? 3 : 0)
             }
             .buttonStyle(.plain)
@@ -222,7 +222,7 @@ private struct PrivacyBox: View {
                 Image(systemName: "lock.shield")
                     .foregroundStyle(Theme.ink)
                 Text("로그인 정보 보호")
-                    .font(.system(size: 14, weight: .heavy))
+                    .scaledFont(14, .heavy)
                     .foregroundStyle(Theme.text)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -231,7 +231,7 @@ private struct PrivacyBox: View {
                         Text("•")
                         Text(line)
                     }
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, .medium)
                     .foregroundStyle(Theme.text2)
                 }
             }
@@ -250,18 +250,18 @@ private struct MenuRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
+                .scaledFont(16, .medium)
                 .foregroundStyle(Theme.text2)
                 .frame(width: 24)
             Text(title)
-                .font(.system(size: 15, weight: .medium))
+                .scaledFont(15, .medium)
                 .foregroundStyle(Theme.text)
             Spacer()
             Text(detail)
-                .font(.system(size: 13, weight: .medium))
+                .scaledFont(13, .medium)
                 .foregroundStyle(Theme.text3)
             Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(12, .bold)
                 .foregroundStyle(Theme.text4)
         }
         .padding(.horizontal, 16)

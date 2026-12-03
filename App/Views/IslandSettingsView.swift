@@ -14,7 +14,7 @@ struct IslandSettingsView: View {
                 VStack(spacing: 10) {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots, isRightLocked: !model.isPro)
                     Text(summary)
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
                 }
                 .frame(maxWidth: .infinity)
@@ -49,7 +49,7 @@ struct IslandSettingsView: View {
 
                 Toggle(isOn: $model.autoStartIsland) {
                     Text("한도 70% 넘으면 자동 시작")
-                        .font(.system(size: 14, weight: .medium))
+                        .scaledFont(14, .medium)
                         .foregroundStyle(Theme.text)
                 }
                 .tint(Theme.ink)
@@ -66,11 +66,11 @@ struct IslandSettingsView: View {
 
                 if !model.canStartLiveActivity {
                     Text("고른 서비스의 사용량이 아직 없음. 서비스를 연결하거나 다른 서비스를 선택.")
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                 } else if model.isShowingSampleData {
                     Text("서비스 연결 전에는 예시 값으로 시작함.")
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                 }
             }
@@ -111,7 +111,7 @@ private struct SlotPicker: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 15, weight: .black))
+                    .scaledFont(15, .black)
                     .foregroundStyle(Theme.text)
                 if isProOnly { ProTag() }
             }
@@ -156,7 +156,7 @@ private struct SlotPicker: View {
 
     private func heading(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12, weight: .heavy))
+            .scaledFont(12, .heavy)
             .foregroundStyle(Theme.text3)
             .padding(.top, 4)
     }
@@ -200,16 +200,16 @@ private struct PickRow: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 14, weight: .black))
+                        .scaledFont(14, .black)
                         .foregroundStyle(needsLogin && !isOn ? Theme.text4 : Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if needsLogin {
                         HStack(spacing: 3) {
                             Image(systemName: "lock.fill")
-                                .font(.system(size: 9, weight: .heavy))
+                                .scaledFont(9, .heavy)
                             Text("로그인 필요")
-                                .font(.system(size: 10, weight: .heavy))
+                                .scaledFont(10, .heavy)
                         }
                         .foregroundStyle(isOn ? Theme.ink : Theme.warn)
                     }
@@ -217,13 +217,13 @@ private struct PickRow: View {
                 Spacer(minLength: 2)
                 if isOn {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .black))
+                        .scaledFont(13, .black)
                         .foregroundStyle(Theme.ink)
                 }
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(minHeight: 46)
             .background(isOn ? accent : Theme.card)
             .contentShape(Rectangle())
         }
@@ -245,7 +245,7 @@ private struct IslandPreview: View {
             Spacer(minLength: 24)
             if isRightLocked {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 10, weight: .heavy))
+                    .scaledFont(10, .heavy)
                     .foregroundStyle(Color.white.opacity(0.7))
             }
             side(config.trailing, badgeFirst: false)
@@ -254,6 +254,8 @@ private struct IslandPreview: View {
         .padding(.horizontal, 12)
         .frame(width: 290, height: 37)
         .background(Color.black, in: Capsule())
+        // 실제 다이나믹 아일랜드처럼 글자 크기를 고정함.
+        .dynamicTypeSize(.large)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("미리보기")
     }
@@ -272,7 +274,7 @@ private struct IslandPreview: View {
 
     private func value(_ slot: IslandSlot) -> some View {
         Text(valueText(slot))
-            .font(.system(size: 14, weight: .black))
+            .scaledFont(14, .black)
             .foregroundStyle(slot.provider.tint)
     }
 

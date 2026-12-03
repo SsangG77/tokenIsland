@@ -75,17 +75,17 @@ struct ProviderLoginSheet: View {
                 ProviderBadge(provider: provider, size: 72)
                     .padding(.top, 24)
                 Text("\(provider.displayName) 연결까지 한 단계 남음")
-                    .font(.system(size: 22, weight: .black))
+                    .scaledFont(22, .black)
                     .foregroundStyle(Theme.text)
                     .multilineTextAlignment(.center)
                 Text("무료는 AI를 \(AppModel.freeConnectionLimit)개까지 연결함. Pro는 \(provider.displayName)도 바로 연결함.")
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, .medium)
                     .foregroundStyle(Theme.text2)
                     .multilineTextAlignment(.center)
                 Button("Pro로 \(provider.displayName) 연결") { isShowingPro = true }
                     .buttonStyle(PrimaryButtonStyle())
                 Text("또는 설정에서 연결을 하나 해제한 뒤 다시 시도.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text4)
                 Spacer()
             }
@@ -104,7 +104,7 @@ struct ProviderLoginSheet: View {
         case .web(let login):
             VStack(spacing: 0) {
                 Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음. 2단계 인증은 \"다른 방법 시도\"를 선택.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
@@ -163,15 +163,15 @@ private struct APIKeyForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(help)
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, .medium)
                     .foregroundStyle(Theme.text2)
                 SecureField("API 키", text: $key)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.system(size: 15, design: .monospaced))
+                    .scaledFont(15, design: .monospaced)
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 14)
-                    .frame(height: 48)
+                    .frame(minHeight: 48)
                     .brutalPanel()
                 Button("연결") {
                     onSubmit(trimmed)
@@ -179,7 +179,7 @@ private struct APIKeyForm: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!isValid)
                 Text("키는 이 기기 Keychain에만 저장하고 \(provider.displayName) 사용량 조회에만 씀.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
             .padding(20)

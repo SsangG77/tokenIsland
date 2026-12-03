@@ -26,7 +26,7 @@ struct WarnBanner: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .heavy))
+            .scaledFont(12, .heavy)
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
@@ -44,7 +44,7 @@ struct NoticeBanner: View {
             Image(systemName: "info.circle.fill")
             Text(text)
         }
-        .font(.system(size: 12, weight: .bold))
+        .scaledFont(12, .bold)
         .foregroundStyle(Theme.text2)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -60,10 +60,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         return configuration.label
-            .font(.system(size: 16, weight: .black))
+            .scaledFont(16, .black)
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(minHeight: 52)
             .brutalPanel(fill: isEnabled ? Theme.accent : Theme.track, shadow: pressed ? 0 : Brutal.shadow)
             .offset(x: pressed ? Brutal.shadow : 0, y: pressed ? Brutal.shadow : 0)
             .opacity(isEnabled ? 1 : 0.6)
@@ -81,13 +81,13 @@ struct OptionButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .black))
+                .scaledFont(14, .black)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(minHeight: 44)
                 .brutalPanel(fill: isOn ? accent : Theme.card, shadow: isOn ? 3 : 0)
         }
         .buttonStyle(.plain)
@@ -103,11 +103,11 @@ struct ScreenTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 32, weight: .black))
+                .scaledFont(32, .black)
                 .foregroundStyle(Theme.ink)
             if let subtitle {
                 Text(subtitle)
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(13, .bold)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -121,7 +121,7 @@ struct SectionLabel: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .black))
+            .scaledFont(13, .black)
             .foregroundStyle(Theme.ink)
             .padding(.leading, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,11 +161,11 @@ struct ProviderTabs: View {
             selection = provider
         } label: {
             Text(provider.displayName)
-                .font(.system(size: 14, weight: .black))
+                .scaledFont(14, .black)
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, fills ? 0 : 14)
                 .frame(maxWidth: fills ? .infinity : nil)
-                .frame(height: 40)
+                .frame(minHeight: 40)
                 .background(isOn ? provider.tint : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -192,10 +192,10 @@ struct LoginLock: ViewModifier {
             .overlay(alignment: alignment) {
                 Button(action: action) {
                     Text("로그인")
-                        .font(.system(size: 16, weight: .black))
+                        .scaledFont(16, .black)
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 28)
-                        .frame(height: 48)
+                        .frame(minHeight: 48)
                         .brutalPanel(fill: Theme.accent, shadow: 4)
                 }
                 .buttonStyle(.plain)
@@ -217,9 +217,9 @@ struct ProLockNote: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "lock.fill")
-                .font(.system(size: 13, weight: .heavy))
+                .scaledFont(13, .heavy)
             Text(text)
-                .font(.system(size: 13, weight: .heavy))
+                .scaledFont(13, .heavy)
             Spacer(minLength: 0)
         }
         .foregroundStyle(Theme.ink)
@@ -248,10 +248,10 @@ struct ProLock: ViewModifier {
                             Image(systemName: "lock.open.fill")
                             Text(title)
                         }
-                        .font(.system(size: 14, weight: .black))
+                        .scaledFont(14, .black)
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 16)
-                        .frame(height: 44)
+                        .frame(minHeight: 44)
                         .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 3)
                     }
                     .buttonStyle(.plain)
@@ -272,7 +272,7 @@ extension View {
 struct ProTag: View {
     var body: some View {
         Text("PRO")
-            .font(.system(size: 10, weight: .black))
+            .scaledFont(10, .black)
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)

@@ -106,6 +106,8 @@ struct UsageChartWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "UsageChartWidget", intent: ChartWidgetIntent.self, provider: ChartTimelineProvider()) { entry in
             UsageChartView(entry: entry)
+                // 위젯은 칸이 작아서 글자 크기는 한 단계까지만 키움.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("AI 사용량 그래프")
@@ -126,7 +128,7 @@ private struct UsageChartView: View {
                     ProviderBadge(provider: provider, size: 28)
                 }
                 Text(entry.provider.map { "앱에서 \($0.displayName) 연결" } ?? "앱에서 서비스 연결")
-                    .font(.system(size: 13, weight: .heavy))
+                    .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -137,11 +139,11 @@ private struct UsageChartView: View {
             HStack(spacing: 8) {
                 ProviderBadge(provider: provider, size: 24)
                 Text(provider.displayName)
-                    .font(.system(size: 16, weight: .black))
+                    .scaledFont(16, .black)
                     .foregroundStyle(Theme.ink)
                 Spacer()
                 Text(UsageText.updated(snapshot.fetchedAt, now: entry.date))
-                    .font(.system(size: 11, weight: .medium))
+                    .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
             }
             HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -165,7 +167,7 @@ private struct UsageChartView: View {
                 }
                 Spacer()
                 Text(entry.isPro ? "최근 24시간" : "최근 6시간")
-                    .font(.system(size: 11, weight: .medium))
+                    .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -204,7 +206,7 @@ private struct UsageChartView: View {
                 AxisGridLine().foregroundStyle(Theme.grid)
                 AxisValueLabel {
                     if let percent = value.as(Int.self) {
-                        Text("\(percent)%").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.text3)
+                        Text("\(percent)%").scaledFont(9, .bold).foregroundStyle(Theme.text3)
                     }
                 }
             }
@@ -220,7 +222,7 @@ private struct UsageChartView: View {
         .overlay {
             if visibleSamples.count < 2 && entry.isPro {
                 Text("기록이 쌓이면 그래프가 보여요")
-                    .font(.system(size: 12, weight: .heavy))
+                    .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -238,10 +240,10 @@ private struct FreeLockOverlay: View {
                         .fill(Theme.card.opacity(0.88))
                     VStack(spacing: 6) {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 18, weight: .black))
+                            .scaledFont(18, .black)
                             .foregroundStyle(Theme.ink)
                         Text("Pro로 24시간 보기")
-                            .font(.system(size: 11, weight: .black))
+                            .scaledFont(11, .black)
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -263,13 +265,13 @@ private struct LimitFigure: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.system(size: 11, weight: .heavy))
+                .scaledFont(11, .heavy)
                 .foregroundStyle(Theme.text3)
             Text(UsageText.percent(window))
-                .font(.system(size: large ? 30 : 20, weight: .black))
+                .scaledFont(large ? 30 : 20, .black)
                 .foregroundStyle(Theme.ink)
             Text(UsageText.resetLong(window?.resetsAt, now: now))
-                .font(.system(size: 10, weight: .bold))
+                .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
@@ -287,7 +289,7 @@ private struct Legend: View {
                 .fill(color)
                 .frame(width: 14, height: dashed ? 2 : 4)
             Text(text)
-                .font(.system(size: 11, weight: .heavy))
+                .scaledFont(11, .heavy)
                 .foregroundStyle(Theme.ink)
         }
     }

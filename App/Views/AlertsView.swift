@@ -14,7 +14,7 @@ struct AlertsView: View {
                 kindSection
                 providerSection
                 Text("알림은 앱이 사용량을 갱신할 때 확인함. 서버 푸시 연결 전에는 앱을 열어야 갱신됨.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text4)
             }
             .padding(.horizontal, 20)
@@ -45,7 +45,7 @@ struct AlertsView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(Theme.text)
                     }
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, .medium)
                     Slider(value: thresholdValue, in: 50...100, step: 5)
                         .tint(Theme.text)
                         .accessibilityLabel("대표 한도 사용률 알림 기준")
@@ -56,7 +56,7 @@ struct AlertsView: View {
                                 model.alerts.threshold = preset
                             } label: {
                                 Text("\(preset)%")
-                                    .font(.system(size: 12, weight: .heavy))
+                                    .scaledFont(12, .heavy)
                                     .foregroundStyle(Theme.ink)
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 32)
@@ -104,9 +104,9 @@ struct AlertsView: View {
                             Text(isOn ? "켜짐" : "꺼짐")
                                 .foregroundStyle(isOn ? provider.tint : Theme.text4)
                         }
-                        .font(.system(size: 14, weight: .heavy))
+                        .scaledFont(14, .heavy)
                         .padding(.horizontal, 16)
-                        .frame(height: 48)
+                        .frame(minHeight: 48)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -167,16 +167,16 @@ private struct AlertRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 15, weight: .medium))
+                    .scaledFont(15, .medium)
                     .foregroundStyle(Theme.text)
                 Text(detail)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
             Spacer(minLength: 8)
             if isPro {
                 Text("PRO")
-                    .font(.system(size: 11, weight: .heavy))
+                    .scaledFont(11, .heavy)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)

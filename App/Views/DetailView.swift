@@ -11,7 +11,7 @@ struct DetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let snapshot = model.snapshot(for: provider) {
                     Text(subtitle(snapshot))
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
                     SessionCard(snapshot: snapshot)
                     if snapshot.weekly != nil || !(snapshot.extras ?? []).isEmpty {
@@ -79,10 +79,10 @@ private struct SessionCard: View {
                     RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 12)
                     VStack(spacing: 2) {
                         Text(UsageText.percent(snapshot.session))
-                            .font(.system(size: 32, weight: .black))
+                            .scaledFont(32, .black)
                             .foregroundStyle(Theme.text)
                         Text(snapshot.title(.session))
-                            .font(.system(size: 11, weight: .medium))
+                            .scaledFont(11, .medium)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .foregroundStyle(Theme.text3)
@@ -93,15 +93,15 @@ private struct SessionCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("초기화까지")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                         countdown
-                            .font(.system(size: 22, weight: .black))
+                            .scaledFont(22, .black)
                             .foregroundStyle(Theme.text)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("예상 한도 도달")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                         forecast
                     }
@@ -128,11 +128,11 @@ private struct SessionCard: View {
         if let hit = UsageText.limitHitDate(snapshot, now: now) {
             let minutes = max(1, Int(hit.timeIntervalSince(now) / 60))
             Text("\(UsageText.duration(minutes: minutes)) 뒤 (\(hit.formatted(date: .omitted, time: .shortened)))")
-                .font(.system(size: 16, weight: .heavy))
+                .scaledFont(16, .heavy)
                 .foregroundStyle(Theme.warn)
         } else {
             Text("초기화 전 도달 없음")
-                .font(.system(size: 16, weight: .heavy))
+                .scaledFont(16, .heavy)
                 .foregroundStyle(Theme.good)
         }
     }
@@ -163,7 +163,7 @@ private struct WeeklyCard: View {
                 Text("\(UsageText.percent(window)), \(UsageText.resetLong(window?.resetsAt))")
                     .foregroundStyle(Theme.text2)
             }
-            .font(.system(size: 13, weight: .medium))
+            .scaledFont(13, .medium)
             UsageBar(fraction: window?.usedFraction ?? 0, tint: tint, height: 16)
         }
     }
@@ -179,7 +179,7 @@ private struct RecentDaysCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("최근 7일 최고치")
-                    .font(.system(size: 15, weight: .heavy))
+                    .scaledFont(15, .heavy)
                     .foregroundStyle(Theme.text)
                 HStack(alignment: .bottom, spacing: 8) {
                     ForEach(peaks) { item in
@@ -188,7 +188,7 @@ private struct RecentDaysCard: View {
                                 .fill(color(item))
                                 .frame(height: max(3, barHeight * CGFloat(item.peak ?? 0)))
                             Text(label(item))
-                                .font(.system(size: 11, weight: .medium))
+                                .scaledFont(11, .medium)
                                 .foregroundStyle(Theme.text3)
                         }
                         .frame(maxWidth: .infinity)

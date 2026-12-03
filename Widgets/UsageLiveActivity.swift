@@ -7,23 +7,30 @@ struct UsageLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: UsageActivityAttributes.self) { context in
             LockScreenCard(state: context.state)
+                // 잠금화면 카드는 글자 크기를 한 단계까지만 키움.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .activityBackgroundTint(Theme.background)
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     ExpandedSlot(state: context.state.leading)
+                        .dynamicTypeSize(.large)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if context.state.single != true {
                         ExpandedSlot(state: context.state.trailing)
+                            .dynamicTypeSize(.large)
                     }
                 }
             } compactLeading: {
                 CompactSlot(state: context.state.leading, fallback: context.state.mode ?? .percent, badgeFirst: true)
+                    // 다이나믹 아일랜드는 시스템이 정한 좁은 영역이라 글자 크기를 고정함.
+                    .dynamicTypeSize(.large)
             } compactTrailing: {
                 if context.state.single != true {
                     CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
+                        .dynamicTypeSize(.large)
                 }
             } minimal: {
                 MinimalSlot(state: urgentSlot(context.state))
@@ -67,7 +74,7 @@ private struct CompactSlot: View {
     private var icon: some View {
         if isWarning {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(12, .bold)
                 .foregroundStyle(Theme.warn)
         } else {
             ProviderBadge(provider: state.slot.provider, size: 16)
@@ -76,7 +83,7 @@ private struct CompactSlot: View {
 
     private var value: some View {
         SlotValue(state: state, mode: mode)
-            .font(.system(size: 13, weight: .heavy))
+            .scaledFont(13, .heavy)
             .foregroundStyle(color)
     }
 }
@@ -123,16 +130,16 @@ private struct ExpandedSlot: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(12, .bold)
                 .foregroundStyle(state.slot.provider.tint)
                 .lineLimit(1)
             Text("\(state.window.usedPercent)%")
-                .font(.system(size: 28, weight: .heavy))
+                .scaledFont(28, .heavy)
                 .foregroundStyle(Color.white)
             // 다이나믹 아일랜드는 바탕이 검정이라 밝은 색을 씀.
             UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
             Text("초기화 \(UsageText.resetShort(state.window.resetsAt))")
-                .font(.system(size: 11, weight: .bold))
+                .scaledFont(11, .bold)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
         }
@@ -150,11 +157,11 @@ private struct LockScreenCard: View {
         VStack(spacing: 0) {
             HStack {
                 Text("AI 사용량")
-                    .font(.system(size: 14, weight: .black))
+                    .scaledFont(14, .black)
                     .foregroundStyle(Theme.ink)
                 Spacer()
                 (Text(state.updatedAt, style: .time) + Text(" 갱신"))
-                    .font(.system(size: 11))
+                    .scaledFont(11)
                     .foregroundStyle(Theme.text4)
             }
             .padding(.horizontal, 14)
@@ -172,7 +179,7 @@ private struct LockScreenCard: View {
             if let warning {
                 Rectangle().fill(Theme.ink).frame(height: line)
                 Text(warning)
-                    .font(.system(size: 12, weight: .heavy))
+                    .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,16 +208,16 @@ private struct LockScreenSlot: View {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
                 Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
-                    .font(.system(size: 13, weight: .heavy))
+                    .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
             }
             Text("\(state.window.usedPercent)%")
-                .font(.system(size: 26, weight: .black))
+                .scaledFont(26, .black)
                 .foregroundStyle(Theme.ink)
             UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 9)
             Text(UsageText.resetLong(state.window.resetsAt))
-                .font(.system(size: 11, weight: .bold))
+                .scaledFont(11, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }

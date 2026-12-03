@@ -37,12 +37,12 @@ struct AnalyticsView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("분석")
-                .font(.system(size: 28, weight: .black))
+                .scaledFont(28, .black)
                 .foregroundStyle(Theme.text)
             Spacer()
             if model.hasData(provider), let plan = model.snapshot(for: provider)?.plan {
                 Text(plan)
-                    .font(.system(size: 12, weight: .heavy))
+                    .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -159,12 +159,12 @@ private struct SectionHeading: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 18, weight: .black))
+                .scaledFont(18, .black)
                 .foregroundStyle(Theme.text)
             Spacer()
             if let detail {
                 Text(detail)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -182,7 +182,7 @@ private struct LegendItem: View {
                 .frame(width: 10, height: 10)
             Text(text)
         }
-        .font(.system(size: 12, weight: .medium))
+        .scaledFont(12, .medium)
         .foregroundStyle(Theme.text2)
     }
 }
@@ -216,7 +216,7 @@ private struct PlotArea {
             line.addLine(to: CGPoint(x: rect.maxX, y: y(level)))
             context.stroke(line, with: .color(Theme.grid), lineWidth: 1)
             context.draw(
-                Text("\(step * 25)%").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
+                Text("\(step * 25)%").scaledFont(10, .medium).foregroundColor(Theme.text4),
                 at: CGPoint(x: rect.minX - 6, y: y(level)),
                 anchor: .trailing
             )
@@ -356,17 +356,17 @@ private struct CurrentSessionSection: View {
 
         let labelY = plot.rect.maxY + 12
         context.draw(
-            Text(windowStart.formatted(date: .omitted, time: .shortened)).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
+            Text(windowStart.formatted(date: .omitted, time: .shortened)).scaledFont(10, .medium).foregroundColor(Theme.text4),
             at: CGPoint(x: plot.rect.minX, y: labelY), anchor: .leading
         )
         if nowX > 0.25 && nowX < 0.8 {
             context.draw(
-                Text("지금").font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text),
+                Text("지금").scaledFont(10, .medium).foregroundColor(Theme.text),
                 at: CGPoint(x: plot.x(nowX), y: labelY), anchor: .center
             )
         }
         context.draw(
-            Text("재설정").font(.system(size: 10, weight: .medium)).foregroundColor(tint),
+            Text("재설정").scaledFont(10, .medium).foregroundColor(tint),
             at: CGPoint(x: plot.rect.maxX, y: labelY), anchor: .trailing
         )
     }
@@ -397,7 +397,7 @@ private struct HistorySection: View {
             periodTabs
             if !model.isPro {
                 Text("무료는 최근 3일까지 표시함. 7d부터는 Pro에서 전체가 보임.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
             Canvas { context, size in
@@ -416,10 +416,10 @@ private struct HistorySection: View {
                 }
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 10, weight: .heavy))
+                        .scaledFont(10, .heavy)
                     Text("초기화")
                 }
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, .medium)
                 .foregroundStyle(Theme.text2)
             }
         }
@@ -434,10 +434,10 @@ private struct HistorySection: View {
                     period = item
                 } label: {
                     Text(item.rawValue)
-                        .font(.system(size: 13, weight: isOn ? .heavy : .medium))
+                        .scaledFont(13, isOn ? .heavy : .medium)
                         .foregroundStyle(Theme.text)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 36)
+                        .frame(minHeight: 36)
                         .background(isOn ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -463,7 +463,7 @@ private struct HistorySection: View {
             let plot = PlotArea(size: proxy.size, bottom: 0)
             ForEach(marks) { mark in
                 Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 9, weight: .heavy))
+                    .scaledFont(9, .heavy)
                     .foregroundStyle(mark.isWeekly ? Theme.weeklyLine : provider.tint)
                     .position(
                         x: plot.x((Double(mark.id) + 0.5) / Double(bucketCount)),
@@ -538,7 +538,7 @@ private struct ActivitySection: View {
                 }
                 Text("많음")
             }
-            .font(.system(size: 11, weight: .medium))
+            .scaledFont(11, .medium)
             .foregroundStyle(Theme.text3)
         }
     }
@@ -616,13 +616,13 @@ private struct InsightsSection: View {
                 ForEach(stats(insights)) { stat in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(stat.label)
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text2)
                         Text(stat.value)
-                            .font(.system(size: 28, weight: .black))
+                            .scaledFont(28, .black)
                             .foregroundStyle(stat.color)
                         Text(stat.detail)
-                            .font(.system(size: 11, weight: .medium))
+                            .scaledFont(11, .medium)
                             .foregroundStyle(Theme.text3)
                     }
                     .padding(14)
@@ -634,17 +634,17 @@ private struct InsightsSection: View {
             if compare.count > 1 {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("구독 \(compare.count)사 비교")
-                        .font(.system(size: 16, weight: .black))
+                        .scaledFont(16, .black)
                         .foregroundStyle(Theme.text)
                     ForEach(compare) { item in
                         VStack(spacing: 4) {
                             HStack {
                                 Text(item.provider.displayName)
-                                    .font(.system(size: 12, weight: .heavy))
+                                    .scaledFont(12, .heavy)
                                     .foregroundStyle(Theme.ink)
                                 Spacer()
                                 Text("\(item.provider.tag(.weekly)) 평균 \(percent(item.average))")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .scaledFont(12, .medium)
                                     .foregroundStyle(Theme.text2)
                             }
                             UsageBar(fraction: item.average, tint: item.provider.tint, height: 12)
@@ -652,7 +652,7 @@ private struct InsightsSection: View {
                     }
                     if let lowest = compare.min(by: { $0.average < $1.average }), lowest.average < 0.2 {
                         Text("\(lowest.provider.displayName) 사용률이 낮음. 요금제 낮추기 검토 가능")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                     }
                 }
@@ -703,18 +703,18 @@ private struct InsightRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 30, weight: .medium))
+                .scaledFont(30, .medium)
                 .foregroundStyle(iconColor)
                 .frame(width: 36)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 16, weight: .black))
+                    .scaledFont(16, .black)
                     .foregroundStyle(Theme.text)
                 Text(line)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, .medium)
                     .foregroundStyle(lineColor)
                 Text(detail)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
             Spacer(minLength: 0)

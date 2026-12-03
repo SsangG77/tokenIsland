@@ -80,11 +80,11 @@ struct HomeView: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("사용량")
-                    .font(.system(size: 30, weight: .black))
+                    .scaledFont(30, .black)
                     .foregroundStyle(Theme.text)
                 TimelineView(.periodic(from: Date(), by: 30)) { context in
                     Text(summary(now: context.date))
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(13, .medium)
                         .foregroundStyle(Theme.text3)
                 }
             }
@@ -98,7 +98,7 @@ struct HomeView: View {
                         ProgressView().tint(Theme.text)
                     } else {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 17, weight: .bold))
+                            .scaledFont(17, .bold)
                             .foregroundStyle(Theme.text)
                     }
                 }
@@ -128,11 +128,11 @@ private struct ServiceCard: View {
                     ProviderBadge(provider: snapshot.provider, size: 32)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(snapshot.provider.displayName)
-                            .font(.system(size: 16, weight: .heavy))
+                            .scaledFont(16, .heavy)
                             .foregroundStyle(Theme.text)
                         if let plan = snapshot.plan {
                             Text(plan)
-                                .font(.system(size: 11, weight: .heavy))
+                                .scaledFont(11, .heavy)
                                 .foregroundStyle(Theme.ink)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
@@ -141,7 +141,7 @@ private struct ServiceCard: View {
                     }
                     Spacer()
                     Text(UsageText.percent(snapshot.session))
-                        .font(.system(size: 24, weight: .black))
+                        .scaledFont(24, .black)
                         .foregroundStyle(Theme.ink)
                 }
 
@@ -151,7 +151,7 @@ private struct ServiceCard: View {
                         Spacer()
                         Text(UsageText.resetLong(snapshot.session?.resetsAt))
                     }
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text2)
                     UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 16)
                 }
@@ -163,7 +163,7 @@ private struct ServiceCard: View {
                             Spacer()
                             Text(UsageText.resetLong(weekly.resetsAt))
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text2)
                         UsageBar(fraction: weekly.usedFraction, tint: Theme.ink, height: 12)
                     }
@@ -176,7 +176,7 @@ private struct ServiceCard: View {
                             Spacer()
                             Text(UsageText.resetLong(extra.window.resetsAt))
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text2)
                         UsageBar(fraction: extra.window.usedFraction, tint: Theme.ink, height: 12)
                     }
