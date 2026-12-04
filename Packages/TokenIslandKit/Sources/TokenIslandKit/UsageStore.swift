@@ -38,11 +38,14 @@ public struct UsageSample: Codable, Hashable, Sendable {
     public var date: Date
     public var session: Double?
     public var weekly: Double?
+    /// 모델별 주간 사용률(Claude Fable). 예전 기록에는 없음.
+    public var model: Double?
 
-    public init(date: Date, session: Double?, weekly: Double?) {
+    public init(date: Date, session: Double?, weekly: Double?, model: Double? = nil) {
         self.date = date
         self.session = session
         self.weekly = weekly
+        self.model = model
     }
 }
 
@@ -184,7 +187,8 @@ public final class UsageStore: @unchecked Sendable {
         samples.append(UsageSample(
             date: snapshot.fetchedAt,
             session: snapshot.session?.usedFraction,
-            weekly: snapshot.weekly?.usedFraction
+            weekly: snapshot.weekly?.usedFraction,
+            model: snapshot.model?.usedFraction
         ))
         let cutoff = snapshot.fetchedAt.addingTimeInterval(-Self.historyRetention)
         samples.removeAll { $0.date < cutoff }

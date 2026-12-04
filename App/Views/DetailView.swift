@@ -14,7 +14,7 @@ struct DetailView: View {
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
                     SessionCard(snapshot: snapshot)
-                    if snapshot.weekly != nil || !(snapshot.extras ?? []).isEmpty {
+                    if snapshot.weekly != nil || snapshot.model != nil || !(snapshot.extras ?? []).isEmpty {
                         WeeklyCard(snapshot: snapshot)
                     }
                     RecentDaysCard(provider: provider, peaks: recentPeaks)
@@ -145,6 +145,9 @@ private struct WeeklyCard: View {
             VStack(spacing: 14) {
                 if let weekly = snapshot.weekly {
                     row(title: snapshot.title(.weekly), window: weekly, tint: snapshot.provider.tint)
+                }
+                if let modelWindow = snapshot.model {
+                    row(title: snapshot.title(.model), window: modelWindow, tint: Theme.modelLine)
                 }
                 ForEach(snapshot.extras ?? [], id: \.name) { extra in
                     row(title: extra.name, window: extra.window, tint: snapshot.provider.tint.opacity(0.75))

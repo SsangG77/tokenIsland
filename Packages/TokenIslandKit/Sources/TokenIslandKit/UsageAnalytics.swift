@@ -7,6 +7,8 @@ public struct UsageBucket: Hashable, Sendable {
     public var sessionPeak: Double?
     /// 구간 안 마지막 주간 사용률.
     public var weekly: Double?
+    /// 구간 안 마지막 모델별 주간 사용률(Claude Fable).
+    public var model: Double? = nil
     /// 구간 안에서 세션 한도가 초기화됨.
     public var sessionReset: Bool
     /// 구간 안에서 주간 한도가 초기화됨.
@@ -23,6 +25,8 @@ public struct UsageInsights: Hashable, Sendable {
     public var lightDays: Int
     public var averageSession: Double?
     public var averageWeekly: Double?
+    /// 모델별 주간 평균(Claude Fable). 기록이 없으면 nil.
+    public var averageModel: Double? = nil
     /// 기록이 있는 날 수.
     public var activeDays: Int
 }
@@ -53,6 +57,9 @@ public enum UsageAnalytics {
                 }
                 if let weekly = sample.weekly {
                     result[index].weekly = weekly
+                }
+                if let model = sample.model {
+                    result[index].model = model
                 }
                 if let before = previous {
                     if let a = before.session, let b = sample.session, a - b > resetDrop {
@@ -91,12 +98,14 @@ public enum UsageAnalytics {
         let peaks = dailyPeaks(sorted, calendar: calendar)
         let sessions = sorted.compactMap { $0.session }
         let weeklies = sorted.compactMap { $0.weekly }
+        let models = sorted.compactMap { $0.model }
         return UsageInsights(
             limitHits: hits,
             heavyDays: peaks.values.filter { $0 >= 0.9 }.count,
             lightDays: peaks.values.filter { $0 < 0.25 }.count,
             averageSession: average(sessions),
             averageWeekly: average(weeklies),
+            averageModel: average(models),
             activeDays: peaks.count
         )
     }
@@ -127,12 +136,14 @@ public enum UsageAnalytics {
             let session = min(1, sessionPhase * dayFactor * intensity * 1.25)
             let weekPhase = Double(hourIndex % 168) / 167
             let weekly = min(1, weekPhase * 0.75 * intensity)
-            result.append(UsageSample(date: date, session: session, weekly: weekly))
+            let model: Double? = provider.kinds.contains(.model) ? min(1, weekPhase * 0.55 * intensity) : nil
+            result.append(UsageSample(date: date, session: session, weekly: weekly, model: model))
         }
         result.append(UsageSample(
             date: now,
             session: current.session?.usedFraction,
-            weekly: current.weekly?.usedFraction
+            weekly: current.weekly?.usedFraction,
+            model: current.model?.usedFraction
         ))
         return result
     }

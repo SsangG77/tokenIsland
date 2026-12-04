@@ -169,6 +169,19 @@ private struct ServiceCard: View {
                     }
                 }
 
+                if let modelWindow = snapshot.model {
+                    VStack(spacing: 6) {
+                        HStack {
+                            Text("\(snapshot.title(.model)) \(UsageText.percent(modelWindow))")
+                            Spacer()
+                            Text(UsageText.resetLong(modelWindow.resetsAt))
+                        }
+                        .scaledFont(12, .medium)
+                        .foregroundStyle(Theme.text2)
+                        UsageBar(fraction: modelWindow.usedFraction, tint: Theme.modelLine, height: 12)
+                    }
+                }
+
                 ForEach(snapshot.extras ?? [], id: \.name) { extra in
                     VStack(spacing: 6) {
                         HStack {

@@ -151,8 +151,11 @@ private struct UsageChartView: View {
                 if snapshot.weekly != nil {
                     LimitFigure(title: snapshot.title(.weekly), window: snapshot.weekly, now: entry.date, large: false)
                 }
+                if snapshot.model != nil {
+                    LimitFigure(title: snapshot.title(.model), window: snapshot.model, now: entry.date, large: false)
+                }
             }
-            chart(tint: provider.tint, hasWeekly: snapshot.weekly != nil)
+            chart(tint: provider.tint, hasWeekly: snapshot.weekly != nil, hasModel: snapshot.model != nil)
                 .overlay(alignment: .leading) {
                     if !entry.isPro {
                         FreeLockOverlay()
@@ -164,6 +167,9 @@ private struct UsageChartView: View {
                 Legend(color: provider.tint, text: snapshot.tag(.session))
                 if snapshot.weekly != nil {
                     Legend(color: Theme.ink, text: snapshot.tag(.weekly), dashed: true)
+                }
+                if snapshot.model != nil {
+                    Legend(color: Theme.modelLine, text: snapshot.tag(.model))
                 }
                 Spacer()
                 Text(entry.isPro ? "최근 24시간" : "최근 6시간")
@@ -180,7 +186,7 @@ private struct UsageChartView: View {
         return entry.samples.filter { $0.date >= start }
     }
 
-    private func chart(tint: Color, hasWeekly: Bool) -> some View {
+    private func chart(tint: Color, hasWeekly: Bool, hasModel: Bool) -> some View {
         Chart {
             ForEach(visibleSamples, id: \.date) { sample in
                 if let session = sample.session {
@@ -196,6 +202,11 @@ private struct UsageChartView: View {
                     LineMark(x: .value("시각", sample.date), y: .value("사용률", weekly * 100), series: .value("한도", "weekly"))
                         .foregroundStyle(Theme.ink)
                         .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                }
+                if hasModel, let modelValue = sample.model {
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", modelValue * 100), series: .value("한도", "model"))
+                        .foregroundStyle(Theme.modelLine)
+                        .lineStyle(StrokeStyle(lineWidth: 2))
                 }
             }
         }

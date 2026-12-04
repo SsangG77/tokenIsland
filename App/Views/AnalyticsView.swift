@@ -258,6 +258,9 @@ private struct CurrentSessionSection: View {
                 if snapshot.provider.kinds.contains(.weekly) {
                     LegendItem(color: Theme.weeklyLine, text: snapshot.tag(.weekly))
                 }
+                if snapshot.model != nil {
+                    LegendItem(color: Theme.modelLine, text: snapshot.tag(.model))
+                }
                 LegendItem(color: Theme.text4, text: "점선은 예측")
             }
             WarnBanner(text: forecastText)
@@ -319,6 +322,13 @@ private struct CurrentSessionSection: View {
         if let current = snapshot.weekly?.usedFraction {
             weeklyPoints.append(plot.point(nowX, current))
         }
+        var modelPoints = samples.compactMap { sample -> CGPoint? in
+            guard let value = sample.model else { return nil }
+            return plot.point(position(sample.date), value)
+        }
+        if let current = snapshot.model?.usedFraction {
+            modelPoints.append(plot.point(nowX, current))
+        }
 
         if let first = sessionPoints.first, let last = sessionPoints.last, sessionPoints.count > 1 {
             var area = plot.line(sessionPoints)
@@ -329,6 +339,7 @@ private struct CurrentSessionSection: View {
         }
         context.stroke(plot.line(sessionPoints), with: .color(tint), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
         context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
 
         // 지금부터 재설정까지의 예측. 점선.
         if let current = snapshot.session?.usedFraction, let projected = projectedSession {
@@ -414,6 +425,9 @@ private struct HistorySection: View {
                 if provider.kinds.contains(.weekly) {
                     LegendItem(color: Theme.weeklyLine, text: provider.tag(.weekly))
                 }
+                if history.contains(where: { $0.model != nil }) {
+                    LegendItem(color: Theme.modelLine, text: provider.tag(.model))
+                }
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.counterclockwise")
                         .scaledFont(10, .heavy)
@@ -481,6 +495,7 @@ private struct HistorySection: View {
 
         let slot = plot.rect.width / CGFloat(buckets.count)
         var weeklyPoints: [CGPoint] = []
+        var modelPoints: [CGPoint] = []
         for (index, bucket) in buckets.enumerated() {
             let center = (Double(index) + 0.5) / Double(buckets.count)
             if let peak = bucket.sessionPeak, peak > 0 {
@@ -497,8 +512,12 @@ private struct HistorySection: View {
             if let weekly = bucket.weekly {
                 weeklyPoints.append(plot.point(center, weekly))
             }
+            if let modelValue = bucket.model {
+                modelPoints.append(plot.point(center, modelValue))
+            }
         }
         context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
     }
 }
 
@@ -683,12 +702,16 @@ private struct InsightsSection: View {
     }
 
     private func stats(_ insights: UsageInsights) -> [StatItem] {
-        [
+        var items = [
             StatItem(label: "많이 쓴 날", value: "\(insights.heavyDays)", detail: "90% 이상인 날", color: Theme.danger),
             StatItem(label: "적게 쓴 날", value: "\(insights.lightDays)", detail: "25% 미만인 날", color: Theme.good),
             StatItem(label: "평균 \(provider.tag(.session))", value: percent(insights.averageSession), detail: provider.title(.session), color: provider.tint),
             StatItem(label: "평균 \(provider.tag(.weekly))", value: percent(insights.averageWeekly), detail: provider.title(.weekly), color: provider.tint),
         ]
+        if insights.averageModel != nil {
+            items.append(StatItem(label: "평균 \(provider.tag(.model))", value: percent(insights.averageModel), detail: provider.title(.model), color: Theme.modelLine))
+        }
+        return items
     }
 }
 

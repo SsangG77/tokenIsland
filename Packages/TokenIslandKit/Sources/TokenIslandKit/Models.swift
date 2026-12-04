@@ -47,7 +47,8 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 이 서비스가 주는 한도 창. 첫 번째가 대표 한도.
     public var kinds: [LimitKind] {
         switch self {
-        case .claude, .chatgpt, .gemini, .copilot, .manus, .t3chat: [.session, .weekly]
+        case .claude: [.session, .weekly, .model]
+        case .chatgpt, .gemini, .copilot, .manus, .t3chat: [.session, .weekly]
         case .perplexity, .grok, .elevenlabs, .cursor: [.session]
         }
     }
@@ -55,6 +56,8 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 화면 이름. 예: "5시간 세션".
     public func title(_ kind: LimitKind) -> String {
         switch (self, kind) {
+        case (.claude, .model): "주간 Fable"
+        case (_, .model): "모델별 한도"
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5시간 세션"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "주간 한도"
         case (.perplexity, _): "월 크레딧"
@@ -73,6 +76,8 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 짧은 표시. 다이나믹 아일랜드와 위젯에 씀.
     public func tag(_ kind: LimitKind) -> String {
         switch (self, kind) {
+        case (.claude, .model): "Fable"
+        case (_, .model): "모델"
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5h"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "7d"
         case (.perplexity, _), (.elevenlabs, _), (.cursor, _): "월"
@@ -89,6 +94,7 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 기본 길이(초). 응답에 길이가 있으면 그 값이 먼저임.
     public func length(_ kind: LimitKind) -> TimeInterval {
         switch (self, kind) {
+        case (_, .model): 7 * 86_400
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): 5 * 3600
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): 7 * 86_400
         case (.grok, _): 2 * 3600
@@ -100,9 +106,9 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
 }
 
 /// 한도 자리. 서비스마다 뜻이 다름. 이름과 길이는 `Provider.title`, `Provider.length` 참고.
-/// Claude 기준으로 session은 5시간 창, weekly는 7일 창.
+/// Claude 기준으로 session은 5시간 창, weekly는 7일 창, model은 모델별 주간 창(Fable).
 public enum LimitKind: String, Codable, CaseIterable, Sendable {
-    case session, weekly
+    case session, weekly, model
 }
 
 /// 한 한도 창의 현재 상태.
@@ -143,20 +149,27 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
     public var fetchedAt: Date
     /// 추가 한도. 없으면 nil.
     public var extras: [ExtraWindow]?
+    /// 모델별 주간 한도. 예: Claude Fable. 요금제에 없으면 nil.
+    public var model: LimitWindow?
+    /// 모델별 한도의 모델 이름(서비스가 준 값). 예: "Fable".
+    public var modelName: String?
 
-    public init(provider: Provider, plan: String? = nil, session: LimitWindow?, weekly: LimitWindow?, fetchedAt: Date, extras: [ExtraWindow]? = nil) {
+    public init(provider: Provider, plan: String? = nil, session: LimitWindow?, weekly: LimitWindow?, fetchedAt: Date, extras: [ExtraWindow]? = nil, model: LimitWindow? = nil, modelName: String? = nil) {
         self.provider = provider
         self.plan = plan
         self.session = session
         self.weekly = weekly
         self.fetchedAt = fetchedAt
         self.extras = extras
+        self.model = model
+        self.modelName = modelName
     }
 
     public func window(_ kind: LimitKind) -> LimitWindow? {
         switch kind {
         case .session: session
         case .weekly: weekly
+        case .model: model
         }
     }
 
@@ -176,12 +189,14 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
 
     /// 한도 창의 화면 이름. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5시간 한도".
     public func title(_ kind: LimitKind) -> String {
+        if kind == .model, let name = modelName, !name.isEmpty { return "주간 \(name)" }
         if namesByLength, let length = window(kind)?.length, let name = LimitSpan.title(length) { return name }
         return provider.title(kind)
     }
 
     /// 한도 창의 짧은 표시. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5h".
     public func tag(_ kind: LimitKind) -> String {
+        if kind == .model, let name = modelName, !name.isEmpty { return name }
         if namesByLength, let length = window(kind)?.length, let name = LimitSpan.tag(length) { return name }
         return provider.tag(kind)
     }

@@ -52,6 +52,8 @@ enum Theme {
     static let danger = Color(light: 0xE03131, dark: 0xFF6B6B)
     static let good = Color(light: 0x2B8A3E, dark: 0x51CF66)
     static let weeklyLine = ink
+    /// 모델별 주간 한도(Claude Fable) 선과 막대. 보라.
+    static let modelLine = Color(light: 0x7048E8, dark: 0xB197FC)
     static let grid = Color(light: 0xDDD5BD, dark: 0x3A3A3A)
     /// 히트맵 빈 칸.
     static let heatEmpty = Color(light: 0xEFE7CF, dark: 0x2A2A2A)

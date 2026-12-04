@@ -219,7 +219,7 @@ private struct RectangularView: View {
     let isPro: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: snapshot.model != nil ? 1 : 3) {
             HStack(spacing: 4) {
                 Text(snapshot.provider.displayName)
                     .scaledFont(13, .black)
@@ -227,13 +227,19 @@ private struct RectangularView: View {
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .scaledFont(11, .medium)
             }
-            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false)
+            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false, tagWidth: tagWidth)
             if snapshot.weekly != nil {
-                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro)
+                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro, tagWidth: tagWidth)
+            }
+            if snapshot.model != nil {
+                LimitSegmentRow(tag: snapshot.tag(.model), window: snapshot.model, isLocked: !isPro, tagWidth: tagWidth)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// 모델 이름(예: Fable) 줄이 있으면 이름 칸을 넓힘.
+    private var tagWidth: CGFloat { snapshot.model != nil ? 30 : 20 }
 }
 
 private struct LimitSegmentRow: View {
@@ -241,12 +247,15 @@ private struct LimitSegmentRow: View {
     let window: LimitWindow?
     /// 무료의 두 번째 한도. 칸은 비워서 흐리게, 값 대신 자물쇠.
     let isLocked: Bool
+    var tagWidth: CGFloat = 20
 
     var body: some View {
         HStack(spacing: 4) {
             Text(tag)
                 .scaledFont(10, .heavy)
-                .frame(width: 20, alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: tagWidth, alignment: .leading)
             UsageBar(
                 fraction: isLocked ? 0 : (window?.usedFraction ?? 0),
                 tint: Color.primary,
@@ -321,6 +330,9 @@ private struct CompareWidgetView: View {
         ]
         if only.weekly != nil {
             result.append(CompareRow(id: "weekly", title: only.title(.weekly), tint: only.provider.tint, window: only.weekly))
+        }
+        if only.model != nil {
+            result.append(CompareRow(id: "model", title: only.title(.model), tint: Theme.modelLine, window: only.model))
         }
         return result
     }
