@@ -37,34 +37,36 @@ enum UsageNotifications {
         return granted ?? false
     }
 
-    static func notifyThreshold(provider: Provider, percent: Int, threshold: Int) {
+    /// `label`은 화면에 쓰는 계정 이름. 예: "Claude · 회사".
+    static func notifyThreshold(account: Account, label: String, percent: Int, threshold: Int) {
         let content = UNMutableNotificationContent()
-        content.title = "\(provider.displayName) \(provider.title(.session)) \(percent)%"
+        content.title = "\(label) \(account.provider.title(.session)) \(percent)%"
         content.body = "설정한 기준 \(threshold)%를 넘음."
         content.sound = .default
-        let request = UNNotificationRequest(identifier: "threshold.\(provider.rawValue)", content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: "threshold.\(account.id)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 
-    /// 세션 한도가 초기화되는 시각에 알림을 예약함. 같은 서비스의 이전 예약은 바꿈.
-    static func scheduleReset(provider: Provider, at date: Date) {
-        cancelReset(provider: provider)
+    /// 세션 한도가 초기화되는 시각에 알림을 예약함. 같은 계정의 이전 예약은 바꿈.
+    static func scheduleReset(account: Account, label: String, at date: Date) {
+        cancelReset(account: account.id)
         let interval = date.timeIntervalSinceNow
         guard interval > 5 else { return }
         let content = UNMutableNotificationContent()
-        content.title = "\(provider.displayName) \(provider.title(.session)) 초기화"
+        content.title = "\(label) \(account.provider.title(.session)) 초기화"
         content.body = "한도가 다시 참."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-        let request = UNNotificationRequest(identifier: resetIdentifier(provider), content: content, trigger: trigger)
+        let request = UNNotificationRequest(identifier: resetIdentifier(account.id), content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 
-    static func cancelReset(provider: Provider) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [resetIdentifier(provider)])
+    static func cancelReset(account: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [resetIdentifier(account)])
     }
 
-    private static func resetIdentifier(_ provider: Provider) -> String {
-        "reset.\(provider.rawValue)"
+    /// 알림 ID. 첫 계정은 예전 ID(`reset.claude`)와 같음.
+    private static func resetIdentifier(_ account: String) -> String {
+        "reset.\(account)"
     }
 }

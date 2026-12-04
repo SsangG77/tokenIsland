@@ -48,4 +48,38 @@ final class ClaudeUsageParserTests: XCTestCase {
     func testEmptyOrganizationsThrows() {
         XCTAssertThrowsError(try ClaudeUsageParser.pickOrganization(Data("[]".utf8)))
     }
+
+    func testFableFromScopedLimits() throws {
+        let json = #"""
+        {"five_hour": {"utilization": 10, "resets_at": null},
+         "seven_day": {"utilization": 40, "resets_at": null},
+         "seven_day_overage_included": {"utilization": 30, "resets_at": null},
+         "limits": [
+           {"kind": "session", "group": "session", "percent": 10, "resets_at": null},
+           {"kind": "weekly_scoped", "group": "weekly", "percent": 62, "resets_at": "2026-12-03T00:00:00Z",
+            "scope": {"model": {"display_name": "Fable"}}}
+         ]}
+        """#
+        let snapshot = try ClaudeUsageParser.parseUsage(Data(json.utf8))
+        XCTAssertEqual(snapshot.model?.usedPercent, 62)
+        XCTAssertEqual(snapshot.model?.resetsAt, Date(timeIntervalSince1970: 1_796_256_000))
+        XCTAssertEqual(snapshot.modelName, "Fable")
+        XCTAssertEqual(snapshot.title(.model), "주간 Fable")
+        XCTAssertEqual(snapshot.tag(.model), "Fable")
+        XCTAssertNil(snapshot.extras)
+    }
+
+    func testFableFromLegacyKey() throws {
+        let json = #"{"five_hour": {"utilization": 10, "resets_at": null}, "seven_day_overage_included": {"utilization": 25, "resets_at": null}}"#
+        let snapshot = try ClaudeUsageParser.parseUsage(Data(json.utf8))
+        XCTAssertEqual(snapshot.model?.usedPercent, 25)
+        XCTAssertEqual(snapshot.window(.model)?.usedPercent, 25)
+    }
+
+    func testNoFableOnPlanWithoutIt() throws {
+        let json = #"{"five_hour": {"utilization": 10, "resets_at": null}}"#
+        let snapshot = try ClaudeUsageParser.parseUsage(Data(json.utf8))
+        XCTAssertNil(snapshot.model)
+        XCTAssertEqual(snapshot.title(.model), "주간 Fable")
+    }
 }

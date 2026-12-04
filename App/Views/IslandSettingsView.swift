@@ -12,10 +12,10 @@ struct IslandSettingsView: View {
                 ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값을 따로 선택")
 
                 VStack(spacing: 10) {
-                    IslandPreview(config: model.islandConfig, snapshots: model.snapshots, isRightLocked: !model.isPro)
+                    IslandPreview(config: model.islandConfig, snapshots: model.snapshots, accounts: model.displayAccounts, isRightLocked: !model.isPro)
                     Text(summary)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.text3)
+                        .scaledFont(12, .medium)
+                        .foregroundStyle(Theme.onAccent)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 20)
@@ -25,13 +25,13 @@ struct IslandSettingsView: View {
                 // 왼쪽, 오른쪽 설정을 두 열로 나란히 둠.
                 HStack(alignment: .top, spacing: 12) {
                     SlotPicker(
-                        title: "왼쪽", providers: Provider.shown, connected: model.available,
+                        title: "왼쪽", providers: Provider.shown, connected: model.available, accounts: model.displayAccounts,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
                     // 무료도 오른쪽 목록이 그대로 보임. 누르는 순간 페이월을 띄움.
                     SlotPicker(
-                        title: "오른쪽", providers: Provider.shown, connected: model.available,
+                        title: "오른쪽", providers: Provider.shown, connected: model.available, accounts: model.displayAccounts,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing,
                         isProOnly: !model.isPro
                     )
@@ -49,7 +49,7 @@ struct IslandSettingsView: View {
 
                 Toggle(isOn: $model.autoStartIsland) {
                     Text("한도 70% 넘으면 자동 시작")
-                        .font(.system(size: 14, weight: .medium))
+                        .scaledFont(14, .medium)
                         .foregroundStyle(Theme.text)
                 }
                 .tint(Theme.ink)
@@ -62,15 +62,14 @@ struct IslandSettingsView: View {
                     Task { await model.toggleLiveActivity() }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(!model.canStartLiveActivity && !model.isLiveActivityRunning)
 
-                if !model.canStartLiveActivity {
-                    Text("고른 서비스의 사용량이 아직 없음. 서비스를 연결하거나 다른 서비스를 선택.")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.text4)
-                } else if model.isShowingSampleData {
+                if model.isShowingSampleData {
                     Text("서비스 연결 전에는 예시 값으로 시작함.")
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
+                        .foregroundStyle(Theme.text4)
+                } else if model.islandHasEmptySlot {
+                    Text("사용량이 아직 없는 쪽은 --로 표시됨. 사용량이 생기면 자동으로 채워짐.")
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                 }
             }
@@ -79,6 +78,7 @@ struct IslandSettingsView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tabBarBottomInset()
         .sheet(isPresented: $isShowingPro) {
             ProView()
         }
@@ -87,7 +87,11 @@ struct IslandSettingsView: View {
     private var summary: String {
         let config = model.islandConfig
         if !model.isPro { return "오른쪽은 Pro에서 표시됨. 무료는 왼쪽만 나옴" }
-        if config.leading == config.trailing { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
+        let accounts = model.displayAccounts
+        let left = accounts.resolve(config.leading)?.id, right = accounts.resolve(config.trailing)?.id
+        if config.leading.provider == config.trailing.provider, left != right { return "같은 AI의 두 계정을 나란히 표시" }
+        if config.leading.provider == config.trailing.provider, config.leading.kind == config.trailing.kind,
+           config.valueMode(for: config.leading) == config.valueMode(for: config.trailing) { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
         if config.leading.provider == config.trailing.provider { return "같은 AI의 두 한도를 나란히 표시" }
         return "서로 다른 AI를 나란히 표시"
     }
@@ -99,6 +103,8 @@ private struct SlotPicker: View {
     let providers: [Provider]
     /// 값을 보여 줄 수 있는 AI. 나머지에 로그인 필요 표시를 붙임.
     let connected: Set<Provider>
+    /// 화면에 보여 줄 계정. 계정이 2개 이상인 AI는 계정마다 한 줄로 나옴.
+    let accounts: [Account]
     /// 쪽별 선택이 없을 때 켜진 것으로 보여 줄 값.
     let fallback: IslandValueMode
     @Binding var slot: IslandSlot
@@ -107,28 +113,53 @@ private struct SlotPicker: View {
 
     private var mode: IslandValueMode { slot.mode ?? fallback }
 
+    /// AI 목록의 한 줄. 계정이 여러 개인 AI는 계정마다 한 줄.
+    private struct Choice: Identifiable {
+        let provider: Provider
+        /// 계정이 여러 개일 때만 있음.
+        let account: Account?
+
+        var id: String { account?.id ?? provider.rawValue }
+        var title: String { account.map { "\(provider.displayName) · \($0.name)" } ?? provider.displayName }
+    }
+
+    private var choices: [Choice] {
+        providers.flatMap { provider -> [Choice] in
+            let list = accounts.of(provider)
+            guard list.count > 1 else { return [Choice(provider: provider, account: nil)] }
+            return list.map { Choice(provider: provider, account: $0) }
+        }
+    }
+
+    private func isOn(_ choice: Choice) -> Bool {
+        guard slot.provider == choice.provider else { return false }
+        guard let account = choice.account else { return true }
+        return accounts.resolve(slot)?.id == account.id
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 15, weight: .black))
+                    .scaledFont(15, .black)
                     .foregroundStyle(Theme.text)
                 if isProOnly { ProTag() }
             }
             heading("AI")
             PickList {
-                ForEach(Array(providers.enumerated()), id: \.element) { index, provider in
+                ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
+                    let provider = choice.provider
                     if index > 0 { PickDivider() }
                     PickRow(
-                        title: provider.displayName,
+                        title: choice.title,
                         provider: provider,
                         needsLogin: !connected.contains(provider),
-                        isOn: slot.provider == provider,
+                        isOn: isOn(choice),
                         accent: provider.tint
                     ) {
                         // 고른 서비스에 없는 한도 종류면 대표 한도로 바꿈.
                         let kind = provider.kinds.contains(slot.kind) ? slot.kind : .session
-                        slot = IslandSlot(provider: provider, kind: kind, mode: slot.mode)
+                        slot = IslandSlot(provider: provider, kind: kind, mode: slot.mode, accountID: choice.account?.id)
                     }
                 }
             }
@@ -156,7 +187,7 @@ private struct SlotPicker: View {
 
     private func heading(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12, weight: .heavy))
+            .scaledFont(12, .heavy)
             .foregroundStyle(Theme.text3)
             .padding(.top, 4)
     }
@@ -200,30 +231,30 @@ private struct PickRow: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 14, weight: .black))
-                        .foregroundStyle(needsLogin && !isOn ? Theme.text4 : Theme.ink)
+                        .scaledFont(14, .black)
+                        .foregroundStyle(isOn ? Theme.onAccent : (needsLogin ? Theme.text4 : Theme.ink))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if needsLogin {
                         HStack(spacing: 3) {
                             Image(systemName: "lock.fill")
-                                .font(.system(size: 9, weight: .heavy))
+                                .scaledFont(9, .heavy)
                             Text("로그인 필요")
-                                .font(.system(size: 10, weight: .heavy))
+                                .scaledFont(10, .heavy)
                         }
-                        .foregroundStyle(isOn ? Theme.ink : Theme.warn)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.warn)
                     }
                 }
                 Spacer(minLength: 2)
                 if isOn {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .black))
-                        .foregroundStyle(Theme.ink)
+                        .scaledFont(13, .black)
+                        .foregroundStyle(Theme.onAccent)
                 }
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(minHeight: 46)
             .background(isOn ? accent : Theme.card)
             .contentShape(Rectangle())
         }
@@ -236,6 +267,7 @@ private struct PickRow: View {
 private struct IslandPreview: View {
     let config: IslandConfig
     let snapshots: [UsageSnapshot]
+    let accounts: [Account]
     /// 무료. 오른쪽 값은 보이지만 자물쇠를 붙임.
     let isRightLocked: Bool
 
@@ -245,7 +277,7 @@ private struct IslandPreview: View {
             Spacer(minLength: 24)
             if isRightLocked {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 10, weight: .heavy))
+                    .scaledFont(10, .heavy)
                     .foregroundStyle(Color.white.opacity(0.7))
             }
             side(config.trailing, badgeFirst: false)
@@ -254,30 +286,70 @@ private struct IslandPreview: View {
         .padding(.horizontal, 12)
         .frame(width: 290, height: 37)
         .background(Color.black, in: Capsule())
+        // 실제 다이나믹 아일랜드처럼 글자 크기를 고정함.
+        .dynamicTypeSize(.large)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("미리보기")
     }
 
     private func side(_ slot: IslandSlot, badgeFirst: Bool) -> some View {
+        // 실제 아일랜드와 같음: 값이 먼저, 자리가 모자라면 로고를 빼고 색으로만 구분.
+        ViewThatFits(in: .horizontal) {
+            row(slot, badgeFirst: badgeFirst, showLogo: true)
+            row(slot, badgeFirst: badgeFirst, showLogo: false)
+        }
+    }
+
+    private func row(_ slot: IslandSlot, badgeFirst: Bool, showLogo: Bool) -> some View {
         HStack(spacing: 5) {
             if badgeFirst {
-                ProviderBadge(provider: slot.provider, size: 18)
+                number(slot)
+                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
                 value(slot)
             } else {
                 value(slot)
-                ProviderBadge(provider: slot.provider, size: 18)
+                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
+                number(slot)
             }
         }
     }
 
+    /// 양쪽이 같은 AI의 다른 계정이면 바깥 끝에 ①, ② 계정 번호 (실제 아일랜드와 같음).
+    @ViewBuilder
+    private func number(_ slot: IslandSlot) -> some View {
+        if let number = accountNumber(slot) {
+            Text(Self.circled(number))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(slot.provider.tint)
+                .fixedSize()
+        }
+    }
+
+    private func accountNumber(_ slot: IslandSlot) -> Int? {
+        guard !isRightLocked, config.leading.provider == config.trailing.provider,
+              let left = accounts.resolve(config.leading), let right = accounts.resolve(config.trailing),
+              left.id != right.id, let account = accounts.resolve(slot) else { return nil }
+        return accounts.of(slot.provider).firstIndex { $0.id == account.id }.map { $0 + 1 }
+    }
+
+    private static func circled(_ number: Int) -> String {
+        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
+        return String(Character(scalar))
+    }
+
     private func value(_ slot: IslandSlot) -> some View {
         Text(valueText(slot))
-            .font(.system(size: 14, weight: .black))
+            .scaledFont(14, .black)
             .foregroundStyle(slot.provider.tint)
+            .lineLimit(1)
+            .fixedSize()
+            .layoutPriority(1)
     }
 
     private func valueText(_ slot: IslandSlot) -> String {
-        guard let window = snapshots.first(where: { $0.provider == slot.provider })?.window(slot.kind) else { return "--" }
+        let account = accounts.resolve(slot)
+        let snapshot = account.flatMap { item in snapshots.first { $0.account == item.id } } ?? snapshots.first { $0.provider == slot.provider }
+        guard let window = snapshot?.window(slot.kind) else { return "--" }
         switch config.valueMode(for: slot) {
         case .percent: return "\(window.usedPercent)%"
         case .remaining: return UsageText.resetShort(window.resetsAt)

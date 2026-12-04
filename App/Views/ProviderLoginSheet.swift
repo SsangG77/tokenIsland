@@ -2,11 +2,22 @@ import SwiftUI
 import TokenIslandKit
 import WebKit
 
+/// 로그인 화면을 열 대상. `accountID`가 nil이면 새 계정 추가, 있으면 그 계정 다시 로그인.
+struct LoginTarget: Identifiable {
+    let provider: Provider
+    var accountID: String?
+
+    var id: String { accountID ?? "new.\(provider.rawValue)" }
+}
+
 /// 서비스 연결 화면. 웹 로그인이면 로그인 뒤 세션 쿠키를 받아 연결하고, API 키 방식이면 키를 입력받음.
+/// 로그인 화면은 매번 빈 세션으로 열려서, 같은 서비스의 다른 계정으로 바로 로그인할 수 있음.
 struct ProviderLoginSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let provider: Provider
+    /// 다시 로그인할 계정. nil이면 새 계정을 추가함.
+    var accountID: String? = nil
 
     @State private var isConnecting = false
     @State private var manualText = ""
@@ -25,7 +36,7 @@ struct ProviderLoginSheet: View {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                     }
                 }
-                .navigationTitle("\(provider.displayName) 연결")
+                .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -53,8 +64,19 @@ struct ProviderLoginSheet: View {
         }
     }
 
+    /// 이미 연결된 서비스에 계정을 더 넣는 중인지.
+    private var isAdding: Bool { accountID == nil && model.isConnected(provider) }
+
+    private var title: String {
+        if accountID != nil { return "\(provider.displayName) 다시 로그인" }
+        return isAdding ? "\(provider.displayName) 계정 추가" : "\(provider.displayName) 연결"
+    }
+
+    /// 로그인 화면을 열 수 있는지. 다시 로그인은 항상 되고, 새 계정은 무료 계정 수 안에서만.
+    private var canLogin: Bool { accountID != nil || model.canAddAccount(provider) }
+
     private var isWeb: Bool {
-        guard model.canConnect(provider) else { return false }
+        guard canLogin else { return false }
         if case .web = provider.connectMethod { return true }
         return false
     }
@@ -67,7 +89,7 @@ struct ProviderLoginSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.canConnect(provider) {
+        if canLogin {
             loginContent
         } else {
             // 연결 직전 화면. 한 단계만 남았다는 것을 보여 주고 Pro를 안내함.
@@ -75,17 +97,17 @@ struct ProviderLoginSheet: View {
                 ProviderBadge(provider: provider, size: 72)
                     .padding(.top, 24)
                 Text("\(provider.displayName) 연결까지 한 단계 남음")
-                    .font(.system(size: 22, weight: .black))
+                    .scaledFont(22, .black)
                     .foregroundStyle(Theme.text)
                     .multilineTextAlignment(.center)
-                Text("무료는 AI를 \(AppModel.freeConnectionLimit)개까지 연결함. Pro는 \(provider.displayName)도 바로 연결함.")
-                    .font(.system(size: 14, weight: .medium))
+                Text("무료는 계정을 \(AppModel.freeConnectionLimit)개까지 연결함. Pro는 \(provider.displayName)도 바로 연결함.")
+                    .scaledFont(14, .medium)
                     .foregroundStyle(Theme.text2)
                     .multilineTextAlignment(.center)
                 Button("Pro로 \(provider.displayName) 연결") { isShowingPro = true }
                     .buttonStyle(PrimaryButtonStyle())
                 Text("또는 설정에서 연결을 하나 해제한 뒤 다시 시도.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text4)
                 Spacer()
             }
@@ -103,9 +125,11 @@ struct ProviderLoginSheet: View {
         switch provider.connectMethod {
         case .web(let login):
             VStack(spacing: 0) {
-                Text("로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음. 2단계 인증은 \"다른 방법 시도\"를 선택.")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text2)
+                Text(isAdding
+                    ? "추가할 계정으로 로그인. 이미 연결한 계정은 그대로 유지됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음."
+                    : "로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음. 2단계 인증은 \"다른 방법 시도\"를 선택.")
+                    .scaledFont(12, .medium)
+                    .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
@@ -142,7 +166,7 @@ struct ProviderLoginSheet: View {
         guard !isConnecting else { return }
         isConnecting = true
         Task {
-            let saved = await model.connect(provider, credential: credential)
+            let saved = await model.connect(provider, credential: credential, accountID: accountID)
             isConnecting = false
             if saved {
                 dismiss()
@@ -163,15 +187,15 @@ private struct APIKeyForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(help)
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, .medium)
                     .foregroundStyle(Theme.text2)
                 SecureField("API 키", text: $key)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.system(size: 15, design: .monospaced))
+                    .scaledFont(15, design: .monospaced)
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 14)
-                    .frame(height: 48)
+                    .frame(minHeight: 48)
                     .brutalPanel()
                 Button("연결") {
                     onSubmit(trimmed)
@@ -179,7 +203,7 @@ private struct APIKeyForm: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!isValid)
                 Text("키는 이 기기 Keychain에만 저장하고 \(provider.displayName) 사용량 조회에만 씀.")
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
             .padding(20)

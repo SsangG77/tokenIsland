@@ -35,6 +35,9 @@ targets:
         CFBundleDisplayName: TokenIsland
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ssangg77.tokenisland
+            CFBundleURLSchemes: [tokenisland]
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true

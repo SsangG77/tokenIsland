@@ -4,8 +4,10 @@ import TokenIslandKit
 /// 설정: 서비스 연결, 알림, Pro.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var loginProvider: Provider?
-    @State private var disconnectProvider: Provider?
+    @State private var loginTarget: LoginTarget?
+    @State private var disconnectAccount: Account?
+    @State private var renameAccount: Account?
+    @State private var renameText = ""
     @State private var isShowingPro = false
     @State private var versionTaps = 0
     @State private var isAskingCode = false
@@ -24,23 +26,34 @@ struct SettingsView: View {
 
                     VStack(spacing: 10) {
                         ForEach(Provider.shown) { provider in
-                            let isOn = model.isConnected(provider)
-                            ServiceRow(
-                                provider: provider,
-                                status: status(provider),
-                                statusColor: statusColor(provider),
-                                buttonTitle: isOn ? "연결 해제" : "연결",
-                                isPrimary: !isOn,
-                                isEnabled: true
-                            ) {
-                                if isOn {
-                                    disconnectProvider = provider
-                                } else if model.canConnect(provider) {
-                                    loginProvider = provider
-                                } else {
-                                    // 무료 연결 수를 넘으면 바로 페이월을 띄움.
-                                    isShowingPro = true
+                            let accounts = model.accounts.of(provider)
+                            if accounts.isEmpty {
+                                ServiceRow(
+                                    provider: provider,
+                                    status: provider.connectHint,
+                                    statusColor: Theme.text3,
+                                    buttonTitle: "연결",
+                                    isPrimary: true,
+                                    isEnabled: true
+                                ) {
+                                    addAccount(provider)
                                 }
+                            } else {
+                                // 연결된 서비스는 계정을 줄로 나열하고 아래에 계정 추가를 둠.
+                                AccountGroup(
+                                    provider: provider,
+                                    accounts: accounts,
+                                    showsAdd: !model.isAccountLimitReached(provider),
+                                    status: { status($0) },
+                                    statusColor: { statusColor($0) },
+                                    onAdd: { addAccount(provider) },
+                                    onRename: { account in
+                                        renameText = account.name
+                                        renameAccount = account
+                                    },
+                                    onRelogin: { loginTarget = LoginTarget(provider: provider, accountID: $0.id) },
+                                    onDisconnect: { disconnectAccount = $0 }
+                                )
                             }
                         }
                     }
@@ -67,7 +80,7 @@ struct SettingsView: View {
                     }
 
                     Text(model.isDeveloperMode ? "TokenIsland \(appVersion), 개발자 모드" : "TokenIsland \(appVersion)")
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -79,9 +92,23 @@ struct SettingsView: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background.ignoresSafeArea())
+            .tabBarBottomInset()
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $loginProvider) { provider in
-                ProviderLoginSheet(provider: provider)
+            .sheet(item: $loginTarget) { target in
+                ProviderLoginSheet(provider: target.provider, accountID: target.accountID)
+            }
+            .alert("계정 이름", isPresented: Binding(
+                get: { renameAccount != nil },
+                set: { if !$0 { renameAccount = nil } }
+            )) {
+                TextField("예: 개인, 회사", text: $renameText)
+                Button("저장") {
+                    if let account = renameAccount { model.rename(account, to: renameText) }
+                    renameAccount = nil
+                }
+                Button("취소", role: .cancel) { renameAccount = nil }
+            } message: {
+                Text("\(Account.nameLimit)자까지. 사용량, 분석, 아일랜드에서 이 이름으로 구분함.")
             }
             .sheet(isPresented: $isShowingPro) {
                 ProView()
@@ -104,16 +131,16 @@ struct SettingsView: View {
                 Text("유료 기능이 다시 잠김.")
             }
             .confirmationDialog(
-                "\(disconnectProvider?.displayName ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
+                "\(disconnectAccount.map { model.label($0) } ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
                 isPresented: Binding(
-                    get: { disconnectProvider != nil },
-                    set: { if !$0 { disconnectProvider = nil } }
+                    get: { disconnectAccount != nil },
+                    set: { if !$0 { disconnectAccount = nil } }
                 ),
                 titleVisibility: .visible
             ) {
                 Button("연결 해제", role: .destructive) {
-                    if let provider = disconnectProvider { model.disconnect(provider) }
-                    disconnectProvider = nil
+                    if let account = disconnectAccount { model.disconnect(account) }
+                    disconnectAccount = nil
                 }
             }
         }
@@ -143,16 +170,23 @@ struct SettingsView: View {
         }
     }
 
-    private func status(_ provider: Provider) -> String {
-        guard model.isConnected(provider) else { return provider.connectHint }
-        if model.errors[provider] != nil { return "연결됨, 조회 실패" }
-        if let plan = model.snapshot(for: provider)?.plan { return "연결됨, \(plan)" }
+    /// 계정을 새로 추가함. 무료 계정 수를 넘으면 바로 페이월을 띄움.
+    private func addAccount(_ provider: Provider) {
+        if model.canAddAccount(provider) {
+            loginTarget = LoginTarget(provider: provider, accountID: nil)
+        } else {
+            isShowingPro = true
+        }
+    }
+
+    private func status(_ account: Account) -> String {
+        if model.errors[account.id] != nil { return "연결됨, 조회 실패" }
+        if let plan = model.snapshot(account: account)?.plan { return "연결됨, \(plan)" }
         return "연결됨"
     }
 
-    private func statusColor(_ provider: Provider) -> Color {
-        guard model.isConnected(provider) else { return Theme.text3 }
-        return model.errors[provider] == nil ? Theme.good : Theme.warn
+    private func statusColor(_ account: Account) -> Color {
+        model.errors[account.id] == nil ? Theme.good : Theme.warn
     }
 
     private var alertSummary: String {
@@ -183,19 +217,19 @@ private struct ServiceRow: View {
             ProviderBadge(provider: provider, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.displayName)
-                    .font(.system(size: 16, weight: .heavy))
+                    .scaledFont(16, .heavy)
                     .foregroundStyle(Theme.text)
                 Text(status)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(statusColor)
             }
             Spacer(minLength: 8)
             Button(action: action) {
                 Text(buttonTitle)
-                    .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(Theme.ink)
+                    .scaledFont(14, .heavy)
+                    .foregroundStyle(isPrimary ? Theme.onAccent : Theme.ink)
                     .padding(.horizontal, 16)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
                     .brutalPanel(fill: isPrimary ? Theme.accent : Theme.card, shadow: isPrimary ? 3 : 0)
             }
             .buttonStyle(.plain)
@@ -205,6 +239,91 @@ private struct ServiceRow: View {
         .padding(.leading, 16)
         .padding(.trailing, 14)
         .padding(.vertical, 14)
+        .brutalPanel()
+    }
+}
+
+/// 연결된 서비스 한 묶음. 계정 줄과 계정 추가 버튼.
+private struct AccountGroup: View {
+    let provider: Provider
+    let accounts: [Account]
+    /// 계정 수 상한에 닿으면 추가 버튼을 숨김.
+    let showsAdd: Bool
+    let status: (Account) -> String
+    let statusColor: (Account) -> Color
+    let onAdd: () -> Void
+    let onRename: (Account) -> Void
+    let onRelogin: (Account) -> Void
+    let onDisconnect: (Account) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                ProviderBadge(provider: provider, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.displayName)
+                        .scaledFont(16, .heavy)
+                        .foregroundStyle(Theme.text)
+                    Text("계정 \(accounts.count)개")
+                        .scaledFont(12, .medium)
+                        .foregroundStyle(Theme.text3)
+                }
+                Spacer(minLength: 8)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 14)
+            .padding(.vertical, 12)
+
+            ForEach(accounts) { account in
+                Rectangle().fill(Theme.ink).frame(height: 2)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.name)
+                            .scaledFont(15, .heavy)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Text(status(account))
+                            .scaledFont(12, .medium)
+                            .foregroundStyle(statusColor(account))
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        Button("이름 바꾸기") { onRename(account) }
+                        Button("다시 로그인") { onRelogin(account) }
+                        Button("연결 해제", role: .destructive) { onDisconnect(account) }
+                    } label: {
+                        Text("관리")
+                            .scaledFont(13, .heavy)
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 40)
+                            .brutalPanel(fill: Theme.card, shadow: 0)
+                    }
+                    .accessibilityLabel("\(account.name) 관리")
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 14)
+                .padding(.vertical, 10)
+            }
+
+            if showsAdd {
+                Rectangle().fill(Theme.ink).frame(height: 2)
+                Button(action: onAdd) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                            .scaledFont(13, .black)
+                        Text("계정 추가")
+                            .scaledFont(14, .heavy)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 46)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(provider.displayName) 계정 추가")
+            }
+        }
         .brutalPanel()
     }
 }
@@ -220,10 +339,10 @@ private struct PrivacyBox: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield")
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onAccent)
                 Text("로그인 정보 보호")
-                    .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(Theme.text)
+                    .scaledFont(14, .heavy)
+                    .foregroundStyle(Theme.onAccent)
             }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(lines, id: \.self) { line in
@@ -231,14 +350,14 @@ private struct PrivacyBox: View {
                         Text("•")
                         Text(line)
                     }
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.text2)
+                    .scaledFont(13, .medium)
+                    .foregroundStyle(Theme.onAccent)
                 }
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .brutalPanel(fill: Color(hex: 0xA5D8FF))
+        .brutalPanel(fill: Theme.info)
     }
 }
 
@@ -250,18 +369,18 @@ private struct MenuRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
+                .scaledFont(16, .medium)
                 .foregroundStyle(Theme.text2)
                 .frame(width: 24)
             Text(title)
-                .font(.system(size: 15, weight: .medium))
+                .scaledFont(15, .medium)
                 .foregroundStyle(Theme.text)
             Spacer()
             Text(detail)
-                .font(.system(size: 13, weight: .medium))
+                .scaledFont(13, .medium)
                 .foregroundStyle(Theme.text3)
             Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(12, .bold)
                 .foregroundStyle(Theme.text4)
         }
         .padding(.horizontal, 16)

@@ -61,3 +61,10 @@ enum UsageText {
         return "지금 속도면 \(duration(minutes: minutes)) 뒤 한도 도달"
     }
 }
+
+/// 위젯에서 앱을 여는 주소.
+enum WidgetLink {
+    static let scheme = "tokenisland"
+    static let proHost = "pro"
+    static let pro = URL(string: "tokenisland://pro")!
+}

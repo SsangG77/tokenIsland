@@ -6,7 +6,24 @@ import TokenIslandKit
 struct UsageActivityAttributes: ActivityAttributes {
     struct SlotState: Codable, Hashable {
         var slot: IslandSlot
-        var window: LimitWindow
+        /// 사용량 값. 아직 사용량이 없으면 nil이고 빈 상태로 보여 줌.
+        var window: LimitWindow?
+        /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 있음.
+        var accountName: String?
+        /// 계정 번호(1부터). 양쪽이 같은 서비스의 다른 계정일 때만 있음.
+        /// 좁은 다이나믹 아일랜드 바깥 끝에 ①, ②로 보여 줌.
+        var accountNumber: Int?
+        /// 계정 판별용 ID. 화면에는 쓰지 않음.
+        var accountID: String?
+
+        /// 서비스 이름과 계정 이름. 예: "Claude · 회사".
+        var title: String {
+            guard let name = accountName, !name.isEmpty else { return slot.provider.displayName }
+            return "\(slot.provider.displayName) · \(name)"
+        }
+
+        /// 값이 없으면 0으로 봄. 경고, 자동 시작 비교에 씀.
+        var usedFraction: Double { window?.usedFraction ?? 0 }
     }
 
     struct ContentState: Codable, Hashable {
@@ -17,7 +34,7 @@ struct UsageActivityAttributes: ActivityAttributes {
         var updatedAt: Date
         /// 표시 값. 없으면 사용률.
         var mode: IslandValueMode?
-        /// true면 왼쪽만 보여 줌 (무료). 없으면 양쪽.
+        /// true면 왼쪽만 값을 보여 주고 오른쪽은 잠금 표시 (무료). 없으면 양쪽.
         var single: Bool?
     }
 }

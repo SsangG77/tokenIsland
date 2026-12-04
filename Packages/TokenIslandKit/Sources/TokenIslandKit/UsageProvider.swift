@@ -32,12 +32,15 @@ extension UsageSnapshot {
         case .t3chat: (0.15, 0.33)
         }
         let hasSecond = provider.kinds.contains(.weekly)
+        let hasModel = provider.kinds.contains(.model)
         return UsageSnapshot(
             provider: provider,
             plan: nil,
             session: LimitWindow(usedFraction: s, resetsAt: now.addingTimeInterval(min(72 * 60, provider.length(.session) / 2))),
             weekly: hasSecond ? LimitWindow(usedFraction: w, resetsAt: now.addingTimeInterval(provider.length(.weekly) * 3 / 7)) : nil,
-            fetchedAt: now
+            fetchedAt: now,
+            model: hasModel ? LimitWindow(usedFraction: w * 0.7, resetsAt: now.addingTimeInterval(provider.length(.model) * 3 / 7)) : nil,
+            modelName: hasModel ? "Fable" : nil
         )
     }
 }

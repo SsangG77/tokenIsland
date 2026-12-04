@@ -5,16 +5,27 @@ import TokenIslandKit
 struct DetailView: View {
     @EnvironmentObject private var model: AppModel
     let provider: Provider
+    /// 보여 줄 계정. nil이면 서비스의 첫 계정.
+    var accountID: String? = nil
+
+    private var account: Account? {
+        let accounts = model.accounts(for: provider)
+        return accountID.flatMap { accounts.find($0) } ?? accounts.first
+    }
+
+    private var snapshot: UsageSnapshot? {
+        account.flatMap { model.snapshot(account: $0) } ?? (accountID == nil ? model.snapshot(for: provider) : nil)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let snapshot = model.snapshot(for: provider) {
+                if let snapshot {
                     Text(subtitle(snapshot))
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
                     SessionCard(snapshot: snapshot)
-                    if snapshot.weekly != nil || !(snapshot.extras ?? []).isEmpty {
+                    if snapshot.weekly != nil || snapshot.model != nil || !(snapshot.extras ?? []).isEmpty {
                         WeeklyCard(snapshot: snapshot)
                     }
                     RecentDaysCard(provider: provider, peaks: recentPeaks)
@@ -27,7 +38,6 @@ struct DetailView: View {
                         )
                     }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!model.canStartLiveActivity && !model.isLiveActivityRunning)
                 } else {
                     NoticeBanner(text: "아직 사용량이 없음. 설정 탭에서 서비스를 연결.")
                 }
@@ -37,21 +47,26 @@ struct DetailView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle(provider.displayName)
+        .tabBarBottomInset()
+        .navigationTitle(snapshot?.displayName ?? provider.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.background, for: .navigationBar)
     }
 
     private func subtitle(_ snapshot: UsageSnapshot) -> String {
         let plan = snapshot.plan ?? "플랜 정보 없음"
-        return model.isShowingSampleData ? "\(plan), 예시 값" : model.isDemo(provider) ? "\(plan), 더미 값" : "\(plan), 계정 1개"
+        if model.isShowingSampleData { return "\(plan), 예시 값" }
+        if let account, model.isDemo(account) { return "\(plan), 더미 값" }
+        let count = model.accounts(for: provider).count
+        return count > 1 ? "\(plan), 계정 \(count)개 중 \(account?.name ?? "")" : "\(plan), 계정 1개"
     }
 
     /// 오늘까지 7일의 날짜와 대표 한도 최고치.
     private var recentPeaks: [DayPeak] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let peaks = UsageAnalytics.dailyPeaks(model.history(for: provider), calendar: calendar)
+        let history = account.map { model.history(account: $0) } ?? model.history(for: provider)
+        let peaks = UsageAnalytics.dailyPeaks(history, calendar: calendar)
         var result: [DayPeak] = []
         for offset in stride(from: 6, through: 0, by: -1) {
             guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
@@ -79,10 +94,10 @@ private struct SessionCard: View {
                     RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 12)
                     VStack(spacing: 2) {
                         Text(UsageText.percent(snapshot.session))
-                            .font(.system(size: 32, weight: .black))
+                            .scaledFont(32, .black)
                             .foregroundStyle(Theme.text)
                         Text(snapshot.title(.session))
-                            .font(.system(size: 11, weight: .medium))
+                            .scaledFont(11, .medium)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .foregroundStyle(Theme.text3)
@@ -93,15 +108,15 @@ private struct SessionCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("초기화까지")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                         countdown
-                            .font(.system(size: 22, weight: .black))
+                            .scaledFont(22, .black)
                             .foregroundStyle(Theme.text)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("예상 한도 도달")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                         forecast
                     }
@@ -128,11 +143,11 @@ private struct SessionCard: View {
         if let hit = UsageText.limitHitDate(snapshot, now: now) {
             let minutes = max(1, Int(hit.timeIntervalSince(now) / 60))
             Text("\(UsageText.duration(minutes: minutes)) 뒤 (\(hit.formatted(date: .omitted, time: .shortened)))")
-                .font(.system(size: 16, weight: .heavy))
+                .scaledFont(16, .heavy)
                 .foregroundStyle(Theme.warn)
         } else {
             Text("초기화 전 도달 없음")
-                .font(.system(size: 16, weight: .heavy))
+                .scaledFont(16, .heavy)
                 .foregroundStyle(Theme.good)
         }
     }
@@ -146,6 +161,9 @@ private struct WeeklyCard: View {
             VStack(spacing: 14) {
                 if let weekly = snapshot.weekly {
                     row(title: snapshot.title(.weekly), window: weekly, tint: snapshot.provider.tint)
+                }
+                if let modelWindow = snapshot.model {
+                    row(title: snapshot.title(.model), window: modelWindow, tint: Theme.modelLine)
                 }
                 ForEach(snapshot.extras ?? [], id: \.name) { extra in
                     row(title: extra.name, window: extra.window, tint: snapshot.provider.tint.opacity(0.75))
@@ -163,7 +181,7 @@ private struct WeeklyCard: View {
                 Text("\(UsageText.percent(window)), \(UsageText.resetLong(window?.resetsAt))")
                     .foregroundStyle(Theme.text2)
             }
-            .font(.system(size: 13, weight: .medium))
+            .scaledFont(13, .medium)
             UsageBar(fraction: window?.usedFraction ?? 0, tint: tint, height: 16)
         }
     }
@@ -179,7 +197,7 @@ private struct RecentDaysCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("최근 7일 최고치")
-                    .font(.system(size: 15, weight: .heavy))
+                    .scaledFont(15, .heavy)
                     .foregroundStyle(Theme.text)
                 HStack(alignment: .bottom, spacing: 8) {
                     ForEach(peaks) { item in
@@ -188,7 +206,7 @@ private struct RecentDaysCard: View {
                                 .fill(color(item))
                                 .frame(height: max(3, barHeight * CGFloat(item.peak ?? 0)))
                             Text(label(item))
-                                .font(.system(size: 11, weight: .medium))
+                                .scaledFont(11, .medium)
                                 .foregroundStyle(Theme.text3)
                         }
                         .frame(maxWidth: .infinity)
@@ -202,7 +220,7 @@ private struct RecentDaysCard: View {
     private func color(_ item: DayPeak) -> Color {
         guard let peak = item.peak else { return Theme.track }
         if peak >= 0.995 { return Theme.danger }
-        return item.isToday ? provider.tint : Color(hex: 0xB9B19A)
+        return item.isToday ? provider.tint : Theme.pastBar
     }
 
     private func label(_ item: DayPeak) -> String {

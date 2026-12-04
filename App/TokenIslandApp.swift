@@ -8,7 +8,6 @@ struct TokenIslandApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
-                .preferredColorScheme(.light)
         }
     }
 }
