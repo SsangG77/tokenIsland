@@ -47,6 +47,7 @@ struct DetailView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tabBarBottomInset()
         .navigationTitle(snapshot?.displayName ?? provider.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.background, for: .navigationBar)

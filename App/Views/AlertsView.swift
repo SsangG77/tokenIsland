@@ -22,6 +22,7 @@ struct AlertsView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tabBarBottomInset()
         .navigationTitle("알림")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.background, for: .navigationBar)

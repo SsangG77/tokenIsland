@@ -78,6 +78,7 @@ struct IslandSettingsView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tabBarBottomInset()
         .sheet(isPresented: $isShowingPro) {
             ProView()
         }

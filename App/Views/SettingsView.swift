@@ -92,6 +92,7 @@ struct SettingsView: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background.ignoresSafeArea())
+            .tabBarBottomInset()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $loginTarget) { target in
                 ProviderLoginSheet(provider: target.provider, accountID: target.accountID)

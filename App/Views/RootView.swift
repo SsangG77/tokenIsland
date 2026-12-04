@@ -48,7 +48,7 @@ struct RootView: View {
                 .tag(RootTab.settings)
         }
         .tint(Theme.text)
-        // 탭바는 페이지 위에 겹쳐 그림. 페이지마다 탭바보다 조금 큰 아래 여백을 따로 줌.
+        // 탭바는 페이지 위에 겹쳐 그림. 페이지의 ScrollView마다 탭바보다 조금 큰 아래 여백을 줌 (tabBarBottomInset).
         .overlay(alignment: .bottom) {
             BrutalTabBar(selection: $selection)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
@@ -72,15 +72,36 @@ private extension RootView {
 }
 
 private extension View {
-    /// 시스템 탭바를 숨기고, 스크롤 끝이 직접 그린 탭바에 가리지 않게 아래 여백을 줌.
+    /// 시스템 탭바를 숨기고, 탭바에 가리지 않을 아래 여백 값을 페이지에 넘김.
     func tabPage(bottomInset: CGFloat) -> some View {
         self
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear
-                    .frame(height: bottomInset)
-                    .allowsHitTesting(false)
-            }
+            .environment(\.tabBarInset, bottomInset)
             .toolbar(.hidden, for: .tabBar)
+    }
+}
+
+extension EnvironmentValues {
+    /// 직접 그린 탭바에 가리지 않게 스크롤 끝에 둘 여백. 탭바 밖에서는 0.
+    @Entry var tabBarInset: CGFloat = 0
+}
+
+private struct TabBarBottomInset: ViewModifier {
+    @Environment(\.tabBarInset) private var inset
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: inset)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    /// 스크롤 화면에 붙임. NavigationStack 바깥에 주면 안쪽 ScrollView까지 전달되지 않아서
+    /// 화면마다 ScrollView에 직접 붙임.
+    func tabBarBottomInset() -> some View {
+        modifier(TabBarBottomInset())
     }
 }
 
