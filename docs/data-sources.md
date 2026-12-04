@@ -97,6 +97,8 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 | 서비스 | 대표 한도 | 두 번째 한도 | 추가 한도 (응답에 있을 때) |
 | --- | --- | --- | --- |
 | Claude | 5시간 세션 (`five_hour`) | 주간 (`seven_day`, 없으면 `seven_day_oauth_apps`) | `seven_day_opus`, `seven_day_sonnet`, `seven_day_routines`, `seven_day_cowork`, 그 밖의 `seven_day_*`, `extra_usage` |
+
+Claude 모델별 주간 한도(Fable, 2026-12): `limits[]` 배열의 `kind: "weekly_scoped"` 줄에서 읽음 (`scope.model.display_name`, `percent`, `resets_at`). 없으면 `seven_day_fable`, `seven_day_overage_included` 키. 이름은 Claude Code CLI 코드에서 확인했고 claude.ai 실제 응답으로는 아직 확인 안 함. Max 이상 요금제에만 있고, Pro는 없으면 빈 칸으로 보임. 앱에서는 `LimitKind.model`("주간 Fable", 태그 "Fable").
 | Codex | `primary_window` (이름은 `limit_window_seconds`로 정함) | `secondary_window` | `additional_rate_limits[]`, `code_review_rate_limit` |
 | Gemini | `GXU_FIVE_HOURLY` | `GXU_WEEKLY` | 그 밖의 `pools[]` 항목 |
 | Grok | `rest/rate-limits` 한도 (이름은 `windowSizeSeconds`로 정함) | 없음 | 없음 |

@@ -14,24 +14,34 @@ struct ProviderCredential: Codable, Equatable {
 enum CredentialStore {
     private static let legacyClaudeKey = ClaudeUsageProvider.keychainKey
 
-    private static func key(_ provider: Provider) -> String { "cred.\(provider.rawValue)" }
+    /// Keychain 키. 서비스의 첫 계정은 예전 키(`cred.claude`)와 같음.
+    private static func key(_ account: String) -> String { "cred.\(account)" }
 
     static func load(_ provider: Provider) -> ProviderCredential? {
-        guard let text = Keychain.get(key(provider)), let data = text.data(using: .utf8) else { return nil }
+        load(account: Account.primaryID(provider))
+    }
+
+    static func load(account: String) -> ProviderCredential? {
+        guard let text = Keychain.get(key(account)), let data = text.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(ProviderCredential.self, from: data)
     }
 
     @discardableResult
     static func save(_ credential: ProviderCredential, for provider: Provider) -> Bool {
+        save(credential, account: Account.primaryID(provider))
+    }
+
+    @discardableResult
+    static func save(_ credential: ProviderCredential, account: String) -> Bool {
         guard let data = try? JSONEncoder().encode(credential), let text = String(data: data, encoding: .utf8) else {
             return false
         }
-        return Keychain.set(text, for: key(provider))
+        return Keychain.set(text, for: key(account))
     }
 
-    static func delete(_ provider: Provider) {
-        Keychain.delete(key(provider))
-        if provider == .claude { Keychain.delete(legacyClaudeKey) }
+    static func delete(account: String) {
+        Keychain.delete(key(account))
+        if account == Account.primaryID(.claude) { Keychain.delete(legacyClaudeKey) }
     }
 
     /// 0.2.0까지 쓰던 Claude 저장 값을 새 형식으로 옮김.

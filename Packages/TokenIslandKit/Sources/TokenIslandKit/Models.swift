@@ -47,7 +47,8 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 이 서비스가 주는 한도 창. 첫 번째가 대표 한도.
     public var kinds: [LimitKind] {
         switch self {
-        case .claude, .chatgpt, .gemini, .copilot, .manus, .t3chat: [.session, .weekly]
+        case .claude: [.session, .weekly, .model]
+        case .chatgpt, .gemini, .copilot, .manus, .t3chat: [.session, .weekly]
         case .perplexity, .grok, .elevenlabs, .cursor: [.session]
         }
     }
@@ -55,6 +56,8 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 화면 이름. 예: "5시간 세션".
     public func title(_ kind: LimitKind) -> String {
         switch (self, kind) {
+        case (.claude, .model): "주간 Fable"
+        case (_, .model): "모델별 한도"
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5시간 세션"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "주간 한도"
         case (.perplexity, _): "월 크레딧"
@@ -73,6 +76,8 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 짧은 표시. 다이나믹 아일랜드와 위젯에 씀.
     public func tag(_ kind: LimitKind) -> String {
         switch (self, kind) {
+        case (.claude, .model): "Fable"
+        case (_, .model): "모델"
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5h"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "7d"
         case (.perplexity, _), (.elevenlabs, _), (.cursor, _): "월"
@@ -89,6 +94,7 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 기본 길이(초). 응답에 길이가 있으면 그 값이 먼저임.
     public func length(_ kind: LimitKind) -> TimeInterval {
         switch (self, kind) {
+        case (_, .model): 7 * 86_400
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): 5 * 3600
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): 7 * 86_400
         case (.grok, _): 2 * 3600
@@ -100,9 +106,9 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
 }
 
 /// 한도 자리. 서비스마다 뜻이 다름. 이름과 길이는 `Provider.title`, `Provider.length` 참고.
-/// Claude 기준으로 session은 5시간 창, weekly는 7일 창.
+/// Claude 기준으로 session은 5시간 창, weekly는 7일 창, model은 모델별 주간 창(Fable).
 public enum LimitKind: String, Codable, CaseIterable, Sendable {
-    case session, weekly
+    case session, weekly, model
 }
 
 /// 한 한도 창의 현재 상태.
@@ -134,29 +140,121 @@ public struct ExtraWindow: Codable, Hashable, Sendable {
     }
 }
 
+/// 서비스에 로그인한 계정 하나. 같은 서비스에 여러 개 둘 수 있음.
+public struct Account: Codable, Hashable, Sendable, Identifiable {
+    /// 계정 ID. 서비스의 첫 계정은 서비스 이름(`provider.rawValue`), 그 뒤는 UUID.
+    /// 첫 계정 ID가 서비스 이름이라 예전(계정 구분 전) 저장 값을 그대로 씀.
+    public var id: String
+    public var provider: Provider
+    /// 사용자가 붙인 이름. 예: "회사".
+    public var name: String
+
+    public init(id: String, provider: Provider, name: String) {
+        self.id = id
+        self.provider = provider
+        self.name = name
+    }
+
+    /// 이름 최대 길이. 아일랜드와 위젯 공간에 맞춤.
+    public static let nameLimit = 12
+
+    /// 서비스의 첫 계정 ID.
+    public static func primaryID(_ provider: Provider) -> String { provider.rawValue }
+
+    /// 서비스의 첫 계정. 예전 저장 값과 더미 값에 씀.
+    public static func primary(_ provider: Provider) -> Account {
+        Account(id: primaryID(provider), provider: provider, name: "계정 1")
+    }
+
+    /// 아일랜드에 쓰는 한 글자 표시. 이름 첫 글자.
+    public var initial: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("계정 "), let last = trimmed.last { return String(last) }
+        return trimmed.first.map { String($0) } ?? "1"
+    }
+
+    /// 입력한 이름을 다듬음. 비어 있으면 nil.
+    public static func cleanName(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return String(trimmed.prefix(nameLimit))
+    }
+}
+
+extension Array where Element == Account {
+    /// 서비스의 계정들. 추가한 순서.
+    public func of(_ provider: Provider) -> [Account] { filter { $0.provider == provider } }
+
+    public func find(_ id: String) -> Account? { first { $0.id == id } }
+
+    /// 화면에 쓰는 이름. 계정이 하나인 서비스는 서비스 이름만, 여러 개면 "Claude · 회사".
+    public func label(_ account: Account) -> String {
+        of(account.provider).count > 1 ? "\(account.provider.displayName) · \(account.name)" : account.provider.displayName
+    }
+
+    /// 같은 서비스에 계정이 여러 개일 때만 계정 이름. 아니면 nil.
+    public func shortName(_ account: Account) -> String? {
+        of(account.provider).count > 1 ? account.name : nil
+    }
+
+    /// 새 계정의 기본 이름. 예: "계정 2".
+    public func nextName(_ provider: Provider) -> String {
+        let used = Set(of(provider).map(\.name))
+        var number = of(provider).count + 1
+        while used.contains("계정 \(number)") { number += 1 }
+        return "계정 \(number)"
+    }
+
+    /// 아일랜드 한쪽이 가리키는 계정. 지정이 없거나 지워졌으면 그 서비스의 첫 계정.
+    public func resolve(_ slot: IslandSlot) -> Account? {
+        if let id = slot.accountID, let account = find(id), account.provider == slot.provider { return account }
+        return of(slot.provider).first
+    }
+}
+
 /// 한 서비스 계정의 사용량 스냅샷.
 public struct UsageSnapshot: Codable, Hashable, Sendable {
     public var provider: Provider
+    /// 계정 ID. 예전 저장 값에는 없고, 없으면 서비스의 첫 계정.
+    public var accountID: String?
+    /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 앱이 넣음. 위젯도 이 값으로 구분함.
+    public var accountName: String?
     public var plan: String?
     public var session: LimitWindow?
     public var weekly: LimitWindow?
     public var fetchedAt: Date
     /// 추가 한도. 없으면 nil.
     public var extras: [ExtraWindow]?
+    /// 모델별 주간 한도. 예: Claude Fable. 요금제에 없으면 nil.
+    public var model: LimitWindow?
+    /// 모델별 한도의 모델 이름(서비스가 준 값). 예: "Fable".
+    public var modelName: String?
 
-    public init(provider: Provider, plan: String? = nil, session: LimitWindow?, weekly: LimitWindow?, fetchedAt: Date, extras: [ExtraWindow]? = nil) {
+    public init(provider: Provider, plan: String? = nil, session: LimitWindow?, weekly: LimitWindow?, fetchedAt: Date, extras: [ExtraWindow]? = nil, model: LimitWindow? = nil, modelName: String? = nil) {
         self.provider = provider
         self.plan = plan
         self.session = session
         self.weekly = weekly
         self.fetchedAt = fetchedAt
         self.extras = extras
+        self.model = model
+        self.modelName = modelName
+    }
+
+    /// 이 값이 속한 계정 ID.
+    public var account: String { accountID ?? Account.primaryID(provider) }
+
+    /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 "Claude · 회사", 아니면 서비스 이름.
+    public var displayName: String {
+        guard let name = accountName, !name.isEmpty else { return provider.displayName }
+        return "\(provider.displayName) · \(name)"
     }
 
     public func window(_ kind: LimitKind) -> LimitWindow? {
         switch kind {
         case .session: session
         case .weekly: weekly
+        case .model: model
         }
     }
 
@@ -176,12 +274,14 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
 
     /// 한도 창의 화면 이름. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5시간 한도".
     public func title(_ kind: LimitKind) -> String {
+        if kind == .model, let name = modelName, !name.isEmpty { return "주간 \(name)" }
         if namesByLength, let length = window(kind)?.length, let name = LimitSpan.title(length) { return name }
         return provider.title(kind)
     }
 
     /// 한도 창의 짧은 표시. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5h".
     public func tag(_ kind: LimitKind) -> String {
+        if kind == .model, let name = modelName, !name.isEmpty { return name }
         if namesByLength, let length = window(kind)?.length, let name = LimitSpan.tag(length) { return name }
         return provider.tag(kind)
     }
@@ -216,10 +316,13 @@ public struct IslandSlot: Codable, Hashable, Sendable {
     public var kind: LimitKind
     /// 이 쪽에 보여 줄 값(사용률 또는 남은 시간). nil이면 `IslandConfig.valueMode`를 따름.
     public var mode: IslandValueMode?
+    /// 보여 줄 계정. nil이면 그 서비스의 첫 계정.
+    public var accountID: String?
 
-    public init(provider: Provider, kind: LimitKind, mode: IslandValueMode? = nil) {
+    public init(provider: Provider, kind: LimitKind, mode: IslandValueMode? = nil, accountID: String? = nil) {
         self.provider = provider
         self.kind = kind
         self.mode = mode
+        self.accountID = accountID
     }
 }

@@ -8,7 +8,8 @@ struct HomeView: View {
     @State private var loginProvider: Provider?
     @State private var isShowingPro = false
 
-    /// 값을 보여 줄 서비스. 로그인한 서비스와 개발자 모드의 더미 서비스.
+    /// 값을 보여 줄 계정. 로그인한 계정과 개발자 모드의 더미 계정.
+    /// 같은 서비스의 계정은 서비스 순서대로 이어서 나옴. 추가 계정은 있을 때만 카드가 생김.
     private var liveSnapshots: [UsageSnapshot] {
         model.snapshots.filter { model.hasData($0.provider) }
     }
@@ -32,8 +33,8 @@ struct HomeView: View {
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
                     }
-                    ForEach(liveSnapshots, id: \.provider) { snapshot in
-                        NavigationLink(value: snapshot.provider) {
+                    ForEach(liveSnapshots, id: \.account) { snapshot in
+                        NavigationLink(value: AccountRoute(id: snapshot.account, provider: snapshot.provider)) {
                             ServiceCard(snapshot: snapshot)
                         }
                         .buttonStyle(.plain)
@@ -42,7 +43,7 @@ struct HomeView: View {
                         ServiceCard(snapshot: .sample(provider))
                             .loginLock {
                                 // 무료 연결 수를 넘으면 바로 페이월을 띄움.
-                                if model.canConnect(provider) {
+                                if model.canAddAccount(provider) {
                                     loginProvider = provider
                                 } else {
                                     isShowingPro = true
@@ -57,8 +58,8 @@ struct HomeView: View {
             }
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Provider.self) { provider in
-                DetailView(provider: provider)
+            .navigationDestination(for: AccountRoute.self) { route in
+                DetailView(provider: route.provider, accountID: route.id)
             }
             .sheet(item: $loginProvider) { provider in
                 ProviderLoginSheet(provider: provider)
@@ -80,11 +81,11 @@ struct HomeView: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("사용량")
-                    .font(.system(size: 30, weight: .black))
+                    .scaledFont(30, .black)
                     .foregroundStyle(Theme.text)
                 TimelineView(.periodic(from: Date(), by: 30)) { context in
                     Text(summary(now: context.date))
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(13, .medium)
                         .foregroundStyle(Theme.text3)
                 }
             }
@@ -95,11 +96,11 @@ struct HomeView: View {
                 ZStack {
                     Color.clear.brutalPanel(fill: Theme.accent, shadow: 3)
                     if model.isRefreshing {
-                        ProgressView().tint(Theme.text)
+                        ProgressView().tint(Theme.onAccent)
                     } else {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(Theme.text)
+                            .scaledFont(17, .bold)
+                            .foregroundStyle(Theme.onAccent)
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -112,10 +113,17 @@ struct HomeView: View {
 
     private func summary(now: Date) -> String {
         if model.isShowingSampleData { return "연결된 서비스 없음" }
-        let count = "\(liveSnapshots.count)개 서비스"
+        let services = Set(liveSnapshots.map(\.provider)).count
+        let count = services == liveSnapshots.count ? "\(services)개 서비스" : "\(services)개 서비스, 계정 \(liveSnapshots.count)개"
         guard let latest = liveSnapshots.map({ $0.fetchedAt }).max() else { return count }
         return "\(count), \(UsageText.updated(latest, now: now))"
     }
+}
+
+/// 상세 화면으로 갈 계정.
+struct AccountRoute: Hashable {
+    let id: String
+    let provider: Provider
 }
 
 private struct ServiceCard: View {
@@ -127,13 +135,15 @@ private struct ServiceCard: View {
                 HStack(spacing: 10) {
                     ProviderBadge(provider: snapshot.provider, size: 32)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(snapshot.provider.displayName)
-                            .font(.system(size: 16, weight: .heavy))
+                        Text(snapshot.displayName)
+                            .scaledFont(16, .heavy)
                             .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         if let plan = snapshot.plan {
                             Text(plan)
-                                .font(.system(size: 11, weight: .heavy))
-                                .foregroundStyle(Theme.ink)
+                                .scaledFont(11, .heavy)
+                                .foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .brutalPanel(fill: snapshot.provider.tint, radius: 4, shadow: 0, border: 2)
@@ -141,7 +151,7 @@ private struct ServiceCard: View {
                     }
                     Spacer()
                     Text(UsageText.percent(snapshot.session))
-                        .font(.system(size: 24, weight: .black))
+                        .scaledFont(24, .black)
                         .foregroundStyle(Theme.ink)
                 }
 
@@ -151,7 +161,7 @@ private struct ServiceCard: View {
                         Spacer()
                         Text(UsageText.resetLong(snapshot.session?.resetsAt))
                     }
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text2)
                     UsageBar(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, height: 16)
                 }
@@ -163,9 +173,22 @@ private struct ServiceCard: View {
                             Spacer()
                             Text(UsageText.resetLong(weekly.resetsAt))
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text2)
                         UsageBar(fraction: weekly.usedFraction, tint: Theme.ink, height: 12)
+                    }
+                }
+
+                if let modelWindow = snapshot.model {
+                    VStack(spacing: 6) {
+                        HStack {
+                            Text("\(snapshot.title(.model)) \(UsageText.percent(modelWindow))")
+                            Spacer()
+                            Text(UsageText.resetLong(modelWindow.resetsAt))
+                        }
+                        .scaledFont(12, .medium)
+                        .foregroundStyle(Theme.text2)
+                        UsageBar(fraction: modelWindow.usedFraction, tint: Theme.modelLine, height: 12)
                     }
                 }
 
@@ -176,7 +199,7 @@ private struct ServiceCard: View {
                             Spacer()
                             Text(UsageText.resetLong(extra.window.resetsAt))
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text2)
                         UsageBar(fraction: extra.window.usedFraction, tint: Theme.ink, height: 12)
                     }

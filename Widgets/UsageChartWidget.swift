@@ -28,6 +28,36 @@ enum ProviderChoice: String, AppEnum {
     }
 }
 
+/// 위젯에서 고르는 계정. 같은 AI에 계정이 여러 개일 때 씀.
+struct AccountChoice: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "계정"
+    static var defaultQuery = AccountChoiceQuery()
+
+    var id: String
+    /// 화면에 쓰는 이름. 예: "Claude · 회사".
+    var title: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)")
+    }
+}
+
+/// 앱이 App Group에 저장한 계정 목록을 읽음.
+struct AccountChoiceQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [AccountChoice] {
+        all().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [AccountChoice] {
+        all()
+    }
+
+    private func all() -> [AccountChoice] {
+        let accounts = SharedStore.make().accounts()
+        return accounts.map { AccountChoice(id: $0.id, title: accounts.label($0)) }
+    }
+}
+
 struct ChartWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "AI 선택"
     static var description = IntentDescription("그래프로 볼 AI를 고름")
@@ -35,6 +65,10 @@ struct ChartWidgetIntent: WidgetConfigurationIntent {
     /// 비워 두면 첫 번째로 연결한 AI.
     @Parameter(title: "AI")
     var choice: ProviderChoice?
+
+    /// 고르면 AI 선택보다 먼저 씀. 비워 두면 고른 AI의 첫 계정.
+    @Parameter(title: "계정")
+    var account: AccountChoice?
 
     init() {}
 }
@@ -72,11 +106,15 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         let store = SharedStore.make()
         let snapshots = store.snapshots()
         let now = Date()
-        let provider = configuration.choice?.provider ?? snapshots.first?.provider
+        // 고른 계정이 있으면 그 계정, 없거나 지워졌으면 고른 AI의 첫 계정.
+        let picked = configuration.account.flatMap { choice in snapshots.first { $0.account == choice.id } }
+        let provider = picked?.provider ?? configuration.choice?.provider ?? snapshots.first?.provider
         guard let provider else {
             return ChartEntry(date: now, provider: nil, snapshot: nil, samples: [])
         }
-        var samples = store.history(for: provider, since: now.addingTimeInterval(-Self.span))
+        let snapshot = picked ?? snapshots.first { $0.provider == provider }
+        let accountID = snapshot?.account ?? Account.primaryID(provider)
+        var samples = store.history(account: accountID, since: now.addingTimeInterval(-Self.span))
         // 개발자 모드의 더미 값은 기록이 없어서 예시 기록을 씀.
         if samples.isEmpty, store.isDeveloperMode {
             samples = UsageAnalytics.sampleHistory(provider, now: now, days: 1)
@@ -84,7 +122,7 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         return ChartEntry(
             date: now,
             provider: provider,
-            snapshot: snapshots.first { $0.provider == provider },
+            snapshot: snapshot,
             samples: samples,
             isPro: store.isPro
         )
@@ -106,6 +144,8 @@ struct UsageChartWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "UsageChartWidget", intent: ChartWidgetIntent.self, provider: ChartTimelineProvider()) { entry in
             UsageChartView(entry: entry)
+                // 위젯은 칸이 작아서 글자 크기는 한 단계까지만 키움.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("AI 사용량 그래프")
@@ -126,7 +166,7 @@ private struct UsageChartView: View {
                     ProviderBadge(provider: provider, size: 28)
                 }
                 Text(entry.provider.map { "앱에서 \($0.displayName) 연결" } ?? "앱에서 서비스 연결")
-                    .font(.system(size: 13, weight: .heavy))
+                    .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -136,12 +176,14 @@ private struct UsageChartView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ProviderBadge(provider: provider, size: 24)
-                Text(provider.displayName)
-                    .font(.system(size: 16, weight: .black))
+                Text(snapshot.displayName)
+                    .scaledFont(16, .black)
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Spacer()
                 Text(UsageText.updated(snapshot.fetchedAt, now: entry.date))
-                    .font(.system(size: 11, weight: .medium))
+                    .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
             }
             HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -149,8 +191,11 @@ private struct UsageChartView: View {
                 if snapshot.weekly != nil {
                     LimitFigure(title: snapshot.title(.weekly), window: snapshot.weekly, now: entry.date, large: false)
                 }
+                if snapshot.model != nil {
+                    LimitFigure(title: snapshot.title(.model), window: snapshot.model, now: entry.date, large: false)
+                }
             }
-            chart(tint: provider.tint, hasWeekly: snapshot.weekly != nil)
+            chart(tint: provider.tint, hasWeekly: snapshot.weekly != nil, hasModel: snapshot.model != nil)
                 .overlay(alignment: .leading) {
                     if !entry.isPro {
                         FreeLockOverlay()
@@ -163,9 +208,12 @@ private struct UsageChartView: View {
                 if snapshot.weekly != nil {
                     Legend(color: Theme.ink, text: snapshot.tag(.weekly), dashed: true)
                 }
+                if snapshot.model != nil {
+                    Legend(color: Theme.modelLine, text: snapshot.tag(.model))
+                }
                 Spacer()
                 Text(entry.isPro ? "최근 24시간" : "최근 6시간")
-                    .font(.system(size: 11, weight: .medium))
+                    .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -178,7 +226,7 @@ private struct UsageChartView: View {
         return entry.samples.filter { $0.date >= start }
     }
 
-    private func chart(tint: Color, hasWeekly: Bool) -> some View {
+    private func chart(tint: Color, hasWeekly: Bool, hasModel: Bool) -> some View {
         Chart {
             ForEach(visibleSamples, id: \.date) { sample in
                 if let session = sample.session {
@@ -195,6 +243,11 @@ private struct UsageChartView: View {
                         .foregroundStyle(Theme.ink)
                         .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
                 }
+                if hasModel, let modelValue = sample.model {
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", modelValue * 100), series: .value("한도", "model"))
+                        .foregroundStyle(Theme.modelLine)
+                        .lineStyle(StrokeStyle(lineWidth: 2))
+                }
             }
         }
         .chartYScale(domain: 0...100)
@@ -204,7 +257,7 @@ private struct UsageChartView: View {
                 AxisGridLine().foregroundStyle(Theme.grid)
                 AxisValueLabel {
                     if let percent = value.as(Int.self) {
-                        Text("\(percent)%").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.text3)
+                        Text("\(percent)%").scaledFont(9, .bold).foregroundStyle(Theme.text3)
                     }
                 }
             }
@@ -220,7 +273,7 @@ private struct UsageChartView: View {
         .overlay {
             if visibleSamples.count < 2 && entry.isPro {
                 Text("기록이 쌓이면 그래프가 보여요")
-                    .font(.system(size: 12, weight: .heavy))
+                    .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.text3)
             }
         }
@@ -238,11 +291,11 @@ private struct FreeLockOverlay: View {
                         .fill(Theme.card.opacity(0.88))
                     VStack(spacing: 6) {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 18, weight: .black))
+                            .scaledFont(18, .black)
                             .foregroundStyle(Theme.ink)
                         Text("Pro로 24시간 보기")
-                            .font(.system(size: 11, weight: .black))
-                            .foregroundStyle(Theme.ink)
+                            .scaledFont(11, .black)
+                            .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)
@@ -263,13 +316,13 @@ private struct LimitFigure: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.system(size: 11, weight: .heavy))
+                .scaledFont(11, .heavy)
                 .foregroundStyle(Theme.text3)
             Text(UsageText.percent(window))
-                .font(.system(size: large ? 30 : 20, weight: .black))
+                .scaledFont(large ? 30 : 20, .black)
                 .foregroundStyle(Theme.ink)
             Text(UsageText.resetLong(window?.resetsAt, now: now))
-                .font(.system(size: 10, weight: .bold))
+                .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
@@ -287,7 +340,7 @@ private struct Legend: View {
                 .fill(color)
                 .frame(width: 14, height: dashed ? 2 : 4)
             Text(text)
-                .font(.system(size: 11, weight: .heavy))
+                .scaledFont(11, .heavy)
                 .foregroundStyle(Theme.ink)
         }
     }

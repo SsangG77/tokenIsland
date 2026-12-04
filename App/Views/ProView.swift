@@ -27,16 +27,16 @@ private struct Paywall: View {
             VStack(spacing: 16) {
                 HStack {
                     Text("PRO")
-                        .font(.system(size: 34, weight: .black))
-                        .foregroundStyle(Theme.ink)
+                        .scaledFont(34, .black)
+                        .foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 12)
-                        .brutalPanel(fill: Color(hex: 0xD0BFFF), shadow: 3)
+                        .brutalPanel(fill: Theme.pro, shadow: 3)
                     Spacer()
                     Button {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .heavy))
+                            .scaledFont(15, .heavy)
                             .foregroundStyle(Theme.text)
                             .frame(width: 44, height: 44)
                             .brutalPanel(shadow: 0)
@@ -73,20 +73,20 @@ private struct Paywall: View {
                         Button("가격 다시 불러오기") {
                             Task { await store.loadProducts() }
                         }
-                        .font(.system(size: 13, weight: .heavy))
+                        .scaledFont(13, .heavy)
                         .foregroundStyle(Theme.text)
                         .frame(minHeight: 44)
                     }
 
                     if selectedPlan.isSubscription {
                         Text("구독은 기간이 끝나기 24시간 전까지 해지하지 않으면 같은 가격으로 자동 갱신됨. 해지는 App Store 계정의 구독에서 함.")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text4)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text("한 번 결제하면 계속 사용함.")
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text4)
                     }
 
@@ -97,7 +97,7 @@ private struct Paywall: View {
                         .disabled(isWorking)
                         Link("이용약관", destination: Self.termsURL)
                     }
-                    .font(.system(size: 13, weight: .heavy))
+                    .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text)
                     .frame(minHeight: 44)
                 }
@@ -162,27 +162,27 @@ private struct PlanRow: View {
         Button(action: action) {
             HStack {
                 Text(plan.title)
-                    .font(.system(size: 15, weight: .heavy))
+                    .scaledFont(15, .heavy)
                 Spacer()
                 if let product {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(product.displayPrice + plan.unit)
-                            .font(.system(size: 15, weight: .black))
+                            .scaledFont(15, .black)
                         if let monthly {
                             Text("월 \(monthly)")
-                                .font(.system(size: 11, weight: .heavy))
-                                .foregroundStyle(Theme.text3)
+                                .scaledFont(11, .heavy)
+                                .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
                         }
                     }
                 } else {
                     Text("…")
-                        .font(.system(size: 14, weight: .heavy))
-                        .foregroundStyle(Theme.text3)
+                        .scaledFont(14, .heavy)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
                 }
             }
-            .foregroundStyle(Theme.text)
+            .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
             .padding(.horizontal, 16)
-            .frame(height: 52)
+            .frame(minHeight: 52)
             .brutalPanel(fill: isOn ? Theme.accent : Theme.card, shadow: isOn ? 3 : 0)
         }
         .buttonStyle(.plain)
@@ -211,12 +211,12 @@ private struct BenefitCard<Art: View>: View {
                 .brutalPanel(fill: Theme.accent, shadow: 3)
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .font(.system(size: 26, weight: .black))
+                    .scaledFont(26, .black)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(title)
-                    .font(.system(size: 13, weight: .heavy))
+                    .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text3)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -243,7 +243,7 @@ private struct IslandArt: View {
                 .foregroundStyle(Provider.chatgpt.tint)
             ProviderBadge(provider: .chatgpt, size: 16)
         }
-        .font(.system(size: 11, weight: .black))
+        .scaledFont(11, .black)
         .lineLimit(1)
         .padding(.horizontal, 7)
         .frame(height: 28)
@@ -271,7 +271,7 @@ private struct BarsArt: View {
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(0..<Self.heights.count, id: \.self) { index in
                 Rectangle()
-                    .fill(Theme.ink)
+                    .fill(Theme.onAccent)
                     .frame(maxWidth: .infinity)
                     .frame(height: 38 * Self.heights[index])
             }

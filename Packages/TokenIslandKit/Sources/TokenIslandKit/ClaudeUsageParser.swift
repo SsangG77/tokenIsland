@@ -6,6 +6,8 @@ import Foundation
 /// `{"five_hour": {"utilization": 72.0, "resets_at": "2026-11-30T09:30:00.123456+00:00"}, "seven_day": {...}}`
 /// `utilization` 은 0~100 퍼센트.
 /// `seven_day_*` 항목은 응답에 있는 만큼 추가 한도로 읽음. `extra_usage`는 월 추가 사용량.
+/// 모델별 주간 한도(Fable)는 `limits[]`의 `kind: "weekly_scoped"` 줄(`scope.model.display_name`, `percent`, `resets_at`)에서 읽음.
+/// 그 줄이 없으면 `seven_day_fable`, `seven_day_overage_included` 키를 봄. (Claude Code CLI가 같은 이름을 씀.)
 public enum ClaudeUsageParser {
     public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
@@ -16,13 +18,16 @@ public enum ClaudeUsageParser {
         let weekly = window(root["seven_day"]) ?? window(root["seven_day_oauth_apps"])
         guard session != nil || weekly != nil else { throw UsageError.unexpectedResponse }
 
+        let scopedModel = modelWindow(root)
+
         let prefix = "seven_day_"
+        let modelKeys = ["fable", "overage_included"]
         let known = ["opus", "sonnet", "routines", "cowork"]
         let names = ["opus": "주간 Opus", "sonnet": "주간 Sonnet", "routines": "주간 루틴", "cowork": "주간 Cowork"]
         let scoped = root.keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
         // 주간 한도와 같은 값을 쓰는 항목은 뺌.
         let others = scoped.filter { key in
-            !known.contains(key) && key != "oauth_apps" && !key.contains("omelette") && !key.contains("design")
+            !known.contains(key) && !modelKeys.contains(key) && key != "oauth_apps" && !key.contains("omelette") && !key.contains("design")
         }.sorted()
         var extras: [ExtraWindow] = []
         for key in known.filter({ scoped.contains($0) }) + others {
@@ -35,8 +40,38 @@ public enum ClaudeUsageParser {
         }
         return UsageSnapshot(
             provider: .claude, plan: nil, session: session, weekly: weekly, fetchedAt: now,
-            extras: extras.isEmpty ? nil : extras
+            extras: extras.isEmpty ? nil : extras,
+            model: scopedModel?.window, modelName: scopedModel?.name
         )
+    }
+
+    /// 모델별 주간 한도. `limits[]`의 weekly_scoped 줄이 먼저, 없으면 예전 키.
+    static func modelWindow(_ root: [String: Any]) -> (name: String, window: LimitWindow)? {
+        if let limits = root["limits"] as? [[String: Any]] {
+            let rows = limits.filter { ($0["kind"] as? String) == "weekly_scoped" }
+            let named = rows.compactMap { row -> (name: String, window: LimitWindow)? in
+                guard let scope = row["scope"] as? [String: Any],
+                      let model = scope["model"] as? [String: Any],
+                      let name = model["display_name"] as? String, !name.isEmpty,
+                      let percent = number(row["percent_precise"]) ?? number(row["percent"]) ?? number(row["utilization"])
+                else { return nil }
+                return (name, LimitWindow(usedFraction: percent / 100, resetsAt: date(row["resets_at"])))
+            }
+            if let fable = named.first(where: { $0.name.lowercased().contains("fable") }) ?? named.first {
+                return fable
+            }
+        }
+        for key in ["seven_day_fable", "seven_day_overage_included"] {
+            if let item = window(root[key]) { return ("Fable", item) }
+        }
+        return nil
+    }
+
+    /// 초기화 시각. ISO 8601 문자열이나 유닉스 초.
+    static func date(_ value: Any?) -> Date? {
+        if let s = value as? String { return parseDate(s) }
+        if let n = value as? NSNumber { return Date(timeIntervalSince1970: n.doubleValue) }
+        return nil
     }
 
     /// `/api/organizations` 응답에서 사용할 조직을 고름. 대화 기능이 있는 조직을 먼저 고름.
