@@ -91,6 +91,14 @@ private struct CompactSlot: View {
                 .foregroundStyle(Theme.warn)
         } else {
             ProviderBadge(provider: state.slot.provider, size: 16)
+                .overlay(alignment: .bottomTrailing) {
+                    // 같은 서비스에 계정이 여러 개면 이름 첫 글자를 붙임.
+                    if let initial = state.accountInitial {
+                        AccountMark(text: initial, tint: state.slot.provider.tint)
+                            .offset(x: 5, y: 4)
+                    }
+                }
+                .padding(.trailing, state.accountInitial == nil ? 0 : 4)
         }
     }
 
@@ -98,6 +106,21 @@ private struct CompactSlot: View {
         SlotValue(state: state, mode: mode)
             .scaledFont(13, .heavy)
             .foregroundStyle(color)
+    }
+}
+
+/// 계정 이름 한 글자 표시. 로고 모서리에 겹침.
+private struct AccountMark: View {
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 8, weight: .black))
+            .foregroundStyle(Color.black)
+            .frame(width: 11, height: 11)
+            .background(tint, in: Circle())
+            .overlay(Circle().strokeBorder(Color.black, lineWidth: 1))
     }
 }
 
@@ -181,10 +204,11 @@ private struct ExpandedSlot: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
+            Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
                 .scaledFont(12, .bold)
                 .foregroundStyle(state.slot.provider.tint)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
                 .scaledFont(28, .heavy)
                 .foregroundStyle(state.window == nil ? Color.white.opacity(0.5) : Color.white)
@@ -250,7 +274,7 @@ private struct LockScreenCard: View {
     private var warning: String? {
         let slot = urgentSlot(state)
         guard let window = slot.window, window.usedFraction >= warningLevel else { return nil }
-        return "\(slot.slot.provider.displayName) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(window.usedPercent)%)"
+        return "\(slot.title) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(window.usedPercent)%)"
     }
 }
 
@@ -261,10 +285,11 @@ private struct LockScreenSlot: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
-                Text("\(state.slot.provider.displayName) \(state.slot.provider.tag(state.slot.kind))")
+                Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
                 .scaledFont(26, .black)

@@ -54,6 +54,14 @@ enum Theme {
     static let weeklyLine = ink
     /// 모델별 주간 한도(Claude Fable) 선과 막대. 보라.
     static let modelLine = Color(light: 0x7048E8, dark: 0xB197FC)
+    /// 추가 한도 선. 순서대로 씀: 청록, 주황, 분홍, 파랑.
+    static let extraLines: [Color] = [
+        Color(light: 0x0CA678, dark: 0x38D9A9),
+        Color(light: 0xE8590C, dark: 0xFFA94D),
+        Color(light: 0xD6336C, dark: 0xF783AC),
+        Color(light: 0x1C7ED6, dark: 0x74C0FC),
+    ]
+    static func extraLine(_ index: Int) -> Color { extraLines[index % extraLines.count] }
     static let grid = Color(light: 0xDDD5BD, dark: 0x3A3A3A)
     /// 히트맵 빈 칸.
     static let heatEmpty = Color(light: 0xEFE7CF, dark: 0x2A2A2A)

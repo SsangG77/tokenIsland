@@ -5,11 +5,11 @@ import WidgetKit
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var snapshots: [UsageSnapshot] = []
-    /// 연결된 서비스.
-    @Published private(set) var connected: Set<Provider>
+    /// 로그인한 계정. 같은 서비스에 여러 개일 수 있음.
+    @Published private(set) var accounts: [Account]
     @Published private(set) var isRefreshing = false
-    /// 서비스별 마지막 조회 오류.
-    @Published private(set) var errors: [Provider: String] = [:]
+    /// 계정별 마지막 조회 오류. 키는 계정 ID.
+    @Published private(set) var errors: [String: String] = [:]
     @Published private(set) var isLiveActivityRunning = LiveActivityController.isRunning
     /// 개발자 모드. TestFlight 빌드에서만 켤 수 있고, 켜면 유료 기능을 모두 씀.
     @Published private(set) var isDeveloperMode: Bool
@@ -22,7 +22,7 @@ final class AppModel: ObservableObject {
         didSet {
             guard islandConfig != oldValue else { return }
             store.islandConfig = islandConfig
-            Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
+            Task { await updateIsland() }
         }
     }
 
@@ -36,14 +36,18 @@ final class AppModel: ObservableObject {
             guard alerts != oldValue else { return }
             alerts.save()
             if !alerts.resetEnabled {
-                Provider.shown.forEach { UsageNotifications.cancelReset(provider: $0) }
+                accounts.forEach { UsageNotifications.cancelReset(account: $0.id) }
             }
         }
     }
 
     static let autoStartLevel = 0.7
-    /// 무료에서 연결할 수 있는 서비스 수.
+    /// 무료에서 연결할 수 있는 계정 수. 서비스 조합은 자유 (같은 서비스 2개도 됨).
     static let freeConnectionLimit = 2
+    /// 한 서비스에 둘 수 있는 계정 수.
+    static let accountsPerProvider = 5
+    /// 개발자 모드에서 여러 계정 화면을 확인하는 더미 두 번째 계정.
+    private static let demoSecond = Account(id: "claude-demo2", provider: .claude, name: "회사")
     private static let developerKey = "developer.mode.v1"
     private static let autoStartKey = "island.autoStart.v1"
 
@@ -53,8 +57,7 @@ final class AppModel: ObservableObject {
 
     init() {
         CredentialStore.migrateLegacyClaude()
-        let linked = Set(Provider.shown.filter { CredentialStore.load($0) != nil })
-        connected = linked
+        accounts = Self.loadAccounts(store)
         isDeveloperMode = BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)
         hasPurchase = purchases.isEntitled
         islandConfig = store.islandConfig
@@ -74,12 +77,65 @@ final class AppModel: ObservableObject {
         hasPurchase = isEntitled
         syncWidgetFlags()
         WidgetCenter.shared.reloadAllTimelines()
-        Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
+        Task { await updateIsland() }
     }
 
-    /// 이 서비스를 새로 연결할 수 있는지. 무료는 2개까지.
-    func canConnect(_ provider: Provider) -> Bool {
-        isPro || connected.contains(provider) || connected.count < Self.freeConnectionLimit
+    /// 로그인한 계정 목록을 읽음. 예전 버전(서비스당 1개)에서 올라왔으면 서비스별 첫 계정을 만듦.
+    /// 첫 계정 ID가 서비스 이름이라 Keychain과 기록 파일은 옮기지 않음.
+    private static func loadAccounts(_ store: UsageStore) -> [Account] {
+        var list: [Account] = []
+        if store.hasAccountList {
+            // 로그인 값이 없는 계정(더미, 기기 복원 뒤)은 뺌.
+            list = store.accounts().filter { CredentialStore.load(account: $0.id) != nil }
+        }
+        for provider in Provider.shown where list.find(Account.primaryID(provider)) == nil {
+            if CredentialStore.load(provider) != nil {
+                list.append(Account.primary(provider))
+            }
+        }
+        return Provider.shown.flatMap { list.of($0) }
+    }
+
+    /// 연결된 서비스.
+    var connected: Set<Provider> { Set(accounts.map(\.provider)) }
+
+    /// 화면에 보여 줄 계정. 로그인한 계정과 개발자 모드의 더미 계정. 서비스 순서.
+    var displayAccounts: [Account] {
+        if isShowingSampleData { return Provider.sampleSet.map { Account.primary($0) } }
+        return Provider.shown.flatMap { provider -> [Account] in
+            let real = accounts.of(provider)
+            if !real.isEmpty { return real }
+            return isDeveloperMode ? Self.demoAccounts(provider) : []
+        }
+    }
+
+    private static func demoAccounts(_ provider: Provider) -> [Account] {
+        provider == .claude ? [Account(id: Account.primaryID(.claude), provider: .claude, name: "개인"), demoSecond] : [Account.primary(provider)]
+    }
+
+    /// 화면에 보여 줄 이 서비스의 계정.
+    func accounts(for provider: Provider) -> [Account] {
+        displayAccounts.of(provider)
+    }
+
+    /// 화면에 쓰는 계정 이름. 계정이 하나인 서비스는 서비스 이름만.
+    func label(_ account: Account) -> String {
+        displayAccounts.label(account)
+    }
+
+    /// 이 서비스에 계정을 새로 추가할 수 있는지. 무료는 계정 합계 2개까지.
+    func canAddAccount(_ provider: Provider) -> Bool {
+        guard accounts.of(provider).count < Self.accountsPerProvider else { return false }
+        return isPro || accounts.count < Self.freeConnectionLimit
+    }
+
+    /// 이 서비스의 계정 수가 상한에 닿음. 계정 추가 버튼을 숨길 때 씀.
+    func isAccountLimitReached(_ provider: Provider) -> Bool {
+        accounts.of(provider).count >= Self.accountsPerProvider
+    }
+
+    private func updateIsland() async {
+        await LiveActivityController.update(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
     }
 
     /// 비밀번호가 맞으면 개발자 모드를 켬. TestFlight 빌드가 아니면 항상 false.
@@ -99,7 +155,7 @@ final class AppModel: ObservableObject {
         rebuildSnapshots()
         syncWidgetFlags()
         WidgetCenter.shared.reloadAllTimelines()
-        Task { await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro) }
+        Task { await updateIsland() }
     }
 
     /// 위젯이 읽는 Pro, 개발자 모드 값을 저장소에 씀.
@@ -109,7 +165,7 @@ final class AppModel: ObservableObject {
     }
 
     /// 연결된 서비스가 없으면 화면 확인용 예시 값을 보여 줌.
-    var isShowingSampleData: Bool { connected.isEmpty && !isDeveloperMode }
+    var isShowingSampleData: Bool { accounts.isEmpty && !isDeveloperMode }
 
     /// 개발자 모드에서 더미 값으로 보여 주는 서비스. 로그인하지 않은 서비스임.
     func isDemo(_ provider: Provider) -> Bool {
@@ -129,18 +185,45 @@ final class AppModel: ObservableObject {
     /// 화면에 쓸 값을 다시 만듦.
     /// 개발자 모드에서는 로그인하지 않은 서비스의 더미 값을 저장소에도 넣어 위젯과 아일랜드가 같이 씀.
     private func rebuildSnapshots() {
-        for provider in Provider.shown where !connected.contains(provider) {
-            if isDeveloperMode {
-                store.save(.sample(provider), recordsHistory: false)
-            } else {
-                store.removeSnapshot(for: provider)
+        if isShowingSampleData {
+            store.snapshots().forEach { store.removeSnapshot(account: $0.account) }
+            store.saveAccounts([])
+            snapshots = Self.sampleSnapshots()
+            return
+        }
+        let display = displayAccounts
+        store.saveAccounts(display)
+        let real = Set(accounts.map(\.id))
+        for account in display where !real.contains(account.id) {
+            store.save(Self.demoSnapshot(account, name: display.shortName(account)), recordsHistory: false)
+        }
+        for snapshot in store.snapshots() {
+            guard let account = display.find(snapshot.account) else {
+                store.removeSnapshot(account: snapshot.account)
+                continue
+            }
+            // 계정 이름이 바뀌었거나 계정 수가 달라졌으면 저장된 값의 이름도 맞춤.
+            let name = display.shortName(account)
+            if snapshot.accountName != name {
+                var renamed = snapshot
+                renamed.accountName = name
+                store.save(renamed, recordsHistory: false)
             }
         }
-        if isShowingSampleData {
-            snapshots = Self.sampleSnapshots()
-        } else {
-            snapshots = store.snapshots().filter { hasData($0.provider) }
+        snapshots = store.snapshots()
+    }
+
+    /// 더미 계정의 값. 두 번째 계정은 값이 달라 보이게 함.
+    private static func demoSnapshot(_ account: Account, name: String?) -> UsageSnapshot {
+        var snapshot = UsageSnapshot.sample(account.provider)
+        snapshot.accountID = account.id
+        snapshot.accountName = name
+        if account.id == demoSecond.id {
+            snapshot.session?.usedFraction = 0.28
+            snapshot.weekly?.usedFraction = 0.63
+            snapshot.model?.usedFraction = 0.12
         }
+        return snapshot
     }
 
     /// 화면에서 고를 수 있는 서비스. 연결 전에는 예시 서비스.
@@ -150,11 +233,21 @@ final class AppModel: ObservableObject {
 
     /// 화면 위에 보여 줄 오류 문구. 서비스 순서대로.
     var errorMessages: [String] {
-        Provider.shown.compactMap { errors[$0] }
+        accounts.compactMap { errors[$0.id] }
     }
 
+    /// 이 서비스 첫 계정의 값.
     func snapshot(for provider: Provider) -> UsageSnapshot? {
         snapshots.first { $0.provider == provider }
+    }
+
+    func snapshot(account: Account) -> UsageSnapshot? {
+        snapshots.first { $0.account == account.id }
+    }
+
+    /// 더미 값으로 보여 주는 계정.
+    func isDemo(_ account: Account) -> Bool {
+        isDeveloperMode && accounts.find(account.id) == nil
     }
 
     func isConnected(_ provider: Provider) -> Bool {
@@ -163,11 +256,20 @@ final class AppModel: ObservableObject {
 
     /// 사용 기록. 연결 전에는 예시 기록.
     func history(for provider: Provider) -> [UsageSample] {
-        if isShowingSampleData || isDemo(provider) {
-            return UsageAnalytics.sampleHistory(provider)
+        guard let account = accounts(for: provider).first else { return UsageAnalytics.sampleHistory(provider) }
+        return history(account: account)
+    }
+
+    /// 계정의 사용 기록. 예시, 더미 계정은 예시 기록.
+    func history(account: Account) -> [UsageSample] {
+        if isShowingSampleData || isDemo(account) {
+            let sample = UsageAnalytics.sampleHistory(account.provider)
+            guard account.id == Self.demoSecond.id else { return sample }
+            // 두 번째 더미 계정은 값이 달라 보이게 함.
+            return sample.map { UsageSample(date: $0.date, session: $0.session.map { $0 * 0.55 }, weekly: $0.weekly.map { min(1, $0 * 1.3) }, model: $0.model.map { $0 * 0.4 }) }
         }
         // 무료의 3일 제한은 화면에서 흐리게 가려서 적용함. 기록은 전부 넘김.
-        return store.history(for: provider)
+        return store.history(account: account.id)
     }
 
     func refresh() async {
@@ -175,27 +277,28 @@ final class AppModel: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        let targets = Provider.shown.filter { connected.contains($0) }
+        let targets = accounts
         guard !targets.isEmpty else {
             rebuildSnapshots()
             errors = [:]
             if isDeveloperMode {
                 WidgetCenter.shared.reloadAllTimelines()
-                await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro)
+                await updateIsland()
             }
             return
         }
 
-        typealias Outcome = (provider: Provider, result: Result<ProviderResult, Error>)
+        // 계정마다 따로 조회함. 같은 서비스의 여러 계정도 각자 로그인 값으로 요청함.
+        typealias Outcome = (account: Account, result: Result<ProviderResult, Error>)
         let outcomes = await withTaskGroup(of: Outcome.self, returning: [Outcome].self) { group in
-            for provider in targets {
-                guard let credential = CredentialStore.load(provider) else { continue }
+            for account in targets {
+                guard let credential = CredentialStore.load(account: account.id) else { continue }
                 group.addTask {
                     do {
-                        let result = try await ProviderFetcher.fetch(provider, credential: credential)
-                        return (provider: provider, result: .success(result))
+                        let result = try await ProviderFetcher.fetch(account.provider, credential: credential)
+                        return (account: account, result: .success(result))
                     } catch {
-                        return (provider: provider, result: .failure(error))
+                        return (account: account, result: .failure(error))
                     }
                 }
             }
@@ -206,68 +309,98 @@ final class AppModel: ObservableObject {
             return collected
         }
         for outcome in outcomes {
-            apply(outcome.result, for: outcome.provider)
+            apply(outcome.result, for: outcome.account)
         }
         rebuildSnapshots()
 
         WidgetCenter.shared.reloadAllTimelines()
-        await LiveActivityController.update(snapshots: snapshots, config: islandConfig, single: !isPro)
+        await updateIsland()
         await autoStartIfNeeded()
     }
 
-    private func apply(_ outcome: Result<ProviderResult, Error>, for provider: Provider) {
+    private func apply(_ outcome: Result<ProviderResult, Error>, for account: Account) {
         // 조회하는 동안 연결을 해제했으면 결과를 버림.
-        guard connected.contains(provider) else { return }
+        guard accounts.find(account.id) != nil else { return }
+        let label = accounts.label(account)
         switch outcome {
         case .success(let result):
-            let previous = store.snapshots().first { $0.provider == provider }
-            store.save(result.snapshot)
-            errors[provider] = nil
-            notifyIfNeeded(previous: previous, current: result.snapshot)
+            let previous = store.snapshots().first { $0.account == account.id }
+            var snapshot = result.snapshot
+            snapshot.accountID = account.id
+            snapshot.accountName = accounts.shortName(account)
+            store.save(snapshot)
+            errors[account.id] = nil
+            notifyIfNeeded(previous: previous, current: snapshot, account: account)
         case .failure(let error):
             if let failure = error as? FetchFailure {
-                errors[provider] = Self.message(for: failure.underlying, provider: provider)
+                errors[account.id] = Self.message(for: failure.underlying, name: label)
             } else {
-                errors[provider] = Self.message(for: error, provider: provider)
+                errors[account.id] = Self.message(for: error, name: label)
             }
         }
     }
 
     /// 로그인으로 얻은 연결 값을 저장하고 바로 조회함. 저장하지 못하면 false.
-    func connect(_ provider: Provider, credential: ProviderCredential) async -> Bool {
-        guard canConnect(provider), CredentialStore.save(credential, for: provider) else { return false }
-        if connected.isEmpty { snapshots = [] }
+    /// `accountID`가 있으면 그 계정에 다시 로그인하고, 없으면 새 계정을 추가함.
+    func connect(_ provider: Provider, credential: ProviderCredential, accountID: String? = nil) async -> Bool {
+        if let accountID, let existing = accounts.find(accountID), existing.provider == provider {
+            guard CredentialStore.save(credential, account: existing.id) else { return false }
+            errors[existing.id] = nil
+            await refresh()
+            return true
+        }
+        guard canAddAccount(provider) else { return false }
+        // 서비스의 첫 계정은 서비스 이름을 ID로 씀.
+        let id = accounts.of(provider).isEmpty ? Account.primaryID(provider) : UUID().uuidString
+        guard CredentialStore.save(credential, account: id) else { return false }
+        if accounts.isEmpty { snapshots = [] }
         // 더미 값이 들어 있었으면 지움. 실제 값과 섞이지 않게 함.
-        if isDemo(provider) { store.removeSnapshot(for: provider) }
-        connected.insert(provider)
-        errors[provider] = nil
+        store.removeSnapshot(account: id)
+        let account = Account(id: id, provider: provider, name: accounts.nextName(provider))
+        accounts = Provider.shown.flatMap { (accounts + [account]).of($0) }
+        errors[id] = nil
         await refresh()
         return true
     }
 
-    func disconnect(_ provider: Provider) {
-        CredentialStore.delete(provider)
-        store.removeSnapshot(for: provider)
-        store.removeHistory(for: provider)
-        UsageNotifications.cancelReset(provider: provider)
-        connected.remove(provider)
-        errors[provider] = nil
+    func disconnect(_ account: Account) {
+        CredentialStore.delete(account: account.id)
+        store.removeSnapshot(account: account.id)
+        store.removeHistory(account: account.id)
+        UsageNotifications.cancelReset(account: account.id)
+        accounts.removeAll { $0.id == account.id }
+        errors[account.id] = nil
+        // 아일랜드가 이 계정을 가리키고 있었으면 그 서비스의 첫 계정으로 돌림.
+        var config = islandConfig
+        if config.leading.accountID == account.id { config.leading.accountID = nil }
+        if config.trailing.accountID == account.id { config.trailing.accountID = nil }
+        islandConfig = config
         rebuildSnapshots()
         WidgetCenter.shared.reloadAllTimelines()
+        Task { await updateIsland() }
+    }
+
+    /// 계정 이름을 바꿈. 비어 있으면 그대로 둠.
+    func rename(_ account: Account, to text: String) {
+        guard let name = Account.cleanName(text), let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
+        accounts[index].name = name
+        rebuildSnapshots()
+        WidgetCenter.shared.reloadAllTimelines()
+        Task { await updateIsland() }
     }
 
     func toggleLiveActivity() async {
         if LiveActivityController.isRunning {
             await LiveActivityController.end()
         } else {
-            await LiveActivityController.start(snapshots: snapshots, config: islandConfig, single: !isPro)
+            await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         }
         isLiveActivityRunning = LiveActivityController.isRunning
     }
 
     /// 고른 쪽 중 사용량이 아직 없는 쪽이 있음. 빈 상태로 시작됨을 안내할 때 씀.
     var islandHasEmptySlot: Bool {
-        let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro)
+        let state = LiveActivityController.contentState(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         return state.leading.window == nil || (isPro && state.trailing.window == nil)
     }
 
@@ -284,25 +417,26 @@ final class AppModel: ObservableObject {
     }
 
     private func autoStartIfNeeded() async {
-        guard autoStartIsland, !connected.isEmpty, !LiveActivityController.isRunning else { return }
-        let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro)
+        guard autoStartIsland, !accounts.isEmpty, !LiveActivityController.isRunning else { return }
+        let state = LiveActivityController.contentState(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         let highest = max(state.leading.usedFraction, state.trailing.usedFraction)
         guard highest >= Self.autoStartLevel else { return }
-        await LiveActivityController.start(snapshots: snapshots, config: islandConfig, single: !isPro)
+        await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         isLiveActivityRunning = LiveActivityController.isRunning
     }
 
-    private func notifyIfNeeded(previous: UsageSnapshot?, current: UsageSnapshot) {
+    private func notifyIfNeeded(previous: UsageSnapshot?, current: UsageSnapshot, account: Account) {
+        let label = accounts.label(account)
         guard alerts.isEnabled(current.provider), let session = current.session else { return }
         if alerts.thresholdEnabled {
             let limit = Double(alerts.threshold) / 100
             let before = previous?.session?.usedFraction ?? 0
             if before < limit && session.usedFraction >= limit {
-                UsageNotifications.notifyThreshold(provider: current.provider, percent: session.usedPercent, threshold: alerts.threshold)
+                UsageNotifications.notifyThreshold(account: account, label: label, percent: session.usedPercent, threshold: alerts.threshold)
             }
         }
         if alerts.resetEnabled, let reset = session.resetsAt, session.usedFraction > 0 {
-            UsageNotifications.scheduleReset(provider: current.provider, at: reset)
+            UsageNotifications.scheduleReset(account: account, label: label, at: reset)
         }
     }
 
@@ -310,8 +444,7 @@ final class AppModel: ObservableObject {
         Provider.sampleSet.map { UsageSnapshot.sample($0) }
     }
 
-    private static func message(for error: Error, provider: Provider) -> String {
-        let name = provider.displayName
+    private static func message(for error: Error, name: String) -> String {
         switch error {
         case UsageError.notSignedIn:
             return "\(name) 로그인이 만료됨. 설정에서 다시 연결 필요."

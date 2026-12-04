@@ -5,11 +5,22 @@ import TokenIslandKit
 struct DetailView: View {
     @EnvironmentObject private var model: AppModel
     let provider: Provider
+    /// 보여 줄 계정. nil이면 서비스의 첫 계정.
+    var accountID: String? = nil
+
+    private var account: Account? {
+        let accounts = model.accounts(for: provider)
+        return accountID.flatMap { accounts.find($0) } ?? accounts.first
+    }
+
+    private var snapshot: UsageSnapshot? {
+        account.flatMap { model.snapshot(account: $0) } ?? (accountID == nil ? model.snapshot(for: provider) : nil)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let snapshot = model.snapshot(for: provider) {
+                if let snapshot {
                     Text(subtitle(snapshot))
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
@@ -36,21 +47,25 @@ struct DetailView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle(provider.displayName)
+        .navigationTitle(snapshot?.displayName ?? provider.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.background, for: .navigationBar)
     }
 
     private func subtitle(_ snapshot: UsageSnapshot) -> String {
         let plan = snapshot.plan ?? "플랜 정보 없음"
-        return model.isShowingSampleData ? "\(plan), 예시 값" : model.isDemo(provider) ? "\(plan), 더미 값" : "\(plan), 계정 1개"
+        if model.isShowingSampleData { return "\(plan), 예시 값" }
+        if let account, model.isDemo(account) { return "\(plan), 더미 값" }
+        let count = model.accounts(for: provider).count
+        return count > 1 ? "\(plan), 계정 \(count)개 중 \(account?.name ?? "")" : "\(plan), 계정 1개"
     }
 
     /// 오늘까지 7일의 날짜와 대표 한도 최고치.
     private var recentPeaks: [DayPeak] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let peaks = UsageAnalytics.dailyPeaks(model.history(for: provider), calendar: calendar)
+        let history = account.map { model.history(account: $0) } ?? model.history(for: provider)
+        let peaks = UsageAnalytics.dailyPeaks(history, calendar: calendar)
         var result: [DayPeak] = []
         for offset in stride(from: 6, through: 0, by: -1) {
             guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }

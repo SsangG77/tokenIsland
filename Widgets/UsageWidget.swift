@@ -110,7 +110,9 @@ private struct SmallRingView: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Text(snapshot.provider.displayName)
+                Text(snapshot.displayName)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.ink)
                 Spacer()
@@ -144,7 +146,7 @@ private struct MediumRingsView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            ForEach(shown, id: \.provider) { snapshot in
+            ForEach(shown, id: \.account) { snapshot in
                 VStack(spacing: 6) {
                     ZStack {
                         RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 8)
@@ -154,7 +156,9 @@ private struct MediumRingsView: View {
                             .minimumScaleFactor(0.7)
                     }
                     .frame(width: 76, height: 76)
-                    Text(snapshot.provider.displayName)
+                    Text(snapshot.displayName)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                         .scaledFont(12, .heavy)
                         .foregroundStyle(Theme.ink)
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
@@ -221,7 +225,9 @@ private struct RectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: snapshot.model != nil ? 1 : 3) {
             HStack(spacing: 4) {
-                Text(snapshot.provider.displayName)
+                Text(snapshot.displayName)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .scaledFont(13, .black)
                 Spacer(minLength: 0)
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
@@ -293,7 +299,7 @@ private struct CompareWidgetView: View {
             EmptyWidgetView()
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(entry.snapshots.count > 1 ? "두 AI 비교" : entry.snapshots[0].provider.displayName)
+                Text(entry.snapshots.count > 1 ? "두 AI 비교" : entry.snapshots[0].displayName)
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text)
                 ForEach(rows) { row in
@@ -321,7 +327,7 @@ private struct CompareWidgetView: View {
     private var rows: [CompareRow] {
         if entry.snapshots.count > 1 {
             return entry.snapshots.prefix(2).map { snapshot in
-                CompareRow(id: snapshot.provider.rawValue, title: snapshot.provider.displayName, tint: snapshot.provider.tint, window: snapshot.session)
+                CompareRow(id: snapshot.account, title: snapshot.displayName, tint: snapshot.provider.tint, window: snapshot.session)
             }
         }
         let only = entry.snapshots[0]

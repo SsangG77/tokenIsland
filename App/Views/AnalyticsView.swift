@@ -8,12 +8,32 @@ struct AnalyticsView: View {
     @State private var period = HistoryPeriod.day
     @State private var loginProvider: Provider?
     @State private var isShowingPro = false
+    /// 서비스별로 고른 계정 ID. 고르지 않았으면 첫 계정.
+    @State private var selectedAccounts: [Provider: String] = [:]
+
+    /// 고른 서비스의 계정들.
+    private var accounts: [Account] { model.accounts(for: provider) }
+
+    /// 지금 보는 계정.
+    private var account: Account? {
+        selectedAccounts[provider].flatMap { accounts.find($0) } ?? accounts.first
+    }
+
+    private var snapshot: UsageSnapshot? {
+        account.flatMap { model.snapshot(account: $0) }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 ProviderTabs(providers: Provider.shown, selection: $provider)
+                // 서비스 탭 아래에서 계정을 고름. 계정이 2개 이상일 때만 보임.
+                if accounts.count > 1, let account {
+                    AccountTabs(accounts: accounts, tint: provider.tint, selection: account.id) { id in
+                        selectedAccounts[provider] = id
+                    }
+                }
                 if model.isDemo(provider) {
                     NoticeBanner(text: "개발자 모드: 더미 기록임.")
                 } else if !model.isConnected(provider) {
@@ -40,7 +60,7 @@ struct AnalyticsView: View {
                 .scaledFont(28, .black)
                 .foregroundStyle(Theme.text)
             Spacer()
-            if model.hasData(provider), let plan = model.snapshot(for: provider)?.plan {
+            if model.hasData(provider), let plan = snapshot?.plan {
                 Text(plan)
                     .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.onAccent)
@@ -54,7 +74,7 @@ struct AnalyticsView: View {
     @ViewBuilder
     private var content: some View {
         let now = Date()
-        let history = model.history(for: provider)
+        let history = account.map { model.history(account: $0) } ?? []
         if !model.hasData(provider) {
             let target = provider
             let sample = UsageAnalytics.sampleHistory(target, now: now)
@@ -65,16 +85,16 @@ struct AnalyticsView: View {
             }
             .loginLock(alignment: .top, topPadding: 110) {
                 // 무료 연결 수를 넘으면 바로 페이월을 띄움.
-                if model.canConnect(target) {
+                if model.canAddAccount(target) {
                     loginProvider = target
                 } else {
                     isShowingPro = true
                 }
             }
-        } else if let snapshot = model.snapshot(for: provider), history.count >= 2 {
+        } else if let snapshot, history.count >= 2 {
             CurrentSessionSection(snapshot: snapshot, history: history, now: now)
             // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
-            HistorySection(provider: provider, history: history, period: $period, now: now, onPro: { isShowingPro = true })
+            HistorySection(provider: provider, snapshot: snapshot, history: history, period: $period, now: now, onPro: { isShowingPro = true })
             ActivitySection(provider: provider, history: history, now: now)
                 .proLock(!model.isPro, title: "Pro로 22주 활동 보기") { isShowingPro = true }
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
@@ -84,21 +104,56 @@ struct AnalyticsView: View {
         }
     }
 
-    /// 서비스 비교. 기록이 있는 서비스의 두 번째 한도 평균.
+    /// 계정 비교. 기록이 있는 계정의 두 번째 한도 평균.
     private var compareRows: [CompareItem] {
-        Provider.shown.compactMap { item in
-            guard model.hasData(item), model.snapshot(for: item) != nil,
-                  let average = UsageAnalytics.insights(model.history(for: item)).averageWeekly else { return nil }
-            return CompareItem(provider: item, average: average)
+        model.displayAccounts.compactMap { item in
+            guard model.snapshot(account: item) != nil,
+                  let average = UsageAnalytics.insights(model.history(account: item)).averageWeekly else { return nil }
+            return CompareItem(id: item.id, provider: item.provider, name: model.label(item), average: average)
         }
     }
 }
 
 struct CompareItem: Identifiable {
+    let id: String
     let provider: Provider
+    /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 계정 이름이 붙음.
+    let name: String
     let average: Double
+}
 
-    var id: String { provider.rawValue }
+/// 서비스 탭 아래의 계정 선택 줄.
+private struct AccountTabs: View {
+    let accounts: [Account]
+    let tint: Color
+    let selection: String
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(accounts) { account in
+                    let isOn = account.id == selection
+                    Button {
+                        onSelect(account.id)
+                    } label: {
+                        Text(account.name)
+                            .scaledFont(13, .heavy)
+                            .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
+                            .lineLimit(1)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                            .brutalPanel(fill: isOn ? tint : Theme.card, radius: 4, shadow: isOn ? 2 : 0, border: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("계정 \(account.name)")
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+            .padding(.trailing, 4)
+            .padding(.bottom, 3)
+        }
+    }
 }
 
 enum HistoryPeriod: String, CaseIterable, Identifiable {
@@ -238,6 +293,33 @@ private struct PlotArea {
     }
 }
 
+/// 추가 한도(세션, 주간, 모델 외에 서비스가 주는 한도)의 범례. 없으면 아무것도 안 보임.
+private struct ExtraLegend: View {
+    let names: [String]
+
+    var body: some View {
+        if !names.isEmpty {
+            // 이름이 길 수 있어 한 줄에 2개씩 둠.
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(Array(names.enumerated()), id: \.element) { index, name in
+                    LegendItem(color: Theme.extraLine(index), text: name)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    /// 그래프에 그릴 추가 한도 이름. 지금 값에 있는 것 먼저, 그다음 기록에만 있는 것. 최대 4개.
+    static func names(snapshot: UsageSnapshot?, history: [UsageSample]) -> [String] {
+        var names = (snapshot?.extras ?? []).map(\.name)
+        for name in UsageAnalytics.extraNames(history) where !names.contains(name) {
+            names.append(name)
+        }
+        var seen = Set<String>()
+        return Array(names.filter { seen.insert($0).inserted }.prefix(4))
+    }
+}
+
 // MARK: 현재 세션
 
 private struct CurrentSessionSection: View {
@@ -252,7 +334,7 @@ private struct CurrentSessionSection: View {
                 draw(&context, size: size)
             }
             .frame(height: 200)
-            .accessibilityLabel("현재 세션과 주간 사용률 추이, 재설정까지 예측 포함")
+            .accessibilityLabel("현재 세션, 주간, 추가 한도 사용률 추이, 재설정까지 예측 포함")
             HStack(spacing: 16) {
                 LegendItem(color: snapshot.provider.tint, text: snapshot.tag(.session))
                 if snapshot.provider.kinds.contains(.weekly) {
@@ -263,11 +345,17 @@ private struct CurrentSessionSection: View {
                 }
                 LegendItem(color: Theme.text4, text: "점선은 예측")
             }
+            ExtraLegend(names: extraNames)
             WarnBanner(text: forecastText)
         }
     }
 
     private var windowLength: TimeInterval { snapshot.length(.session) }
+
+    /// 서비스가 주는 추가 한도 이름. 지금 값에 있는 것 먼저, 그다음 기록에 있는 것.
+    private var extraNames: [String] {
+        ExtraLegend.names(snapshot: snapshot, history: history)
+    }
 
     /// 세션 창의 끝. 초기화 시각을 모르면 지금부터 1시간 뒤로 둠.
     private var windowEnd: Date {
@@ -341,6 +429,22 @@ private struct CurrentSessionSection: View {
         context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
 
+        // 추가 한도. 이름마다 선 하나.
+        for (index, name) in extraNames.enumerated() {
+            var points = samples.compactMap { sample -> CGPoint? in
+                guard let value = sample.extras?[name] else { return nil }
+                return plot.point(position(sample.date), value)
+            }
+            if let current = snapshot.extras?.first(where: { $0.name == name })?.window.usedFraction {
+                points.append(plot.point(nowX, current))
+            }
+            if points.count == 1, let only = points.first {
+                // 기록이 아직 한 점뿐이면 점으로 표시.
+                context.fill(Path(ellipseIn: CGRect(x: only.x - 3, y: only.y - 3, width: 6, height: 6)), with: .color(Theme.extraLine(index)))
+            }
+            context.stroke(plot.line(points), with: .color(Theme.extraLine(index)), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+        }
+
         // 지금부터 재설정까지의 예측. 점선.
         if let current = snapshot.session?.usedFraction, let projected = projectedSession {
             let forecast = plot.line([plot.point(nowX, current), plot.point(1, min(projected, 1))])
@@ -392,6 +496,8 @@ private struct ResetMark: Identifiable {
 
 private struct HistorySection: View {
     let provider: Provider
+    /// 지금 값. 추가 한도 이름을 정할 때 씀.
+    var snapshot: UsageSnapshot? = nil
     let history: [UsageSample]
     @Binding var period: HistoryPeriod
     let now: Date
@@ -418,7 +524,7 @@ private struct HistorySection: View {
             .overlay(alignment: .bottom) {
                 resetMarks(buckets)
             }
-            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간, 아래 표시는 초기화 시점")
+            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간과 추가 한도, 아래 표시는 초기화 시점")
             .proLock(!model.isPro && !period.isFree, title: "Pro로 \(period.rawValue) 기록 보기", action: onPro)
             HStack(spacing: 14) {
                 LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
@@ -436,7 +542,12 @@ private struct HistorySection: View {
                 .scaledFont(12, .medium)
                 .foregroundStyle(Theme.text2)
             }
+            ExtraLegend(names: extraNames)
         }
+    }
+
+    private var extraNames: [String] {
+        ExtraLegend.names(snapshot: snapshot, history: history)
     }
 
     private var periodTabs: some View {
@@ -496,6 +607,8 @@ private struct HistorySection: View {
         let slot = plot.rect.width / CGFloat(buckets.count)
         var weeklyPoints: [CGPoint] = []
         var modelPoints: [CGPoint] = []
+        let names = extraNames
+        var extraPoints: [[CGPoint]] = Array(repeating: [], count: names.count)
         for (index, bucket) in buckets.enumerated() {
             let center = (Double(index) + 0.5) / Double(buckets.count)
             if let peak = bucket.sessionPeak, peak > 0 {
@@ -515,6 +628,14 @@ private struct HistorySection: View {
             if let modelValue = bucket.model {
                 modelPoints.append(plot.point(center, modelValue))
             }
+            for (extraIndex, name) in names.enumerated() {
+                if let value = bucket.extras[name] {
+                    extraPoints[extraIndex].append(plot.point(center, value))
+                }
+            }
+        }
+        for (extraIndex, points) in extraPoints.enumerated() {
+            context.stroke(plot.line(points), with: .color(Theme.extraLine(extraIndex)), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
         }
         context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
@@ -652,13 +773,13 @@ private struct InsightsSection: View {
 
             if compare.count > 1 {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("구독 \(compare.count)사 비교")
+                    Text("구독 \(compare.count)개 비교")
                         .scaledFont(16, .black)
                         .foregroundStyle(Theme.text)
                     ForEach(compare) { item in
                         VStack(spacing: 4) {
                             HStack {
-                                Text(item.provider.displayName)
+                                Text(item.name)
                                     .scaledFont(12, .heavy)
                                     .foregroundStyle(Theme.ink)
                                 Spacer()
@@ -670,7 +791,7 @@ private struct InsightsSection: View {
                         }
                     }
                     if let lowest = compare.min(by: { $0.average < $1.average }), lowest.average < 0.2 {
-                        Text("\(lowest.provider.displayName) 사용률이 낮음. 요금제 낮추기 검토 가능")
+                        Text("\(lowest.name) 사용률이 낮음. 요금제 낮추기 검토 가능")
                             .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                     }

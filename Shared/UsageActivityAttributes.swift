@@ -8,6 +8,16 @@ struct UsageActivityAttributes: ActivityAttributes {
         var slot: IslandSlot
         /// 사용량 값. 아직 사용량이 없으면 nil이고 빈 상태로 보여 줌.
         var window: LimitWindow?
+        /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 있음.
+        var accountName: String?
+        /// 계정 이름 한 글자. 좁은 다이나믹 아일랜드에서 계정을 구분함.
+        var accountInitial: String?
+
+        /// 서비스 이름과 계정 이름. 예: "Claude · 회사".
+        var title: String {
+            guard let name = accountName, !name.isEmpty else { return slot.provider.displayName }
+            return "\(slot.provider.displayName) · \(name)"
+        }
 
         /// 값이 없으면 0으로 봄. 경고, 자동 시작 비교에 씀.
         var usedFraction: Double { window?.usedFraction ?? 0 }

@@ -9,6 +9,8 @@ public struct UsageBucket: Hashable, Sendable {
     public var weekly: Double?
     /// 구간 안 마지막 모델별 주간 사용률(Claude Fable).
     public var model: Double? = nil
+    /// 구간 안 마지막 추가 한도 사용률. 키는 한도 이름.
+    public var extras: [String: Double] = [:]
     /// 구간 안에서 세션 한도가 초기화됨.
     public var sessionReset: Bool
     /// 구간 안에서 주간 한도가 초기화됨.
@@ -61,6 +63,9 @@ public enum UsageAnalytics {
                 if let model = sample.model {
                     result[index].model = model
                 }
+                for (name, value) in sample.extras ?? [:] {
+                    result[index].extras[name] = value
+                }
                 if let before = previous {
                     if let a = before.session, let b = sample.session, a - b > resetDrop {
                         result[index].sessionReset = true
@@ -108,6 +113,18 @@ public enum UsageAnalytics {
             averageModel: average(models),
             activeDays: peaks.count
         )
+    }
+
+    /// 기록에 나온 추가 한도 이름. 처음 나온 순서, 최대 `limit`개.
+    public static func extraNames(_ samples: [UsageSample], limit: Int = 4) -> [String] {
+        var names: [String] = []
+        for sample in samples {
+            guard let extras = sample.extras else { continue }
+            for name in extras.keys.sorted() where !names.contains(name) {
+                names.append(name)
+            }
+        }
+        return Array(names.prefix(limit))
     }
 
     static func average(_ values: [Double]) -> Double? {

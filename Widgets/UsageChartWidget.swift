@@ -28,6 +28,36 @@ enum ProviderChoice: String, AppEnum {
     }
 }
 
+/// 위젯에서 고르는 계정. 같은 AI에 계정이 여러 개일 때 씀.
+struct AccountChoice: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "계정"
+    static var defaultQuery = AccountChoiceQuery()
+
+    var id: String
+    /// 화면에 쓰는 이름. 예: "Claude · 회사".
+    var title: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)")
+    }
+}
+
+/// 앱이 App Group에 저장한 계정 목록을 읽음.
+struct AccountChoiceQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [AccountChoice] {
+        all().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [AccountChoice] {
+        all()
+    }
+
+    private func all() -> [AccountChoice] {
+        let accounts = SharedStore.make().accounts()
+        return accounts.map { AccountChoice(id: $0.id, title: accounts.label($0)) }
+    }
+}
+
 struct ChartWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "AI 선택"
     static var description = IntentDescription("그래프로 볼 AI를 고름")
@@ -35,6 +65,10 @@ struct ChartWidgetIntent: WidgetConfigurationIntent {
     /// 비워 두면 첫 번째로 연결한 AI.
     @Parameter(title: "AI")
     var choice: ProviderChoice?
+
+    /// 고르면 AI 선택보다 먼저 씀. 비워 두면 고른 AI의 첫 계정.
+    @Parameter(title: "계정")
+    var account: AccountChoice?
 
     init() {}
 }
@@ -72,11 +106,15 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         let store = SharedStore.make()
         let snapshots = store.snapshots()
         let now = Date()
-        let provider = configuration.choice?.provider ?? snapshots.first?.provider
+        // 고른 계정이 있으면 그 계정, 없거나 지워졌으면 고른 AI의 첫 계정.
+        let picked = configuration.account.flatMap { choice in snapshots.first { $0.account == choice.id } }
+        let provider = picked?.provider ?? configuration.choice?.provider ?? snapshots.first?.provider
         guard let provider else {
             return ChartEntry(date: now, provider: nil, snapshot: nil, samples: [])
         }
-        var samples = store.history(for: provider, since: now.addingTimeInterval(-Self.span))
+        let snapshot = picked ?? snapshots.first { $0.provider == provider }
+        let accountID = snapshot?.account ?? Account.primaryID(provider)
+        var samples = store.history(account: accountID, since: now.addingTimeInterval(-Self.span))
         // 개발자 모드의 더미 값은 기록이 없어서 예시 기록을 씀.
         if samples.isEmpty, store.isDeveloperMode {
             samples = UsageAnalytics.sampleHistory(provider, now: now, days: 1)
@@ -84,7 +122,7 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         return ChartEntry(
             date: now,
             provider: provider,
-            snapshot: snapshots.first { $0.provider == provider },
+            snapshot: snapshot,
             samples: samples,
             isPro: store.isPro
         )
@@ -138,9 +176,11 @@ private struct UsageChartView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ProviderBadge(provider: provider, size: 24)
-                Text(provider.displayName)
+                Text(snapshot.displayName)
                     .scaledFont(16, .black)
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Spacer()
                 Text(UsageText.updated(snapshot.fetchedAt, now: entry.date))
                     .scaledFont(11, .medium)

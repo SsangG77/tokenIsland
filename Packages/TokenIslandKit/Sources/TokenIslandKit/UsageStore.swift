@@ -40,12 +40,15 @@ public struct UsageSample: Codable, Hashable, Sendable {
     public var weekly: Double?
     /// 모델별 주간 사용률(Claude Fable). 예전 기록에는 없음.
     public var model: Double?
+    /// 추가 한도 사용률. 키는 한도 이름. 예전 기록에는 없음.
+    public var extras: [String: Double]?
 
-    public init(date: Date, session: Double?, weekly: Double?, model: Double? = nil) {
+    public init(date: Date, session: Double?, weekly: Double?, model: Double? = nil, extras: [String: Double]? = nil) {
         self.date = date
         self.session = session
         self.weekly = weekly
         self.model = model
+        self.extras = extras
     }
 }
 
@@ -63,6 +66,7 @@ public final class UsageStore: @unchecked Sendable {
 
     private enum Key {
         static let snapshots = "usage.snapshots.v1"
+        static let accounts = "accounts.v1"
         static let islandConfig = "island.config.v1"
         static let isPro = "pro.active.v1"
         static let isDeveloperMode = "developer.mode.shared.v1"
@@ -73,21 +77,41 @@ public final class UsageStore: @unchecked Sendable {
         self.historyDirectory = historyDirectory
     }
 
+    // MARK: 계정
+
+    /// 저장된 계정 목록. 앱이 쓰고 위젯이 읽음.
+    /// 목록이 아직 없으면(예전 버전 값) 스냅샷에서 서비스별 첫 계정을 만들어 돌려줌.
+    public func accounts() -> [Account] {
+        lock.lock(); defer { lock.unlock() }
+        return loadAccounts()
+    }
+
+    /// 계정 목록을 저장한 적이 있는지. 없으면 예전 버전에서 올라온 것.
+    public var hasAccountList: Bool { defaults.data(forKey: Key.accounts) != nil }
+
+    public func saveAccounts(_ accounts: [Account]) {
+        lock.lock(); defer { lock.unlock() }
+        if let data = try? Self.encoder.encode(accounts) {
+            defaults.set(data, forKey: Key.accounts)
+        }
+    }
+
     // MARK: 최신 스냅샷
 
+    /// 계정별 최신 스냅샷. 서비스 순서, 그 안에서는 계정 순서.
     public func snapshots() -> [UsageSnapshot] {
         lock.lock(); defer { lock.unlock() }
         // 숨긴 서비스의 예전 스냅샷은 화면과 위젯에 내보내지 않음.
-        return loadSnapshots().filter { Provider.shown.contains($0.provider) }
+        return sorted(loadSnapshots().filter { Provider.shown.contains($0.provider) })
     }
 
-    /// 서비스별 최신 스냅샷을 바꿔 넣고, 간격이 지났으면 기록에도 추가함.
+    /// 계정별 최신 스냅샷을 바꿔 넣고, 간격이 지났으면 기록에도 추가함.
     /// 더미 값은 `recordsHistory`를 false로 넘겨 기록에 넣지 않음.
     public func save(_ snapshot: UsageSnapshot, recordsHistory: Bool = true) {
         lock.lock(); defer { lock.unlock() }
-        var all = loadSnapshots().filter { $0.provider != snapshot.provider }
+        var all = loadSnapshots().filter { $0.account != snapshot.account }
         all.append(snapshot)
-        all.sort { Self.order($0.provider) < Self.order($1.provider) }
+        all = sorted(all)
         if let data = try? Self.encoder.encode(all) {
             defaults.set(data, forKey: Key.snapshots)
         }
@@ -96,9 +120,14 @@ public final class UsageStore: @unchecked Sendable {
         }
     }
 
+    /// 서비스의 첫 계정 스냅샷을 지움.
     public func removeSnapshot(for provider: Provider) {
+        removeSnapshot(account: Account.primaryID(provider))
+    }
+
+    public func removeSnapshot(account: String) {
         lock.lock(); defer { lock.unlock() }
-        let all = loadSnapshots().filter { $0.provider != provider }
+        let all = loadSnapshots().filter { $0.account != account }
         if let data = try? Self.encoder.encode(all) {
             defaults.set(data, forKey: Key.snapshots)
         }
@@ -135,14 +164,23 @@ public final class UsageStore: @unchecked Sendable {
 
     // MARK: 사용 기록
 
+    /// 서비스의 첫 계정 기록.
     public func history(for provider: Provider, since: Date = .distantPast) -> [UsageSample] {
+        history(account: Account.primaryID(provider), since: since)
+    }
+
+    public func history(account: String, since: Date = .distantPast) -> [UsageSample] {
         lock.lock(); defer { lock.unlock() }
-        return loadHistory(provider).filter { $0.date >= since }
+        return loadHistory(account).filter { $0.date >= since }
     }
 
     public func removeHistory(for provider: Provider) {
+        removeHistory(account: Account.primaryID(provider))
+    }
+
+    public func removeHistory(account: String) {
         lock.lock(); defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: historyURL(provider))
+        try? FileManager.default.removeItem(at: historyURL(account))
     }
 
     // MARK: 내부
@@ -169,18 +207,48 @@ public final class UsageStore: @unchecked Sendable {
         return all
     }
 
-    private func historyURL(_ provider: Provider) -> URL {
-        historyDirectory.appendingPathComponent("usage-history-\(provider.rawValue).json")
+    private func loadAccounts() -> [Account] {
+        if let data = defaults.data(forKey: Key.accounts),
+           let all = try? Self.decoder.decode([Account].self, from: data) {
+            return all.filter { Provider.shown.contains($0.provider) }
+        }
+        var seen = Set<String>()
+        return sorted(loadSnapshots().filter { Provider.shown.contains($0.provider) }).compactMap { snapshot in
+            guard seen.insert(snapshot.account).inserted else { return nil }
+            return Account(id: snapshot.account, provider: snapshot.provider, name: "계정 \(seen.count)")
+        }
     }
 
-    private func loadHistory(_ provider: Provider) -> [UsageSample] {
-        guard let data = try? Data(contentsOf: historyURL(provider)),
+    /// 서비스 순서, 그 안에서는 계정 목록 순서. 목록에 없는 계정은 뒤로.
+    private func sorted(_ snapshots: [UsageSnapshot]) -> [UsageSnapshot] {
+        var position: [String: Int] = [:]
+        if let data = defaults.data(forKey: Key.accounts),
+           let all = try? Self.decoder.decode([Account].self, from: data) {
+            for (index, account) in all.enumerated() { position[account.id] = index }
+        }
+        return snapshots.enumerated().sorted { a, b in
+            let pa = Self.order(a.element.provider), pb = Self.order(b.element.provider)
+            if pa != pb { return pa < pb }
+            let ia = position[a.element.account] ?? Int.max, ib = position[b.element.account] ?? Int.max
+            if ia != ib { return ia < ib }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// 기록 파일. 첫 계정은 예전 파일 이름(`usage-history-claude.json`)과 같음.
+    private func historyURL(_ account: String) -> URL {
+        let safe = account.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        return historyDirectory.appendingPathComponent("usage-history-\(safe).json")
+    }
+
+    private func loadHistory(_ account: String) -> [UsageSample] {
+        guard let data = try? Data(contentsOf: historyURL(account)),
               let samples = try? Self.decoder.decode([UsageSample].self, from: data) else { return [] }
         return samples
     }
 
     private func appendHistory(_ snapshot: UsageSnapshot) {
-        var samples = loadHistory(snapshot.provider)
+        var samples = loadHistory(snapshot.account)
         if let last = samples.last, snapshot.fetchedAt.timeIntervalSince(last.date) < Self.historyInterval {
             return
         }
@@ -188,12 +256,21 @@ public final class UsageStore: @unchecked Sendable {
             date: snapshot.fetchedAt,
             session: snapshot.session?.usedFraction,
             weekly: snapshot.weekly?.usedFraction,
-            model: snapshot.model?.usedFraction
+            model: snapshot.model?.usedFraction,
+            extras: Self.extraValues(snapshot)
         ))
         let cutoff = snapshot.fetchedAt.addingTimeInterval(-Self.historyRetention)
         samples.removeAll { $0.date < cutoff }
         guard let data = try? Self.encoder.encode(samples) else { return }
         try? FileManager.default.createDirectory(at: historyDirectory, withIntermediateDirectories: true)
-        try? data.write(to: historyURL(snapshot.provider), options: .atomic)
+        try? data.write(to: historyURL(snapshot.account), options: .atomic)
+    }
+
+    /// 추가 한도의 사용률. 없으면 nil.
+    static func extraValues(_ snapshot: UsageSnapshot) -> [String: Double]? {
+        guard let extras = snapshot.extras, !extras.isEmpty else { return nil }
+        var result: [String: Double] = [:]
+        for extra in extras { result[extra.name] = extra.window.usedFraction }
+        return result
     }
 }
