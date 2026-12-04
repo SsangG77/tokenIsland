@@ -10,9 +10,15 @@ enum LiveActivityController {
     /// 설정한 구성에 맞는 값이 모두 있을 때만 상태를 만듦. `single`이면 왼쪽만 씀.
     /// 사용량이 아직 없는 쪽도 빈 상태로 만듦. 사용량이 생기면 update로 채워짐.
     static func contentState(snapshots: [UsageSnapshot], accounts: [Account], config: IslandConfig, single: Bool) -> UsageActivityAttributes.ContentState {
-        let leading = slotState(config.leading, in: snapshots, accounts: accounts)
+        var leading = slotState(config.leading, in: snapshots, accounts: accounts)
         // 무료는 오른쪽 값을 넣지 않음. 위젯에서 잠금 표시로 그림.
-        let trailing = single ? .init(slot: config.trailing, window: nil) : slotState(config.trailing, in: snapshots, accounts: accounts)
+        var trailing = single ? .init(slot: config.trailing, window: nil) : slotState(config.trailing, in: snapshots, accounts: accounts)
+        // 양쪽이 같은 서비스의 다른 계정이면 계정 번호만 남김. 그 외에는 색으로 구분하므로 번호 없음.
+        if !single, leading.slot.provider == trailing.slot.provider,
+           let left = leading.accountID, let right = trailing.accountID, left != right {
+            leading.accountNumber = number(of: left, provider: leading.slot.provider, in: accounts)
+            trailing.accountNumber = number(of: right, provider: trailing.slot.provider, in: accounts)
+        }
         return .init(leading: leading, trailing: trailing, updatedAt: Date(), mode: config.valueMode, single: single)
     }
 
@@ -49,6 +55,11 @@ enum LiveActivityController {
             return .init(slot: slot, window: snapshots.first(where: { $0.provider == slot.provider })?.window(slot.kind))
         }
         let snapshot = snapshots.first { $0.account == account.id }
-        return .init(slot: slot, window: snapshot?.window(slot.kind), accountName: accounts.shortName(account), accountInitial: accounts.shortName(account) == nil ? nil : account.initial)
+        return .init(slot: slot, window: snapshot?.window(slot.kind), accountName: accounts.shortName(account), accountID: account.id)
+    }
+
+    /// 서비스 안에서 몇 번째 계정인지 (1부터).
+    private static func number(of accountID: String, provider: Provider, in accounts: [Account]) -> Int? {
+        accounts.of(provider).firstIndex { $0.id == accountID }.map { $0 + 1 }
     }
 }

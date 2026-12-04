@@ -60,6 +60,7 @@ private struct CompactSlot: View {
     let state: UsageActivityAttributes.SlotState
     /// 쪽별 선택이 없을 때 쓰는 값.
     let fallback: IslandValueMode
+    /// 왼쪽이면 true. 로고와 계정 번호를 바깥(왼쪽 끝)에 둠.
     let badgeFirst: Bool
 
     private var mode: IslandValueMode { state.slot.mode ?? fallback }
@@ -71,15 +72,32 @@ private struct CompactSlot: View {
     }
 
     var body: some View {
+        // 값(시간/%)이 먼저. 자리가 모자라면 로고를 빼고 색으로만 구분함.
+        ViewThatFits(in: .horizontal) {
+            row(showIcon: true)
+            row(showIcon: false)
+        }
+    }
+
+    /// 바깥 끝부터: 계정 번호, 로고, 값. 오른쪽은 거꾸로.
+    private func row(showIcon: Bool) -> some View {
         HStack(spacing: 4) {
-            // 로고와 값 1개만 보여 줌.
             if badgeFirst {
-                icon
+                number
+                if showIcon { icon }
                 value
             } else {
                 value
-                icon
+                if showIcon { icon }
+                number
             }
+        }
+    }
+
+    @ViewBuilder
+    private var number: some View {
+        if let accountNumber = state.accountNumber {
+            AccountNumber(number: accountNumber, tint: color)
         }
     }
 
@@ -91,14 +109,6 @@ private struct CompactSlot: View {
                 .foregroundStyle(Theme.warn)
         } else {
             ProviderBadge(provider: state.slot.provider, size: 16)
-                .overlay(alignment: .bottomTrailing) {
-                    // 같은 서비스에 계정이 여러 개면 이름 첫 글자를 붙임.
-                    if let initial = state.accountInitial {
-                        AccountMark(text: initial, tint: state.slot.provider.tint)
-                            .offset(x: 5, y: 4)
-                    }
-                }
-                .padding(.trailing, state.accountInitial == nil ? 0 : 4)
         }
     }
 
@@ -106,21 +116,29 @@ private struct CompactSlot: View {
         SlotValue(state: state, mode: mode)
             .scaledFont(13, .heavy)
             .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
+            .layoutPriority(1)
     }
 }
 
-/// 계정 이름 한 글자 표시. 로고 모서리에 겹침.
-private struct AccountMark: View {
-    let text: String
+/// 같은 서비스의 다른 계정 번호. ①, ② 처럼 보여 줌.
+private struct AccountNumber: View {
+    let number: Int
     let tint: Color
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 8, weight: .black))
-            .foregroundStyle(Color.black)
-            .frame(width: 11, height: 11)
-            .background(tint, in: Circle())
-            .overlay(Circle().strokeBorder(Color.black, lineWidth: 1))
+        Text(Self.circled(number))
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(tint)
+            .fixedSize()
+            .accessibilityLabel("계정 \(number)")
+    }
+
+    /// 1~20은 동그라미 숫자 문자, 그 이상은 그냥 숫자.
+    static func circled(_ number: Int) -> String {
+        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
+        return String(Character(scalar))
     }
 }
 
@@ -142,16 +160,31 @@ private struct SlotValue: View {
     private func value(_ window: LimitWindow, now: Date) -> some View {
         if mode == .remaining, let reset = window.resetsAt {
             if state.slot.kind == .session, reset > now {
-                Text(timerInterval: now...reset, countsDown: true)
+                // 카운트다운은 너비가 정해지지 않아 잘리거나 넓게 퍼짐.
+                // 같은 자릿수 자리표시 글자로 너비를 맞춤 (예: 4:59:59 → "0:00:00").
+                Text(Self.placeholder(until: reset, now: now))
                     .monospacedDigit()
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 52)
+                    .hidden()
+                    .overlay(alignment: .center) {
+                        Text(timerInterval: now...reset, countsDown: true)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.center)
+                    }
             } else {
                 Text(UsageText.resetShort(reset, now: now))
             }
         } else {
             Text("\(window.usedPercent)%")
         }
+    }
+
+    /// 카운트다운 최대 자릿수와 같은 자리표시 글자.
+    static func placeholder(until reset: Date, now: Date) -> String {
+        let seconds = reset.timeIntervalSince(now)
+        if seconds >= 36_000 { return "00:00:00" }
+        if seconds >= 3_600 { return "0:00:00" }
+        if seconds >= 600 { return "00:00" }
+        return "0:00"
     }
 }
 

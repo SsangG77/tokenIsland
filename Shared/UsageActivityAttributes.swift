@@ -10,8 +10,11 @@ struct UsageActivityAttributes: ActivityAttributes {
         var window: LimitWindow?
         /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 있음.
         var accountName: String?
-        /// 계정 이름 한 글자. 좁은 다이나믹 아일랜드에서 계정을 구분함.
-        var accountInitial: String?
+        /// 계정 번호(1부터). 양쪽이 같은 서비스의 다른 계정일 때만 있음.
+        /// 좁은 다이나믹 아일랜드 바깥 끝에 ①, ②로 보여 줌.
+        var accountNumber: Int?
+        /// 계정 판별용 ID. 화면에는 쓰지 않음.
+        var accountID: String?
 
         /// 서비스 이름과 계정 이름. 예: "Claude · 회사".
         var title: String {
