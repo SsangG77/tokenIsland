@@ -27,7 +27,6 @@ struct DetailView: View {
                         )
                     }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!model.canStartLiveActivity && !model.isLiveActivityRunning)
                 } else {
                     NoticeBanner(text: "아직 사용량이 없음. 설정 탭에서 서비스를 연결.")
                 }

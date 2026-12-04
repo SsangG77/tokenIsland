@@ -18,7 +18,13 @@ struct UsageLiveActivity: Widget {
                         .dynamicTypeSize(.large)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if context.state.single != true {
+                    if context.state.single == true {
+                        // 무료는 오른쪽을 잠금으로 보여 줌. 누르면 Pro 화면.
+                        Link(destination: WidgetLink.pro) {
+                            LockedExpandedSlot()
+                        }
+                        .dynamicTypeSize(.large)
+                    } else {
                         ExpandedSlot(state: context.state.trailing)
                             .dynamicTypeSize(.large)
                     }
@@ -28,7 +34,10 @@ struct UsageLiveActivity: Widget {
                     // 다이나믹 아일랜드는 시스템이 정한 좁은 영역이라 글자 크기를 고정함.
                     .dynamicTypeSize(.large)
             } compactTrailing: {
-                if context.state.single != true {
+                if context.state.single == true {
+                    LockedCompactSlot()
+                        .dynamicTypeSize(.large)
+                } else {
                     CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
                         .dynamicTypeSize(.large)
                 }
@@ -42,7 +51,7 @@ struct UsageLiveActivity: Widget {
 /// 사용률이 높은 쪽. 다른 Live Activity와 같이 뜰 때 이 쪽만 보여 줌.
 private func urgentSlot(_ state: UsageActivityAttributes.ContentState) -> UsageActivityAttributes.SlotState {
     if state.single == true { return state.leading }
-    return state.leading.window.usedFraction >= state.trailing.window.usedFraction ? state.leading : state.trailing
+    return state.leading.usedFraction >= state.trailing.usedFraction ? state.leading : state.trailing
 }
 
 private let warningLevel = 0.9
@@ -54,8 +63,12 @@ private struct CompactSlot: View {
     let badgeFirst: Bool
 
     private var mode: IslandValueMode { state.slot.mode ?? fallback }
-    private var isWarning: Bool { state.window.usedFraction >= warningLevel }
-    private var color: Color { isWarning ? Theme.warn : state.slot.provider.tint }
+    private var isWarning: Bool { state.usedFraction >= warningLevel }
+    /// 사용량이 없으면 흐린 색으로 "--"를 보여 줌.
+    private var color: Color {
+        if state.window == nil { return Color.white.opacity(0.5) }
+        return isWarning ? Theme.warn : state.slot.provider.tint
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -95,7 +108,16 @@ private struct SlotValue: View {
 
     var body: some View {
         let now = Date()
-        if mode == .remaining, let reset = state.window.resetsAt {
+        if let window = state.window {
+            value(window, now: now)
+        } else {
+            Text("--")
+        }
+    }
+
+    @ViewBuilder
+    private func value(_ window: LimitWindow, now: Date) -> some View {
+        if mode == .remaining, let reset = window.resetsAt {
             if state.slot.kind == .session, reset > now {
                 Text(timerInterval: now...reset, countsDown: true)
                     .monospacedDigit()
@@ -105,8 +127,38 @@ private struct SlotValue: View {
                 Text(UsageText.resetShort(reset, now: now))
             }
         } else {
-            Text("\(state.window.usedPercent)%")
+            Text("\(window.usedPercent)%")
         }
+    }
+}
+
+/// 무료 다이나믹 아일랜드 오른쪽. 값 대신 자물쇠만 보여 줌.
+private struct LockedCompactSlot: View {
+    var body: some View {
+        Image(systemName: "lock.fill")
+            .scaledFont(13, .black)
+            .foregroundStyle(Theme.accent)
+            .accessibilityLabel("오른쪽, Pro 필요")
+    }
+}
+
+/// 무료 다이나믹 아일랜드를 펼쳤을 때의 오른쪽.
+private struct LockedExpandedSlot: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("오른쪽 표시")
+                .scaledFont(12, .bold)
+                .foregroundStyle(Color.white.opacity(0.7))
+                .lineLimit(1)
+            Image(systemName: "lock.fill")
+                .scaledFont(26, .black)
+                .foregroundStyle(Theme.accent)
+            Text("Pro에서 사용")
+                .scaledFont(11, .bold)
+                .foregroundStyle(Color.white.opacity(0.7))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 6)
     }
 }
 
@@ -115,8 +167,8 @@ private struct MinimalSlot: View {
 
     var body: some View {
         RingGauge(
-            fraction: state.window.usedFraction,
-            tint: state.window.usedFraction >= warningLevel ? Theme.warn : state.slot.provider.tint,
+            fraction: state.usedFraction,
+            tint: state.usedFraction >= warningLevel ? Theme.warn : state.slot.provider.tint,
             lineWidth: 3.5,
             track: state.slot.provider.tint.opacity(0.25)
         )
@@ -133,12 +185,12 @@ private struct ExpandedSlot: View {
                 .scaledFont(12, .bold)
                 .foregroundStyle(state.slot.provider.tint)
                 .lineLimit(1)
-            Text("\(state.window.usedPercent)%")
+            Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
                 .scaledFont(28, .heavy)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(state.window == nil ? Color.white.opacity(0.5) : Color.white)
             // 다이나믹 아일랜드는 바탕이 검정이라 밝은 색을 씀.
-            UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
-            Text("초기화 \(UsageText.resetShort(state.window.resetsAt))")
+            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
+            Text(state.window.map { "초기화 \(UsageText.resetShort($0.resetsAt))" } ?? "사용량 없음")
                 .scaledFont(11, .bold)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
@@ -170,8 +222,10 @@ private struct LockScreenCard: View {
             Rectangle().fill(Theme.ink).frame(height: line)
             HStack(spacing: 0) {
                 LockScreenSlot(state: state.leading)
-                if state.single != true {
-                    Rectangle().fill(Theme.ink).frame(width: line)
+                Rectangle().fill(Theme.ink).frame(width: line)
+                if state.single == true {
+                    LockedLockScreenSlot()
+                } else {
                     LockScreenSlot(state: state.trailing)
                 }
             }
@@ -195,8 +249,8 @@ private struct LockScreenCard: View {
 
     private var warning: String? {
         let slot = urgentSlot(state)
-        guard slot.window.usedFraction >= warningLevel else { return nil }
-        return "\(slot.slot.provider.displayName) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(slot.window.usedPercent)%)"
+        guard let window = slot.window, window.usedFraction >= warningLevel else { return nil }
+        return "\(slot.slot.provider.displayName) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(window.usedPercent)%)"
     }
 }
 
@@ -212,11 +266,11 @@ private struct LockScreenSlot: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
             }
-            Text("\(state.window.usedPercent)%")
+            Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
                 .scaledFont(26, .black)
-                .foregroundStyle(Theme.ink)
-            UsageBar(fraction: state.window.usedFraction, tint: state.slot.provider.tint, height: 9)
-            Text(UsageText.resetLong(state.window.resetsAt))
+                .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
+            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 9)
+            Text(state.window.map { UsageText.resetLong($0.resetsAt) } ?? "사용량 없음")
                 .scaledFont(11, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
@@ -225,5 +279,30 @@ private struct LockScreenSlot: View {
         .padding(.horizontal, 14)
         .padding(.top, 10)
         .padding(.bottom, 14)
+    }
+}
+
+/// 무료 잠금화면 카드의 오른쪽. 값 대신 자물쇠와 Pro 표시.
+private struct LockedLockScreenSlot: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "lock.fill")
+                .scaledFont(22, .black)
+                .foregroundStyle(Theme.ink)
+            Text("Pro")
+                .scaledFont(11, .black)
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 1)
+                .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)
+            Text("오른쪽 표시")
+                .scaledFont(11, .bold)
+                .foregroundStyle(Theme.text3)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("오른쪽, Pro 필요")
     }
 }

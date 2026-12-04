@@ -62,14 +62,13 @@ struct IslandSettingsView: View {
                     Task { await model.toggleLiveActivity() }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(!model.canStartLiveActivity && !model.isLiveActivityRunning)
 
-                if !model.canStartLiveActivity {
-                    Text("고른 서비스의 사용량이 아직 없음. 서비스를 연결하거나 다른 서비스를 선택.")
+                if model.isShowingSampleData {
+                    Text("서비스 연결 전에는 예시 값으로 시작함.")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
-                } else if model.isShowingSampleData {
-                    Text("서비스 연결 전에는 예시 값으로 시작함.")
+                } else if model.islandHasEmptySlot {
+                    Text("사용량이 아직 없는 쪽은 --로 표시됨. 사용량이 생기면 자동으로 채워짐.")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                 }

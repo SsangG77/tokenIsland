@@ -265,8 +265,10 @@ final class AppModel: ObservableObject {
         isLiveActivityRunning = LiveActivityController.isRunning
     }
 
-    var canStartLiveActivity: Bool {
-        LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro) != nil
+    /// 고른 쪽 중 사용량이 아직 없는 쪽이 있음. 빈 상태로 시작됨을 안내할 때 씀.
+    var islandHasEmptySlot: Bool {
+        let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro)
+        return state.leading.window == nil || (isPro && state.trailing.window == nil)
     }
 
     /// 알림을 켤 때 권한을 요청함. 거부되면 알림 설정을 다시 끔.
@@ -282,9 +284,9 @@ final class AppModel: ObservableObject {
     }
 
     private func autoStartIfNeeded() async {
-        guard autoStartIsland, !connected.isEmpty, !LiveActivityController.isRunning,
-              let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro) else { return }
-        let highest = max(state.leading.window.usedFraction, state.trailing.window.usedFraction)
+        guard autoStartIsland, !connected.isEmpty, !LiveActivityController.isRunning else { return }
+        let state = LiveActivityController.contentState(snapshots: snapshots, config: islandConfig, single: !isPro)
+        let highest = max(state.leading.usedFraction, state.trailing.usedFraction)
         guard highest >= Self.autoStartLevel else { return }
         await LiveActivityController.start(snapshots: snapshots, config: islandConfig, single: !isPro)
         isLiveActivityRunning = LiveActivityController.isRunning

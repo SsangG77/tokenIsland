@@ -8,19 +8,18 @@ enum LiveActivityController {
     }
 
     /// 설정한 구성에 맞는 값이 모두 있을 때만 상태를 만듦. `single`이면 왼쪽만 씀.
-    static func contentState(snapshots: [UsageSnapshot], config: IslandConfig, single: Bool) -> UsageActivityAttributes.ContentState? {
-        guard let leading = slotState(config.leading, in: snapshots) else { return nil }
-        if single {
-            return .init(leading: leading, trailing: leading, updatedAt: Date(), mode: config.valueMode, single: true)
-        }
-        guard let trailing = slotState(config.trailing, in: snapshots) else { return nil }
-        return .init(leading: leading, trailing: trailing, updatedAt: Date(), mode: config.valueMode, single: false)
+    /// 사용량이 아직 없는 쪽도 빈 상태로 만듦. 사용량이 생기면 update로 채워짐.
+    static func contentState(snapshots: [UsageSnapshot], config: IslandConfig, single: Bool) -> UsageActivityAttributes.ContentState {
+        let leading = slotState(config.leading, in: snapshots)
+        // 무료는 오른쪽 값을 넣지 않음. 위젯에서 잠금 표시로 그림.
+        let trailing = single ? .init(slot: config.trailing, window: nil) : slotState(config.trailing, in: snapshots)
+        return .init(leading: leading, trailing: trailing, updatedAt: Date(), mode: config.valueMode, single: single)
     }
 
     @discardableResult
     static func start(snapshots: [UsageSnapshot], config: IslandConfig, single: Bool) async -> Bool {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled,
-              let state = contentState(snapshots: snapshots, config: config, single: single) else { return false }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+        let state = contentState(snapshots: snapshots, config: config, single: single)
         await end()
         // pushType: .token 은 서버 푸시 갱신을 붙일 때 켬.
         let activity = try? Activity<UsageActivityAttributes>.request(
@@ -31,7 +30,7 @@ enum LiveActivityController {
     }
 
     static func update(snapshots: [UsageSnapshot], config: IslandConfig, single: Bool) async {
-        guard let state = contentState(snapshots: snapshots, config: config, single: single) else { return }
+        let state = contentState(snapshots: snapshots, config: config, single: single)
         for activity in Activity<UsageActivityAttributes>.activities {
             await activity.update(.init(state: state, staleDate: nil))
         }
@@ -43,8 +42,7 @@ enum LiveActivityController {
         }
     }
 
-    private static func slotState(_ slot: IslandSlot, in snapshots: [UsageSnapshot]) -> UsageActivityAttributes.SlotState? {
-        guard let window = snapshots.first(where: { $0.provider == slot.provider })?.window(slot.kind) else { return nil }
-        return .init(slot: slot, window: window)
+    private static func slotState(_ slot: IslandSlot, in snapshots: [UsageSnapshot]) -> UsageActivityAttributes.SlotState {
+        .init(slot: slot, window: snapshots.first(where: { $0.provider == slot.provider })?.window(slot.kind))
     }
 }
