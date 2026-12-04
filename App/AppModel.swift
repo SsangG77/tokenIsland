@@ -31,6 +31,12 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(autoStartIsland, forKey: Self.autoStartKey) }
     }
 
+    /// Live Activity를 켜 둠. 설치 직후 기본으로 켜져 있고, 사용자가 끄면 꺼진 채로 둠.
+    /// iOS가 시간 제한으로 끝냈으면 앱을 열 때 다시 켬.
+    private var keepIslandOn: Bool {
+        didSet { UserDefaults.standard.set(keepIslandOn, forKey: Self.keepOnKey) }
+    }
+
     @Published var alerts: AlertSettings {
         didSet {
             guard alerts != oldValue else { return }
@@ -50,6 +56,7 @@ final class AppModel: ObservableObject {
     private static let demoSecond = Account(id: "claude-demo2", provider: .claude, name: "회사")
     private static let developerKey = "developer.mode.v1"
     private static let autoStartKey = "island.autoStart.v1"
+    private static let keepOnKey = "island.keepOn.v1"
 
     private let store = SharedStore.make()
     /// 결제. 페이월이 직접 봄.
@@ -62,6 +69,7 @@ final class AppModel: ObservableObject {
         hasPurchase = purchases.isEntitled
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
+        keepIslandOn = UserDefaults.standard.object(forKey: Self.keepOnKey) as? Bool ?? true
         alerts = AlertSettings.load()
         rebuildSnapshots()
         syncWidgetFlags()
@@ -285,6 +293,7 @@ final class AppModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
                 await updateIsland()
             }
+            await keepIslandRunning()
             return
         }
 
@@ -315,6 +324,7 @@ final class AppModel: ObservableObject {
 
         WidgetCenter.shared.reloadAllTimelines()
         await updateIsland()
+        await keepIslandRunning()
         await autoStartIfNeeded()
     }
 
@@ -393,6 +403,17 @@ final class AppModel: ObservableObject {
         if LiveActivityController.isRunning {
             await LiveActivityController.end()
         } else {
+            await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
+        }
+        isLiveActivityRunning = LiveActivityController.isRunning
+        keepIslandOn = isLiveActivityRunning
+    }
+
+    /// 켜 둔 Live Activity가 꺼져 있으면 다시 시작함. 첫 실행에도 여기서 켜짐.
+    /// iOS는 앱이 앞에 있을 때만 시작을 허용하므로, 앱을 열거나 새로 고칠 때 부름.
+    /// 사용량이 없는 쪽은 빈 상태로, 무료는 왼쪽만 시작함.
+    private func keepIslandRunning() async {
+        if keepIslandOn, !LiveActivityController.isRunning {
             await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         }
         isLiveActivityRunning = LiveActivityController.isRunning
