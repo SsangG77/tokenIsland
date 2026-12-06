@@ -68,7 +68,10 @@ struct ProviderLoginSheet: View {
     private var isAdding: Bool { accountID == nil && model.isConnected(provider) }
 
     private var title: String {
-        if accountID != nil { return "\(provider.displayName) 다시 로그인" }
+        if let accountID {
+            // 다른 기기에서 넘어온 계정은 이 기기에서 처음 로그인함.
+            return model.pendingAccounts.find(accountID) != nil ? "\(provider.displayName) 로그인" : "\(provider.displayName) 다시 로그인"
+        }
         return isAdding ? "\(provider.displayName) 계정 추가" : "\(provider.displayName) 연결"
     }
 

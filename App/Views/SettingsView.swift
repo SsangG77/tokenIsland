@@ -27,7 +27,9 @@ struct SettingsView: View {
                     VStack(spacing: 10) {
                         ForEach(Provider.shown) { provider in
                             let accounts = model.accounts.of(provider)
-                            if accounts.isEmpty {
+                            // 다른 기기에서 연결한 계정. iCloud로 이름만 넘어옴.
+                            let pending = model.pendingAccounts.of(provider)
+                            if accounts.isEmpty && pending.isEmpty {
                                 ServiceRow(
                                     provider: provider,
                                     status: provider.connectHint,
@@ -43,6 +45,7 @@ struct SettingsView: View {
                                 AccountGroup(
                                     provider: provider,
                                     accounts: accounts,
+                                    pending: pending,
                                     showsAdd: !model.isAccountLimitReached(provider),
                                     status: { status($0) },
                                     statusColor: { statusColor($0) },
@@ -52,7 +55,9 @@ struct SettingsView: View {
                                         renameAccount = account
                                     },
                                     onRelogin: { loginTarget = LoginTarget(provider: provider, accountID: $0.id) },
-                                    onDisconnect: { disconnectAccount = $0 }
+                                    onDisconnect: { disconnectAccount = $0 },
+                                    onLogin: { loginPending($0) },
+                                    onDismiss: { model.dismissPending($0) }
                                 )
                             }
                         }
@@ -179,6 +184,15 @@ struct SettingsView: View {
         }
     }
 
+    /// 다른 기기에서 넘어온 계정에 로그인함. 무료 계정 수를 넘으면 페이월을 띄움.
+    private func loginPending(_ account: Account) {
+        if model.canAddAccount(account.provider) {
+            loginTarget = LoginTarget(provider: account.provider, accountID: account.id)
+        } else {
+            isShowingPro = true
+        }
+    }
+
     private func status(_ account: Account) -> String {
         if model.errors[account.id] != nil { return "연결됨, 조회 실패" }
         if let plan = model.snapshot(account: account)?.plan { return "연결됨, \(plan)" }
@@ -247,6 +261,8 @@ private struct ServiceRow: View {
 private struct AccountGroup: View {
     let provider: Provider
     let accounts: [Account]
+    /// 다른 기기에서 연결한 계정. 이 기기에서는 로그인이 필요함.
+    let pending: [Account]
     /// 계정 수 상한에 닿으면 추가 버튼을 숨김.
     let showsAdd: Bool
     let status: (Account) -> String
@@ -255,6 +271,8 @@ private struct AccountGroup: View {
     let onRename: (Account) -> Void
     let onRelogin: (Account) -> Void
     let onDisconnect: (Account) -> Void
+    let onLogin: (Account) -> Void
+    let onDismiss: (Account) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -264,7 +282,7 @@ private struct AccountGroup: View {
                     Text(provider.displayName)
                         .scaledFont(16, .heavy)
                         .foregroundStyle(Theme.text)
-                    Text("계정 \(accounts.count)개")
+                    Text("계정 \(accounts.count + pending.count)개")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
                 }
@@ -291,6 +309,37 @@ private struct AccountGroup: View {
                         Button("이름 바꾸기") { onRename(account) }
                         Button("다시 로그인") { onRelogin(account) }
                         Button("연결 해제", role: .destructive) { onDisconnect(account) }
+                    } label: {
+                        Text("관리")
+                            .scaledFont(13, .heavy)
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 40)
+                            .brutalPanel(fill: Theme.card, shadow: 0)
+                    }
+                    .accessibilityLabel("\(account.name) 관리")
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 14)
+                .padding(.vertical, 10)
+            }
+
+            ForEach(pending) { account in
+                Rectangle().fill(Theme.ink).frame(height: 2)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.name)
+                            .scaledFont(15, .heavy)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Text("다른 기기에서 연결함, 로그인 필요")
+                            .scaledFont(12, .medium)
+                            .foregroundStyle(Theme.warn)
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        Button("로그인") { onLogin(account) }
+                        Button("목록에서 지우기", role: .destructive) { onDismiss(account) }
                     } label: {
                         Text("관리")
                             .scaledFont(13, .heavy)
@@ -333,6 +382,7 @@ private struct PrivacyBox: View {
         "비밀번호는 저장하지 않음",
         "로그인 세션과 API 키는 기기 Keychain에 암호화 저장",
         "사용량 조회에만 사용. 서버로 보내지 않음",
+        "계정 이름과 설정만 iCloud로 동기화. 로그인은 기기마다 따로 함",
     ]
 
     var body: some View {

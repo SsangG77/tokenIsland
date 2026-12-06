@@ -2,7 +2,7 @@ import Foundation
 import TokenIslandKit
 import UserNotifications
 
-/// 알림 설정. 기기에만 저장함.
+/// 알림 설정. 기기에 저장하고 iCloud로 다른 기기와 맞춤. 알림 권한은 기기마다 따로임.
 struct AlertSettings: Codable, Equatable {
     /// 대표 한도 사용률 알림 기준(%).
     var threshold = 80
