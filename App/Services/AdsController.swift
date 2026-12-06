@@ -1,4 +1,5 @@
 import AppTrackingTransparency
+import Combine
 import GoogleMobileAds
 import SwiftUI
 import UserMessagingPlatform
@@ -31,7 +32,7 @@ final class AdsController: ObservableObject {
         }
         // 동의 정보를 못 받았으면 (네트워크 오류 등) 광고를 요청하지 않음. 다음 실행 때 다시 시도함.
         guard ConsentInformation.shared.canRequestAds else { return }
-        MobileAds.shared.start()
+        _ = await MobileAds.shared.start()
         isReady = true
     }
 
