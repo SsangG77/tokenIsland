@@ -367,6 +367,9 @@ final class AppModel: ObservableObject {
 
         // 앱을 열거나 새로 고칠 때 iCloud 값도 다시 맞춤.
         applyCloud(Set(CloudSettings.Key.allCases))
+        // 조회가 끝나기 전에 앱을 나가도 다시 켜지도록 먼저 확인함.
+        await keepIslandRunning()
+
         let targets = accounts
         guard !targets.isEmpty else {
             rebuildSnapshots()
@@ -498,11 +501,11 @@ final class AppModel: ObservableObject {
         keepIslandOn = isLiveActivityRunning
     }
 
-    /// 켜 둔 Live Activity가 꺼져 있으면 다시 시작함. 첫 실행에도 여기서 켜짐.
+    /// 켜 둔 Live Activity가 꺼졌거나 시스템이 끝냈거나 오래됐으면 다시 시작함. 첫 실행에도 여기서 켜짐.
     /// iOS는 앱이 앞에 있을 때만 시작을 허용하므로, 앱을 열거나 새로 고칠 때 부름.
     /// 사용량이 없는 쪽은 빈 상태로, 무료는 왼쪽만 시작함.
     private func keepIslandRunning() async {
-        if keepIslandOn, !LiveActivityController.isRunning {
+        if keepIslandOn, LiveActivityController.needsRestart {
             await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         }
         isLiveActivityRunning = LiveActivityController.isRunning

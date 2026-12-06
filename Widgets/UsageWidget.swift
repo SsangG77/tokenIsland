@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import TokenIslandKit
 import WidgetKit
@@ -57,17 +58,157 @@ struct UsageWidget: Widget {
     }
 }
 
-/// 소형 비교 위젯. 두 값을 막대로 나란히 보여 줌.
+/// 비교 위젯에서 고르는 한도 종류. 서비스마다 이름이 달라서 묶어서 부름.
+enum LimitChoice: String, AppEnum {
+    case session, weekly, model
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "한도 종류"
+    static var caseDisplayRepresentations: [LimitChoice: DisplayRepresentation] = [
+        .session: "기본 한도 (5시간 등)",
+        .weekly: "주간 한도",
+        .model: "모델 한도 (Fable 등)",
+    ]
+
+    var kind: LimitKind {
+        switch self {
+        case .session: .session
+        case .weekly: .weekly
+        case .model: .model
+        }
+    }
+}
+
+/// 비교 위젯 설정. 칸마다 AI(계정)와 한도 종류를 고름.
+struct CompareWidgetIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "보여 줄 사용량"
+    static var description = IntentDescription("위젯 두 칸에 보여 줄 AI와 한도를 고름")
+
+    /// 비워 두면 첫 번째로 연결한 AI.
+    @Parameter(title: "첫 번째 AI")
+    var firstAccount: AccountChoice?
+
+    /// 비워 두면 기본 한도.
+    @Parameter(title: "첫 번째 한도")
+    var firstLimit: LimitChoice?
+
+    /// 비워 두면 두 번째로 연결한 AI. AI가 1개면 그 AI.
+    @Parameter(title: "두 번째 AI")
+    var secondAccount: AccountChoice?
+
+    /// 비워 두면 기본 한도. 첫 번째 칸과 겹치면 주간 한도.
+    @Parameter(title: "두 번째 한도")
+    var secondLimit: LimitChoice?
+
+    init() {}
+
+    /// 아무것도 고르지 않았는지. 그러면 예전처럼 자동으로 채움.
+    var isUnset: Bool {
+        firstAccount == nil && firstLimit == nil && secondAccount == nil && secondLimit == nil
+    }
+}
+
+/// 비교 위젯 한 칸에 보여 줄 값.
+struct CompareSlot: Identifiable {
+    let snapshot: UsageSnapshot
+    let kind: LimitKind
+    /// 무료에서 기본 한도가 아닌 한도. 값 대신 자물쇠.
+    let isLocked: Bool
+
+    var id: String { "\(snapshot.account)-\(kind.rawValue)" }
+    var window: LimitWindow? { snapshot.window(kind) }
+}
+
+struct CompareEntry: TimelineEntry {
+    let date: Date
+    let slots: [CompareSlot]
+    /// 마지막으로 값을 받은 시각.
+    let updatedAt: Date?
+}
+
+struct CompareTimelineProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> CompareEntry {
+        Self.sample()
+    }
+
+    func snapshot(for configuration: CompareWidgetIntent, in context: Context) async -> CompareEntry {
+        context.isPreview ? Self.sample() : entry(for: configuration)
+    }
+
+    func timeline(for configuration: CompareWidgetIntent, in context: Context) async -> Timeline<CompareEntry> {
+        Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+    }
+
+    private func entry(for configuration: CompareWidgetIntent) -> CompareEntry {
+        let store = SharedStore.make()
+        let snapshots = store.snapshots()
+        let slots = Self.slots(
+            snapshots: snapshots,
+            first: (configuration.firstAccount?.id, configuration.firstLimit?.kind),
+            second: (configuration.secondAccount?.id, configuration.secondLimit?.kind),
+            isUnset: configuration.isUnset,
+            isPro: store.isPro
+        )
+        return CompareEntry(date: Date(), slots: slots, updatedAt: snapshots.map { $0.fetchedAt }.max())
+    }
+
+    /// 설정과 저장된 사용량으로 보여 줄 칸을 정함.
+    static func slots(
+        snapshots: [UsageSnapshot],
+        first: (account: String?, kind: LimitKind?),
+        second: (account: String?, kind: LimitKind?),
+        isUnset: Bool,
+        isPro: Bool
+    ) -> [CompareSlot] {
+        guard let head = snapshots.first else { return [] }
+        func slot(_ snapshot: UsageSnapshot, _ kind: LimitKind) -> CompareSlot {
+            CompareSlot(snapshot: snapshot, kind: kind, isLocked: !isPro && kind != .session)
+        }
+        // 설정 전이고 AI가 1개면 그 AI의 한도를 모두 보여 줌.
+        if isUnset, snapshots.count == 1 {
+            return LimitKind.allCases.filter { $0 == .session || head.window($0) != nil }.map { slot(head, $0) }
+        }
+        /// 고른 계정이 없거나 지워졌으면 기본 계정.
+        func pick(_ account: String?, fallback: UsageSnapshot) -> UsageSnapshot {
+            account.flatMap { id in snapshots.first { $0.account == id } } ?? fallback
+        }
+        /// 그 서비스에 없는 한도를 골랐으면 기본 한도.
+        func valid(_ kind: LimitKind?, _ snapshot: UsageSnapshot) -> LimitKind? {
+            guard let kind else { return nil }
+            return snapshot.window(kind) != nil ? kind : .session
+        }
+        let firstSnapshot = pick(first.account, fallback: head)
+        let firstKind = valid(first.kind, firstSnapshot) ?? .session
+        let secondSnapshot = pick(second.account, fallback: snapshots.count > 1 ? snapshots[1] : head)
+        var secondKind = valid(second.kind, secondSnapshot) ?? .session
+        // 두 칸이 똑같으면 두 번째 칸은 다른 한도로 바꿈. 없으면 한 칸만.
+        if secondSnapshot.account == firstSnapshot.account, secondKind == firstKind {
+            let other = LimitKind.allCases.first { $0 != firstKind && secondSnapshot.window($0) != nil }
+            guard let other else { return [slot(firstSnapshot, firstKind)] }
+            secondKind = other
+        }
+        return [slot(firstSnapshot, firstKind), slot(secondSnapshot, secondKind)]
+    }
+
+    static func sample() -> CompareEntry {
+        let now = Date()
+        let slots = Provider.sampleSet.prefix(2).map {
+            CompareSlot(snapshot: .sample($0, now: now), kind: .session, isLocked: false)
+        }
+        return CompareEntry(date: now, slots: slots, updatedAt: now)
+    }
+}
+
+/// 소형 비교 위젯. 두 값을 막대로 나란히 보여 줌. 위젯 편집에서 칸마다 AI와 한도를 고름.
 struct CompareWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "CompareWidget", provider: UsageTimelineProvider()) { entry in
+        AppIntentConfiguration(kind: "CompareWidget", intent: CompareWidgetIntent.self, provider: CompareTimelineProvider()) { entry in
             CompareWidgetView(entry: entry)
                 // 위젯은 칸이 작아서 글자 크기는 한 단계까지만 키움.
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("두 AI 비교")
-        .description("두 서비스의 대표 한도 사용률. 서비스가 1개면 그 서비스의 한도")
+        .description("고른 두 사용량을 나란히. 위젯을 길게 눌러 AI와 한도를 고름")
         .supportedFamilies([.systemSmall])
     }
 }
@@ -284,62 +425,68 @@ private struct LimitSegmentRow: View {
     }
 }
 
-private struct CompareRow: Identifiable {
-    let id: String
-    let title: String
-    let tint: Color
-    let window: LimitWindow?
-}
-
 private struct CompareWidgetView: View {
-    let entry: UsageEntry
+    let entry: CompareEntry
+
+    /// 두 칸이 같은 계정이면 제목에 계정 이름, 칸에는 한도 이름을 씀.
+    private var isSameAccount: Bool {
+        Set(entry.slots.map { $0.snapshot.account }).count == 1
+    }
+
+    private var hasLocked: Bool { entry.slots.contains { $0.isLocked } }
 
     var body: some View {
-        if entry.snapshots.isEmpty {
+        if entry.slots.isEmpty {
             EmptyWidgetView()
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(entry.snapshots.count > 1 ? "두 AI 비교" : entry.snapshots[0].displayName)
+                Text(isSameAccount ? entry.slots[0].snapshot.displayName : "두 AI 비교")
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text)
-                ForEach(rows) { row in
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                ForEach(entry.slots) { slot in
                     VStack(spacing: 4) {
-                        HStack {
-                            Text(row.title)
+                        HStack(spacing: 4) {
+                            Text(title(slot))
                                 .scaledFont(12, .medium)
                                 .foregroundStyle(Theme.ink)
-                            Spacer()
-                            Text(UsageText.percent(row.window))
-                                .scaledFont(12, .black)
-                                .foregroundStyle(Theme.text)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            Spacer(minLength: 0)
+                            if slot.isLocked {
+                                Image(systemName: "lock.fill")
+                                    .scaledFont(11, .black)
+                                    .foregroundStyle(Theme.ink)
+                            } else {
+                                Text(UsageText.percent(slot.window))
+                                    .scaledFont(12, .black)
+                                    .foregroundStyle(Theme.text)
+                            }
                         }
-                        UsageBar(fraction: row.window?.usedFraction ?? 0, tint: row.tint, height: 12)
+                        UsageBar(
+                            fraction: slot.isLocked ? 0 : (slot.window?.usedFraction ?? 0),
+                            tint: slot.kind == .model ? Theme.modelLine : slot.snapshot.provider.tint,
+                            height: 12
+                        )
                     }
+                    .opacity(slot.isLocked ? 0.55 : 1)
                 }
                 Spacer(minLength: 0)
-                Text(UsageText.updated(entry.snapshots.map { $0.fetchedAt }.max() ?? entry.date, now: entry.date))
+                Text(hasLocked ? "Pro에서 모든 한도 보기" : UsageText.updated(entry.updatedAt ?? entry.date, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
+            // 소형 위젯은 전체가 한 링크. 잠긴 칸이 있으면 Pro 화면을 엶.
+            .widgetURL(hasLocked ? WidgetLink.pro : nil)
         }
     }
 
-    private var rows: [CompareRow] {
-        if entry.snapshots.count > 1 {
-            return entry.snapshots.prefix(2).map { snapshot in
-                CompareRow(id: snapshot.account, title: snapshot.displayName, tint: snapshot.provider.tint, window: snapshot.session)
-            }
-        }
-        let only = entry.snapshots[0]
-        var result = [
-            CompareRow(id: "session", title: only.title(.session), tint: only.provider.tint, window: only.session),
-        ]
-        if only.weekly != nil {
-            result.append(CompareRow(id: "weekly", title: only.title(.weekly), tint: only.provider.tint, window: only.weekly))
-        }
-        if only.model != nil {
-            result.append(CompareRow(id: "model", title: only.title(.model), tint: Theme.modelLine, window: only.model))
-        }
-        return result
+    /// 같은 계정이면 한도 이름("주간 한도"), 아니면 "Claude 7d"처럼 AI와 한도 표시.
+    private func title(_ slot: CompareSlot) -> String {
+        if isSameAccount { return slot.snapshot.title(slot.kind) }
+        return "\(slot.snapshot.displayName) \(slot.snapshot.tag(slot.kind))"
     }
 }
