@@ -19,4 +19,21 @@ public enum Forecast {
         guard elapsed > 0, elapsed <= windowLength else { return nil }
         return window.usedFraction / elapsed * windowLength
     }
+
+    /// 한도 도달 예측 알림을 보낼지 정함. 보낼 때는 예상 도달 시각을 돌려줌.
+    /// 예상 도달이 `lead` 안으로 들어오면 알림. 같은 창(초기화 시각이 같음)에서는 한 번만 알림.
+    public static func warningDate(
+        window: LimitWindow,
+        windowLength: TimeInterval,
+        now: Date,
+        lead: TimeInterval,
+        lastWarnedReset: Date?
+    ) -> Date? {
+        guard let resetsAt = window.resetsAt,
+              let hit = limitHitDate(window: window, windowLength: windowLength, now: now),
+              hit.timeIntervalSince(now) <= lead else { return nil }
+        // 서비스가 초기화 시각을 조금씩 다르게 줄 수 있어 1분 안의 차이는 같은 창으로 봄.
+        if let lastWarnedReset, abs(lastWarnedReset.timeIntervalSince(resetsAt)) < 60 { return nil }
+        return hit
+    }
 }

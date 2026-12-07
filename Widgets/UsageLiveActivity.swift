@@ -60,6 +60,7 @@ private struct CompactSlot: View {
     let state: UsageActivityAttributes.SlotState
     /// 쪽별 선택이 없을 때 쓰는 값.
     let fallback: IslandValueMode
+    /// 왼쪽이면 true. 로고와 계정 번호를 바깥(왼쪽 끝)에 둠.
     let badgeFirst: Bool
 
     private var mode: IslandValueMode { state.slot.mode ?? fallback }
@@ -71,15 +72,32 @@ private struct CompactSlot: View {
     }
 
     var body: some View {
+        // 값(시간/%)이 먼저. 자리가 모자라면 로고를 빼고 색으로만 구분함.
+        ViewThatFits(in: .horizontal) {
+            row(showIcon: true)
+            row(showIcon: false)
+        }
+    }
+
+    /// 바깥 끝부터: 계정 번호, 로고, 값. 오른쪽은 거꾸로.
+    private func row(showIcon: Bool) -> some View {
         HStack(spacing: 4) {
-            // 로고와 값 1개만 보여 줌.
             if badgeFirst {
-                icon
+                number
+                if showIcon { icon }
                 value
             } else {
                 value
-                icon
+                if showIcon { icon }
+                number
             }
+        }
+    }
+
+    @ViewBuilder
+    private var number: some View {
+        if let accountNumber = state.accountNumber {
+            AccountNumber(number: accountNumber, tint: color)
         }
     }
 
@@ -91,14 +109,6 @@ private struct CompactSlot: View {
                 .foregroundStyle(Theme.warn)
         } else {
             ProviderBadge(provider: state.slot.provider, size: 16)
-                .overlay(alignment: .bottomTrailing) {
-                    // 같은 서비스에 계정이 여러 개면 이름 첫 글자를 붙임.
-                    if let initial = state.accountInitial {
-                        AccountMark(text: initial, tint: state.slot.provider.tint)
-                            .offset(x: 5, y: 4)
-                    }
-                }
-                .padding(.trailing, state.accountInitial == nil ? 0 : 4)
         }
     }
 
@@ -106,21 +116,29 @@ private struct CompactSlot: View {
         SlotValue(state: state, mode: mode)
             .scaledFont(13, .heavy)
             .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
+            .layoutPriority(1)
     }
 }
 
-/// 계정 이름 한 글자 표시. 로고 모서리에 겹침.
-private struct AccountMark: View {
-    let text: String
+/// 같은 서비스의 다른 계정 번호. ①, ② 처럼 보여 줌.
+private struct AccountNumber: View {
+    let number: Int
     let tint: Color
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 8, weight: .black))
-            .foregroundStyle(Color.black)
-            .frame(width: 11, height: 11)
-            .background(tint, in: Circle())
-            .overlay(Circle().strokeBorder(Color.black, lineWidth: 1))
+        Text(Self.circled(number))
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(tint)
+            .fixedSize()
+            .accessibilityLabel("계정 \(number)")
+    }
+
+    /// 1~20은 동그라미 숫자 문자, 그 이상은 그냥 숫자.
+    static func circled(_ number: Int) -> String {
+        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
+        return String(Character(scalar))
     }
 }
 
@@ -142,16 +160,31 @@ private struct SlotValue: View {
     private func value(_ window: LimitWindow, now: Date) -> some View {
         if mode == .remaining, let reset = window.resetsAt {
             if state.slot.kind == .session, reset > now {
-                Text(timerInterval: now...reset, countsDown: true)
+                // 카운트다운은 너비가 정해지지 않아 잘리거나 넓게 퍼짐.
+                // 같은 자릿수 자리표시 글자로 너비를 맞춤 (예: 4:59:59 → "0:00:00").
+                Text(Self.placeholder(until: reset, now: now))
                     .monospacedDigit()
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 52)
+                    .hidden()
+                    .overlay(alignment: .center) {
+                        Text(timerInterval: now...reset, countsDown: true)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.center)
+                    }
             } else {
                 Text(UsageText.resetShort(reset, now: now))
             }
         } else {
             Text("\(window.usedPercent)%")
         }
+    }
+
+    /// 카운트다운 최대 자릿수와 같은 자리표시 글자.
+    static func placeholder(until reset: Date, now: Date) -> String {
+        let seconds = reset.timeIntervalSince(now)
+        if seconds >= 36_000 { return "00:00:00" }
+        if seconds >= 3_600 { return "0:00:00" }
+        if seconds >= 600 { return "00:00" }
+        return "0:00"
     }
 }
 
@@ -224,6 +257,8 @@ private struct ExpandedSlot: View {
 }
 
 /// 잠금화면 카드. 시스템이 그리는 바깥 틀 자체를 브루탈 판으로 씀 (안쪽 박스 없음).
+/// 잠금화면 Live Activity는 높이가 160pt를 넘으면 위아래가 잘림.
+/// 경고 줄까지 넣고 글자를 한 단계 키워도 그 안에 들어오게 높이를 잡음 (기본 약 132pt).
 private struct LockScreenCard: View {
     let state: UsageActivityAttributes.ContentState
 
@@ -233,15 +268,16 @@ private struct LockScreenCard: View {
         VStack(spacing: 0) {
             HStack {
                 Text("AI 사용량")
-                    .scaledFont(14, .black)
+                    .scaledFont(13, .black)
                     .foregroundStyle(Theme.onAccent)
                 Spacer()
                 (Text(state.updatedAt, style: .time) + Text(" 갱신"))
-                    .scaledFont(11)
+                    .scaledFont(10)
                     .foregroundStyle(Theme.onAccent.opacity(0.7))
             }
+            .lineLimit(1)
             .padding(.horizontal, 14)
-            .frame(height: 34)
+            .frame(height: 26)
             .background(Theme.accent)
             Rectangle().fill(Theme.ink).frame(height: line)
             HStack(spacing: 0) {
@@ -257,12 +293,13 @@ private struct LockScreenCard: View {
             if let warning {
                 Rectangle().fill(Theme.ink).frame(height: line)
                 Text(warning)
-                    .scaledFont(12, .heavy)
+                    .scaledFont(11, .heavy)
                     .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
                     .background(Theme.warnBackground)
             }
         }
@@ -282,51 +319,58 @@ private struct LockScreenSlot: View {
     let state: UsageActivityAttributes.SlotState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                ProviderBadge(provider: state.slot.provider, size: 18)
+                ProviderBadge(provider: state.slot.provider, size: 16)
                 Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
-                    .scaledFont(13, .heavy)
+                    .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
-                .scaledFont(26, .black)
-                .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
-            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 9)
-            Text(state.window.map { UsageText.resetLong($0.resetsAt) } ?? "사용량 없음")
-                .scaledFont(11, .bold)
-                .foregroundStyle(Theme.text3)
-                .lineLimit(1)
+            // 사용률과 남은 시간을 한 줄에 둬서 높이를 줄임.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
+                    .scaledFont(22, .black)
+                    .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                Spacer(minLength: 0)
+                Text(state.window.map { UsageText.resetLeft($0.resetsAt) } ?? "사용량 없음")
+                    .scaledFont(11, .bold)
+                    .foregroundStyle(Theme.text3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
     }
 }
 
 /// 무료 잠금화면 카드의 오른쪽. 값 대신 자물쇠와 Pro 표시.
 private struct LockedLockScreenSlot: View {
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             Image(systemName: "lock.fill")
-                .scaledFont(22, .black)
+                .scaledFont(18, .black)
                 .foregroundStyle(Theme.ink)
             Text("Pro")
-                .scaledFont(11, .black)
+                .scaledFont(10, .black)
                 .foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 1)
                 .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)
             Text("오른쪽 표시")
-                .scaledFont(11, .bold)
+                .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("오른쪽, Pro 필요")
     }

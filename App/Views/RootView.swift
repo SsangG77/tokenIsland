@@ -29,25 +29,29 @@ struct RootView: View {
     /// 위젯의 Pro 칸을 누르면 열림 (tokenisland://pro).
     @State private var isShowingPro = false
     @State private var selection: RootTab = .usage
+    /// 직접 그린 탭바의 높이. 글자 크기에 따라 바뀌므로 재서 씀.
+    @State private var tabBarHeight: CGFloat = 70
 
     var body: some View {
         TabView(selection: $selection) {
             HomeView()
+                .tabPage(bottomInset: pageBottomInset)
                 .tag(RootTab.usage)
-                .toolbar(.hidden, for: .tabBar)
             AnalyticsView()
+                .tabPage(bottomInset: pageBottomInset)
                 .tag(RootTab.analytics)
-                .toolbar(.hidden, for: .tabBar)
             IslandSettingsView()
+                .tabPage(bottomInset: pageBottomInset)
                 .tag(RootTab.island)
-                .toolbar(.hidden, for: .tabBar)
             SettingsView()
+                .tabPage(bottomInset: pageBottomInset)
                 .tag(RootTab.settings)
-                .toolbar(.hidden, for: .tabBar)
         }
         .tint(Theme.text)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // 탭바는 페이지 위에 겹쳐 그림. 페이지의 ScrollView마다 탭바보다 조금 큰 아래 여백을 줌 (tabBarBottomInset).
+        .overlay(alignment: .bottom) {
             BrutalTabBar(selection: $selection)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
         }
         // 알림창 비밀번호 입력 때 키보드를 따라 탭바가 올라오지 않게 함.
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -59,6 +63,45 @@ struct RootView: View {
         .sheet(isPresented: $isShowingPro) {
             ProView()
         }
+    }
+}
+
+private extension RootView {
+    /// 탭바 높이보다 살짝 크게 잡은 페이지 아래 여백.
+    var pageBottomInset: CGFloat { tabBarHeight + 12 }
+}
+
+private extension View {
+    /// 시스템 탭바를 숨기고, 탭바에 가리지 않을 아래 여백 값을 페이지에 넘김.
+    func tabPage(bottomInset: CGFloat) -> some View {
+        self
+            .environment(\.tabBarInset, bottomInset)
+            .toolbar(.hidden, for: .tabBar)
+    }
+}
+
+extension EnvironmentValues {
+    /// 직접 그린 탭바에 가리지 않게 스크롤 끝에 둘 여백. 탭바 밖에서는 0.
+    @Entry var tabBarInset: CGFloat = 0
+}
+
+private struct TabBarBottomInset: ViewModifier {
+    @Environment(\.tabBarInset) private var inset
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: inset)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    /// 스크롤 화면에 붙임. NavigationStack 바깥에 주면 안쪽 ScrollView까지 전달되지 않아서
+    /// 화면마다 ScrollView에 직접 붙임.
+    func tabBarBottomInset() -> some View {
+        modifier(TabBarBottomInset())
     }
 }
 

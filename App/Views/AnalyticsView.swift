@@ -46,6 +46,7 @@ struct AnalyticsView: View {
             .padding(.bottom, 32)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tabBarBottomInset()
         .sheet(item: $loginProvider) { provider in
             ProviderLoginSheet(provider: provider)
         }

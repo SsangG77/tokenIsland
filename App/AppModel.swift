@@ -7,6 +7,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var snapshots: [UsageSnapshot] = []
     /// 로그인한 계정. 같은 서비스에 여러 개일 수 있음.
     @Published private(set) var accounts: [Account]
+    /// 다른 기기에서 연결한 계정. iCloud로 이름만 넘어오고, 이 기기에서는 로그인이 필요함.
+    @Published private(set) var pendingAccounts: [Account] = []
     @Published private(set) var isRefreshing = false
     /// 계정별 마지막 조회 오류. 키는 계정 ID.
     @Published private(set) var errors: [String: String] = [:]
@@ -22,19 +24,30 @@ final class AppModel: ObservableObject {
         didSet {
             guard islandConfig != oldValue else { return }
             store.islandConfig = islandConfig
+            if !isApplyingCloud { cloud.islandConfig = islandConfig }
             Task { await updateIsland() }
         }
     }
 
     /// 한도 70%를 넘으면 Live Activity를 자동으로 시작.
     @Published var autoStartIsland: Bool {
-        didSet { UserDefaults.standard.set(autoStartIsland, forKey: Self.autoStartKey) }
+        didSet {
+            UserDefaults.standard.set(autoStartIsland, forKey: Self.autoStartKey)
+            if !isApplyingCloud { cloud.autoStartIsland = autoStartIsland }
+        }
+    }
+
+    /// Live Activity를 켜 둠. 설치 직후 기본으로 켜져 있고, 사용자가 끄면 꺼진 채로 둠.
+    /// iOS가 시간 제한으로 끝냈으면 앱을 열 때 다시 켬.
+    private var keepIslandOn: Bool {
+        didSet { UserDefaults.standard.set(keepIslandOn, forKey: Self.keepOnKey) }
     }
 
     @Published var alerts: AlertSettings {
         didSet {
             guard alerts != oldValue else { return }
             alerts.save()
+            if !isApplyingCloud { cloud.alerts = alerts }
             if !alerts.resetEnabled {
                 accounts.forEach { UsageNotifications.cancelReset(account: $0.id) }
             }
@@ -50,8 +63,13 @@ final class AppModel: ObservableObject {
     private static let demoSecond = Account(id: "claude-demo2", provider: .claude, name: "회사")
     private static let developerKey = "developer.mode.v1"
     private static let autoStartKey = "island.autoStart.v1"
+    private static let keepOnKey = "island.keepOn.v1"
 
     private let store = SharedStore.make()
+    /// iCloud 동기화. 계정 목록과 설정만 올리고 로그인 값은 올리지 않음.
+    private let cloud = CloudSettings()
+    /// iCloud에서 받은 값을 넣는 중. 받은 값을 다시 올리지 않게 함.
+    private var isApplyingCloud = false
     /// 결제. 페이월이 직접 봄.
     let purchases = PurchaseStore()
 
@@ -62,7 +80,13 @@ final class AppModel: ObservableObject {
         hasPurchase = purchases.isEntitled
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)
+        keepIslandOn = UserDefaults.standard.object(forKey: Self.keepOnKey) as? Bool ?? true
         alerts = AlertSettings.load()
+        cloud.onChange = { [weak self] keys in
+            self?.applyCloud(keys)
+        }
+        cloud.start()
+        applyCloud(Set(CloudSettings.Key.allCases), refreshes: false)
         rebuildSnapshots()
         syncWidgetFlags()
         purchases.onChange = { [weak self] isEntitled in
@@ -94,6 +118,72 @@ final class AppModel: ObservableObject {
             }
         }
         return Provider.shown.flatMap { list.of($0) }
+    }
+
+    // MARK: iCloud 동기화
+
+    /// iCloud의 값을 이 기기에 반영함. 이 기기에만 있는 값은 올림.
+    /// - Parameter refreshes: 계정 이름이 바뀌면 화면, 위젯, 아일랜드를 다시 그림. 시작할 때는 뒤에서 한 번에 함.
+    private func applyCloud(_ keys: Set<CloudSettings.Key>, refreshes: Bool = true) {
+        isApplyingCloud = true
+        defer { isApplyingCloud = false }
+        // 설정을 처음 올리는 건 계정이 있는 기기만 함. 새 기기의 기본값이 다른 기기 설정을 덮지 않게 함.
+        let seeds = !accounts.isEmpty
+
+        if keys.contains(.accounts) {
+            let merge = AccountSync.merge(local: accounts, cloud: cloud.accounts)
+            pendingAccounts = merge.pending
+            if merge.needsPush { cloud.accounts = merge.cloud }
+            if merge.local != accounts {
+                accounts = merge.local
+                if refreshes {
+                    rebuildSnapshots()
+                    WidgetCenter.shared.reloadAllTimelines()
+                    Task { await updateIsland() }
+                }
+            }
+        }
+        if keys.contains(.island) {
+            if let config = cloud.islandConfig {
+                islandConfig = config
+            } else if seeds, !cloud.has(.island) {
+                cloud.islandConfig = islandConfig
+            }
+        }
+        if keys.contains(.alerts) {
+            if let remote = cloud.alerts {
+                let turnedOn = (remote.thresholdEnabled && !alerts.thresholdEnabled)
+                    || (remote.resetEnabled && !alerts.resetEnabled)
+                    || (remote.forecastEnabled && !alerts.forecastEnabled)
+                alerts = remote
+                // 다른 기기에서 켠 알림이 이 기기에서도 울리게 권한을 물음. 거부해도 설정은 그대로 둠 (다른 기기 알림을 끄지 않음).
+                if turnedOn {
+                    Task { _ = await UsageNotifications.requestAuthorization() }
+                }
+            } else if seeds, !cloud.has(.alerts) {
+                cloud.alerts = alerts
+            }
+        }
+        if keys.contains(.autoStart) {
+            if let value = cloud.autoStartIsland {
+                autoStartIsland = value
+            } else if seeds {
+                cloud.autoStartIsland = autoStartIsland
+            }
+        }
+    }
+
+    /// 이 기기에서 바꾼 계정 목록을 iCloud에 올림.
+    private func pushAccounts(removed: [String] = [], restored: [String] = []) {
+        let next = AccountSync.write(local: accounts, cloud: cloud.accounts, removed: removed, restored: restored)
+        cloud.accounts = next
+        pendingAccounts = AccountSync.pending(local: accounts, cloud: next)
+    }
+
+    /// 다른 기기에서 넘어온 계정을 목록에서 지움. 로그인한 기기에서는 그대로 남음.
+    func dismissPending(_ account: Account) {
+        guard pendingAccounts.find(account.id) != nil else { return }
+        pushAccounts(removed: [account.id])
     }
 
     /// 연결된 서비스.
@@ -277,6 +367,11 @@ final class AppModel: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
+        // 앱을 열거나 새로 고칠 때 iCloud 값도 다시 맞춤.
+        applyCloud(Set(CloudSettings.Key.allCases))
+        // 조회가 끝나기 전에 앱을 나가도 다시 켜지도록 먼저 확인함.
+        await keepIslandRunning()
+
         let targets = accounts
         guard !targets.isEmpty else {
             rebuildSnapshots()
@@ -285,6 +380,7 @@ final class AppModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
                 await updateIsland()
             }
+            await keepIslandRunning()
             return
         }
 
@@ -315,6 +411,7 @@ final class AppModel: ObservableObject {
 
         WidgetCenter.shared.reloadAllTimelines()
         await updateIsland()
+        await keepIslandRunning()
         await autoStartIfNeeded()
     }
 
@@ -350,15 +447,20 @@ final class AppModel: ObservableObject {
             return true
         }
         guard canAddAccount(provider) else { return false }
+        // 다른 기기에서 넘어온 계정에 로그인하면 그 ID와 이름을 그대로 씀.
+        let pending = accountID.flatMap { pendingAccounts.find($0) }.flatMap { $0.provider == provider ? $0 : nil }
         // 서비스의 첫 계정은 서비스 이름을 ID로 씀.
-        let id = accounts.of(provider).isEmpty ? Account.primaryID(provider) : UUID().uuidString
+        let id = pending?.id ?? (accounts.of(provider).isEmpty ? Account.primaryID(provider) : UUID().uuidString)
         guard CredentialStore.save(credential, account: id) else { return false }
         if accounts.isEmpty { snapshots = [] }
         // 더미 값이 들어 있었으면 지움. 실제 값과 섞이지 않게 함.
         store.removeSnapshot(account: id)
-        let account = Account(id: id, provider: provider, name: accounts.nextName(provider))
+        // 같은 ID가 다른 기기에 있으면(서비스의 첫 계정) 그 이름을 따름.
+        let name = pending?.name ?? pendingAccounts.find(id)?.name ?? (accounts + pendingAccounts).nextName(provider)
+        let account = Account(id: id, provider: provider, name: name)
         accounts = Provider.shown.flatMap { (accounts + [account]).of($0) }
         errors[id] = nil
+        pushAccounts(restored: [id])
         await refresh()
         return true
     }
@@ -368,8 +470,10 @@ final class AppModel: ObservableObject {
         store.removeSnapshot(account: account.id)
         store.removeHistory(account: account.id)
         UsageNotifications.cancelReset(account: account.id)
+        UsageNotifications.setLastForecastReset(nil, account: account.id)
         accounts.removeAll { $0.id == account.id }
         errors[account.id] = nil
+        pushAccounts(removed: [account.id])
         // 아일랜드가 이 계정을 가리키고 있었으면 그 서비스의 첫 계정으로 돌림.
         var config = islandConfig
         if config.leading.accountID == account.id { config.leading.accountID = nil }
@@ -384,6 +488,7 @@ final class AppModel: ObservableObject {
     func rename(_ account: Account, to text: String) {
         guard let name = Account.cleanName(text), let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
         accounts[index].name = name
+        pushAccounts()
         rebuildSnapshots()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await updateIsland() }
@@ -393,6 +498,17 @@ final class AppModel: ObservableObject {
         if LiveActivityController.isRunning {
             await LiveActivityController.end()
         } else {
+            await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
+        }
+        isLiveActivityRunning = LiveActivityController.isRunning
+        keepIslandOn = isLiveActivityRunning
+    }
+
+    /// 켜 둔 Live Activity가 꺼졌거나 시스템이 끝냈거나 오래됐으면 다시 시작함. 첫 실행에도 여기서 켜짐.
+    /// iOS는 앱이 앞에 있을 때만 시작을 허용하므로, 앱을 열거나 새로 고칠 때 부름.
+    /// 사용량이 없는 쪽은 빈 상태로, 무료는 왼쪽만 시작함.
+    private func keepIslandRunning() async {
+        if keepIslandOn, LiveActivityController.needsRestart {
             await LiveActivityController.start(snapshots: snapshots, accounts: displayAccounts, config: islandConfig, single: !isPro)
         }
         isLiveActivityRunning = LiveActivityController.isRunning
@@ -411,6 +527,7 @@ final class AppModel: ObservableObject {
             if !granted {
                 alerts.thresholdEnabled = false
                 alerts.resetEnabled = false
+                alerts.forecastEnabled = false
                 isNotificationDenied = true
             }
         }
@@ -437,6 +554,20 @@ final class AppModel: ObservableObject {
         }
         if alerts.resetEnabled, let reset = session.resetsAt, session.usedFraction > 0 {
             UsageNotifications.scheduleReset(account: account, label: label, at: reset)
+        }
+        // 한도 도달 예측은 Pro 기능. 구독이 끝나면 설정이 켜져 있어도 울리지 않음.
+        if alerts.forecastEnabled, isPro {
+            let hit = Forecast.warningDate(
+                window: session,
+                windowLength: current.length(.session),
+                now: Date(),
+                lead: AlertSettings.forecastLead,
+                lastWarnedReset: UsageNotifications.lastForecastReset(account: account.id)
+            )
+            if let hit {
+                UsageNotifications.notifyForecast(account: account, label: label, percent: session.usedPercent, hit: hit)
+                UsageNotifications.setLastForecastReset(session.resetsAt, account: account.id)
+            }
         }
     }
 

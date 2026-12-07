@@ -78,6 +78,7 @@ struct IslandSettingsView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.background.ignoresSafeArea())
+        .tabBarBottomInset()
         .sheet(isPresented: $isShowingPro) {
             ProView()
         }
@@ -292,40 +293,57 @@ private struct IslandPreview: View {
     }
 
     private func side(_ slot: IslandSlot, badgeFirst: Bool) -> some View {
+        // 실제 아일랜드와 같음: 값이 먼저, 자리가 모자라면 로고를 빼고 색으로만 구분.
+        ViewThatFits(in: .horizontal) {
+            row(slot, badgeFirst: badgeFirst, showLogo: true)
+            row(slot, badgeFirst: badgeFirst, showLogo: false)
+        }
+    }
+
+    private func row(_ slot: IslandSlot, badgeFirst: Bool, showLogo: Bool) -> some View {
         HStack(spacing: 5) {
             if badgeFirst {
-                badge(slot)
+                number(slot)
+                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
                 value(slot)
             } else {
                 value(slot)
-                badge(slot)
+                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
+                number(slot)
             }
         }
     }
 
-    /// 로고. 같은 AI에 계정이 여러 개면 계정 이름 첫 글자를 모서리에 붙임 (실제 아일랜드와 같음).
-    private func badge(_ slot: IslandSlot) -> some View {
-        let account = accounts.resolve(slot)
-        let initial = account.flatMap { accounts.shortName($0) == nil ? nil : $0.initial }
-        return ProviderBadge(provider: slot.provider, size: 18)
-            .overlay(alignment: .bottomTrailing) {
-                if let initial {
-                    Text(initial)
-                        .font(.system(size: 8, weight: .black))
-                        .foregroundStyle(Color.black)
-                        .frame(width: 11, height: 11)
-                        .background(slot.provider.tint, in: Circle())
-                        .overlay(Circle().strokeBorder(Color.black, lineWidth: 1))
-                        .offset(x: 5, y: 4)
-                }
-            }
-            .padding(.trailing, initial == nil ? 0 : 4)
+    /// 양쪽이 같은 AI의 다른 계정이면 바깥 끝에 ①, ② 계정 번호 (실제 아일랜드와 같음).
+    @ViewBuilder
+    private func number(_ slot: IslandSlot) -> some View {
+        if let number = accountNumber(slot) {
+            Text(Self.circled(number))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(slot.provider.tint)
+                .fixedSize()
+        }
+    }
+
+    private func accountNumber(_ slot: IslandSlot) -> Int? {
+        guard !isRightLocked, config.leading.provider == config.trailing.provider,
+              let left = accounts.resolve(config.leading), let right = accounts.resolve(config.trailing),
+              left.id != right.id, let account = accounts.resolve(slot) else { return nil }
+        return accounts.of(slot.provider).firstIndex { $0.id == account.id }.map { $0 + 1 }
+    }
+
+    private static func circled(_ number: Int) -> String {
+        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
+        return String(Character(scalar))
     }
 
     private func value(_ slot: IslandSlot) -> some View {
         Text(valueText(slot))
             .scaledFont(14, .black)
             .foregroundStyle(slot.provider.tint)
+            .lineLimit(1)
+            .fixedSize()
+            .layoutPriority(1)
     }
 
     private func valueText(_ slot: IslandSlot) -> String {

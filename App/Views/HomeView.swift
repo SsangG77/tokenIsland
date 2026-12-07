@@ -57,6 +57,7 @@ struct HomeView: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background.ignoresSafeArea())
+            .tabBarBottomInset()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AccountRoute.self) { route in
                 DetailView(provider: route.provider, accountID: route.id)
