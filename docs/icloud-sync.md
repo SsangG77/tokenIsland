@@ -8,7 +8,7 @@
 | --- | --- |
 | `accounts.v1` | 계정 ID, 서비스, 이름. 지운 계정 ID |
 | `island.config.v1` | 다이나믹 아일랜드 양쪽 구성 |
-| `alerts.settings.v1` | 알림 기준, 켬/끔, 알림을 끈 서비스 |
+| `alerts.settings.v1` | 알림 기준, 종류별 켬/끔(임계값, 초기화, 예측), 알림을 끈 서비스 |
 | `island.autoStart.v1` | 한도 70%에서 Live Activity 자동 시작 |
 
 ## 올리지 않는 값

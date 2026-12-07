@@ -152,7 +152,9 @@ final class AppModel: ObservableObject {
         }
         if keys.contains(.alerts) {
             if let remote = cloud.alerts {
-                let turnedOn = (remote.thresholdEnabled && !alerts.thresholdEnabled) || (remote.resetEnabled && !alerts.resetEnabled)
+                let turnedOn = (remote.thresholdEnabled && !alerts.thresholdEnabled)
+                    || (remote.resetEnabled && !alerts.resetEnabled)
+                    || (remote.forecastEnabled && !alerts.forecastEnabled)
                 alerts = remote
                 // 다른 기기에서 켠 알림이 이 기기에서도 울리게 권한을 물음. 거부해도 설정은 그대로 둠 (다른 기기 알림을 끄지 않음).
                 if turnedOn {
@@ -468,6 +470,7 @@ final class AppModel: ObservableObject {
         store.removeSnapshot(account: account.id)
         store.removeHistory(account: account.id)
         UsageNotifications.cancelReset(account: account.id)
+        UsageNotifications.setLastForecastReset(nil, account: account.id)
         accounts.removeAll { $0.id == account.id }
         errors[account.id] = nil
         pushAccounts(removed: [account.id])
@@ -524,6 +527,7 @@ final class AppModel: ObservableObject {
             if !granted {
                 alerts.thresholdEnabled = false
                 alerts.resetEnabled = false
+                alerts.forecastEnabled = false
                 isNotificationDenied = true
             }
         }
@@ -550,6 +554,20 @@ final class AppModel: ObservableObject {
         }
         if alerts.resetEnabled, let reset = session.resetsAt, session.usedFraction > 0 {
             UsageNotifications.scheduleReset(account: account, label: label, at: reset)
+        }
+        // 한도 도달 예측은 Pro 기능. 구독이 끝나면 설정이 켜져 있어도 울리지 않음.
+        if alerts.forecastEnabled, isPro {
+            let hit = Forecast.warningDate(
+                window: session,
+                windowLength: current.length(.session),
+                now: Date(),
+                lead: AlertSettings.forecastLead,
+                lastWarnedReset: UsageNotifications.lastForecastReset(account: account.id)
+            )
+            if let hit {
+                UsageNotifications.notifyForecast(account: account, label: label, percent: session.usedPercent, hit: hit)
+                UsageNotifications.setLastForecastReset(session.resetsAt, account: account.id)
+            }
         }
     }
 

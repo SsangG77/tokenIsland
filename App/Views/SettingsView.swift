@@ -206,7 +206,8 @@ struct SettingsView: View {
     private var alertSummary: String {
         let alerts = model.alerts
         if alerts.thresholdEnabled { return "\(alerts.threshold)%" }
-        return alerts.resetEnabled ? "초기화 알림" : "꺼짐"
+        if alerts.resetEnabled { return "초기화 알림" }
+        return alerts.forecastEnabled && model.isPro ? "예측 알림" : "꺼짐"
     }
 
     private var appVersion: String {
