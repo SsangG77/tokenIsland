@@ -5,6 +5,8 @@ import TokenIslandKit
 struct AlertsView: View {
     @EnvironmentObject private var model: AppModel
 
+    @State private var isShowingPro = false
+
     private let presets = [50, 80, 95]
 
     var body: some View {
@@ -30,6 +32,9 @@ struct AlertsView: View {
             Button("확인", role: .cancel) {}
         } message: {
             Text("iPhone 설정 > 알림 > TokenIsland에서 알림을 허용한 뒤 다시 켬.")
+        }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
         }
     }
 
@@ -79,8 +84,7 @@ struct AlertsView: View {
                 Rectangle().fill(Theme.ink).frame(height: 2)
                 AlertRow(title: "한도 초기화", detail: "대표 한도가 다시 차면 알림", isPro: false, isOn: resetEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
-                AlertRow(title: "한도 도달 예측", detail: "준비 중. 지금 속도면 30분 안에 소진될 때", isPro: true, isOn: .constant(false))
-                    .disabled(true)
+                AlertRow(title: "한도 도달 예측", detail: "지금 속도면 30분 안에 소진될 때 알림", isPro: true, isOn: forecastEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
                 AlertRow(title: "주간 리포트", detail: "준비 중. 매주 월요일 오전 9시", isPro: true, isOn: .constant(false))
                     .disabled(true)
@@ -144,6 +148,21 @@ struct AlertsView: View {
             get: { model.alerts.resetEnabled },
             set: { isOn in
                 model.alerts.resetEnabled = isOn
+                if isOn { model.requestNotificationPermission() }
+            }
+        )
+    }
+
+    /// Pro가 아니면 켜지 않고 Pro 안내를 띄움. 구독이 끝나면 꺼진 것으로 보임.
+    private var forecastEnabled: Binding<Bool> {
+        Binding(
+            get: { model.isPro && model.alerts.forecastEnabled },
+            set: { isOn in
+                guard model.isPro else {
+                    isShowingPro = true
+                    return
+                }
+                model.alerts.forecastEnabled = isOn
                 if isOn { model.requestNotificationPermission() }
             }
         )

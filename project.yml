@@ -50,6 +50,8 @@ targets:
         com.apple.security.application-groups:
           - group.com.ssangg77.tokenisland
         aps-environment: development
+        # iCloud 키-값 저장소. 계정 목록과 설정 동기화에 씀.
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ssangg77.tokenisland
