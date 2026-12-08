@@ -33,11 +33,32 @@ final class ProviderParsersTests: XCTestCase {
         XCTAssertEqual(snapshot.plan, "Pro")
     }
 
-    func testGrok() throws {
-        let json = #"{"windowSizeSeconds":7200,"remainingQueries":15,"totalQueries":20}"#
-        let snapshot = try GrokUsageParser.parseUsage(Data(json.utf8), now: now)
-        XCTAssertEqual(snapshot.session?.usedPercent, 25)
-        XCTAssertEqual(snapshot.length(.session), 7200)
+    func testGrokCredits() throws {
+        let json = #"{"config":{"creditUsagePercent":12.5,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"},"billingPeriodEnd":"2026-08-13T00:00:00Z","onDemandCap":{"val":1000},"onDemandUsed":{"val":250}},"subscriptionTier":"SuperGrok"}"#
+        let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
+        let snapshot = try GrokUsageParser.parseCredits(Data(json.utf8), now: at)
+        XCTAssertEqual(snapshot.session?.usedFraction ?? -1, 0.125, accuracy: 0.0001)
+        XCTAssertEqual(snapshot.length(.session), 7 * 86_400)
+        XCTAssertEqual(snapshot.session?.resetsAt, ISO8601DateFormatter().date(from: "2026-08-13T00:00:00Z"))
+        XCTAssertEqual(snapshot.plan, "SuperGrok")
+        XCTAssertEqual(snapshot.title(.session), "주간 한도")
+    }
+
+    func testGrokCreditsFallbacks() throws {
+        let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
+        // 사용률이 없으면 추가 사용량 비율을 씀.
+        let onDemand = #"{"config":{"onDemandCap":{"val":1000},"onDemandUsed":{"val":250}}}"#
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(onDemand.utf8), now: at).session?.usedFraction ?? -1, 0.25, accuracy: 0.0001)
+        // 진행 중인 주기에 값이 없으면 0.
+        let fresh = #"{"config":{"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
+        let zero = try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "SuperGrok Heavy", now: at)
+        XCTAssertEqual(zero.session?.usedFraction, 0)
+        XCTAssertEqual(zero.plan, "SuperGrok Heavy")
+        // 지난 주기만 있으면 한도 없음.
+        let late = ISO8601DateFormatter().date(from: "2026-09-01T00:00:00Z")!
+        XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), now: late))
+        XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data("[]".utf8), now: at))
+        XCTAssertEqual(GrokUsageParser.planName(settings: Data(#"{"subscription_tier_display":"SuperGrok"}"#.utf8)), "SuperGrok")
     }
 
     func testCopilotBothShapes() throws {

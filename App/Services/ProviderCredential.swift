@@ -5,10 +5,14 @@ import TokenIslandKit
 struct ProviderCredential: Codable, Equatable {
     /// 웹 로그인으로 얻은 Cookie 헤더 값.
     var cookie: String?
-    /// 직접 입력한 API 키.
+    /// 직접 입력한 API 키, 또는 OAuth 접근 토큰.
     var token: String?
     /// 로그인할 때 쓴 브라우저 표시. 조회 요청에도 같은 값을 씀.
     var userAgent: String?
+    /// OAuth 갱신 토큰. `token`이 만료되면 새 토큰을 받는 데 씀.
+    var refreshToken: String? = nil
+    /// `token`의 만료 시각.
+    var expiresAt: Date? = nil
 }
 
 enum CredentialStore {
