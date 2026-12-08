@@ -153,7 +153,7 @@ struct ProviderLoginSheet: View {
             }
         case .grokOAuth:
             VStack(spacing: 0) {
-                Text("X 계정으로 로그인한 뒤 Grok 접근을 허용하면 자동으로 연결됨. 받은 토큰은 이 기기 Keychain에만 저장하고 사용량 조회에만 씀. 패스키는 앱 안에서 쓸 수 없음.")
+                Text("Grok 계정(X, Google, 이메일 등)으로 로그인한 뒤 접근을 허용하면 자동으로 연결됨. 받은 토큰은 이 기기 Keychain에만 저장하고 사용량 조회에만 씀. 패스키는 앱 안에서 쓸 수 없음.")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, alignment: .leading)
