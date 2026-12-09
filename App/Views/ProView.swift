@@ -79,13 +79,13 @@ private struct Paywall: View {
                     }
 
                     if selectedPlan.isSubscription {
-                        Text("구독은 기간이 끝나기 24시간 전까지 해지하지 않으면 같은 가격으로 자동 갱신됨. 해지는 App Store 계정의 구독에서 함.")
+                        Text("구독은 기간 종료 24시간 전까지 해지하지 않으면 같은 가격으로 자동 갱신. 해지는 App Store 계정의 구독 메뉴에서 가능")
                             .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text4)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("한 번 결제하면 계속 사용함.")
+                        Text("한 번 결제로 평생 사용")
                             .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text4)
                     }
@@ -120,7 +120,7 @@ private struct Paywall: View {
         if isPro { return "Pro 사용 중" }
         if isWorking { return "처리 중" }
         if store.products[selectedPlan] == nil {
-            return store.didFailLoading ? "가격을 불러오지 못함" : "가격 불러오는 중"
+            return store.didFailLoading ? "가격 불러오기 실패" : "가격 불러오는 중"
         }
         return "Pro 시작"
     }
@@ -132,7 +132,7 @@ private struct Paywall: View {
         case .success:
             dismiss()
         case .pending:
-            message = "승인을 기다리는 중. 승인되면 Pro가 켜짐."
+            message = "승인 대기 중. 승인 후 Pro 활성화"
         case .cancelled:
             break
         case .failed(let reason):
@@ -146,7 +146,7 @@ private struct Paywall: View {
         if await store.restore() {
             dismiss()
         } else {
-            message = "복원할 구매가 없음."
+            message = "복원할 구매 내역 0건"
         }
     }
 }

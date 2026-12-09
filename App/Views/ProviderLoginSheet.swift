@@ -87,8 +87,8 @@ struct ProviderLoginSheet: View {
 
     private var manualHelp: String {
         provider == .claude
-            ? "앱 안 로그인이 막힐 때만 사용. 브라우저에서 claude.ai 쿠키의 sessionKey 값을 붙여 넣음."
-            : "앱 안 로그인이 막힐 때만 사용. 브라우저에서 이 서비스로 가는 요청의 Cookie 헤더 값을 붙여 넣음."
+            ? "앱 안 로그인이 막힌 경우에만 사용. 브라우저에서 claude.ai 쿠키의 sessionKey 값 붙여넣기"
+            : "앱 안 로그인이 막힌 경우에만 사용. 브라우저에서 이 서비스로 가는 요청의 Cookie 헤더 값 붙여넣기"
     }
 
     @ViewBuilder
@@ -100,17 +100,17 @@ struct ProviderLoginSheet: View {
             VStack(spacing: 16) {
                 ProviderBadge(provider: provider, size: 72)
                     .padding(.top, 24)
-                Text("\(provider.displayName) 연결까지 한 단계 남음")
+                Text("\(provider.displayName) 연결까지 한 단계 전")
                     .scaledFont(22, .black)
                     .foregroundStyle(Theme.text)
                     .multilineTextAlignment(.center)
-                Text("무료는 계정을 \(AppModel.freeConnectionLimit)개까지 연결함. Pro는 \(provider.displayName)도 바로 연결함.")
+                Text("무료는 계정 \(AppModel.freeConnectionLimit)개까지 연결 가능. Pro는 \(provider.displayName)도 즉시 연결 가능")
                     .scaledFont(14, .medium)
                     .foregroundStyle(Theme.text2)
                     .multilineTextAlignment(.center)
                 Button("Pro로 \(provider.displayName) 연결") { isShowingPro = true }
                     .buttonStyle(PrimaryButtonStyle())
-                Text("또는 설정에서 연결을 하나 해제한 뒤 다시 시도.")
+                Text("또는 설정에서 연결 하나 해제 후 재시도")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text4)
                 Spacer()
@@ -130,8 +130,8 @@ struct ProviderLoginSheet: View {
         case .web(let login):
             VStack(spacing: 0) {
                 Text(isAdding
-                    ? "추가할 계정으로 로그인. 이미 연결한 계정은 그대로 유지됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음."
-                    : "로그인하면 자동으로 연결됨. 연결이 안 되면 로그인 뒤 오른쪽 위 완료를 누름. 패스키는 앱 안에서 쓸 수 없음. 2단계 인증은 \"다른 방법 시도\"를 선택.")
+                    ? "추가할 계정으로 로그인. 이미 연결한 계정은 그대로 유지. 연결이 안 되면 로그인 뒤 오른쪽 위 완료 버튼 선택. 패스키는 앱 안에서 사용 불가"
+                    : "로그인 시 자동 연결. 연결이 안 되면 로그인 뒤 오른쪽 위 완료 버튼 선택. 패스키는 앱 안에서 사용 불가. 2단계 인증은 \"다른 방법 시도\" 선택")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -142,7 +142,7 @@ struct ProviderLoginSheet: View {
                     if let credential {
                         connect(credential)
                     } else {
-                        failureMessage = "로그인 쿠키를 찾지 못함. 로그인을 끝낸 뒤 다시 완료를 누름."
+                        failureMessage = "로그인 쿠키 미확인. 로그인 완료 후 다시 완료 버튼 선택"
                     }
                 }
             }
@@ -153,7 +153,7 @@ struct ProviderLoginSheet: View {
             }
         case .grokOAuth:
             VStack(spacing: 0) {
-                Text("Grok 계정(X, Google, 이메일 등)으로 로그인한 뒤 접근을 허용하면 자동으로 연결됨. 받은 토큰은 이 기기 Keychain에만 저장하고 사용량 조회에만 씀. 패스키는 앱 안에서 쓸 수 없음.")
+                Text("Grok 계정(X, Google, 이메일 등)으로 로그인 후 접근 허용 시 자동 연결. 받은 토큰은 이 기기 Keychain에만 저장하며 사용량 조회 전용. 패스키는 앱 안에서 사용 불가")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,7 +181,7 @@ struct ProviderLoginSheet: View {
         // Claude는 sessionKey 값만 붙여 넣어도 됨.
         let header = provider == .claude && !text.contains("=") ? "sessionKey=\(text)" : text
         guard let cookie = CookieHeader.clean(header) else {
-            failureMessage = "쿠키 값을 쓸 수 없음. 값을 다시 확인."
+            failureMessage = "쿠키 값 사용 불가. 값 재확인"
             return
         }
         connect(ProviderCredential(cookie: cookie, token: nil, userAgent: nil))
@@ -196,7 +196,7 @@ struct ProviderLoginSheet: View {
             if saved {
                 dismiss()
             } else {
-                failureMessage = "연결 값을 저장하지 못함. 다시 시도."
+                failureMessage = "연결 값 저장 실패. 재시도"
             }
         }
     }
@@ -227,7 +227,7 @@ private struct APIKeyForm: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!isValid)
-                Text("키는 이 기기 Keychain에만 저장하고 \(provider.displayName) 사용량 조회에만 씀.")
+                Text("키는 이 기기 Keychain에만 저장하며 \(provider.displayName) 사용량 조회 전용")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }

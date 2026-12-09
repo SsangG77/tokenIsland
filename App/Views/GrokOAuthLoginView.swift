@@ -129,7 +129,7 @@ struct GrokOAuthLoginView: UIViewRepresentable {
                     do {
                         deliver(.success(try await GrokOAuth.exchange(code: code, verifier: verifier)))
                     } catch {
-                        deliver(.failure(GrokOAuthLoginError(message: "토큰을 받지 못함. 다시 시도. (\(error.localizedDescription))")))
+                        deliver(.failure(GrokOAuthLoginError(message: "토큰 수신 실패. 재시도 (\(error.localizedDescription))")))
                     }
                 }
             }

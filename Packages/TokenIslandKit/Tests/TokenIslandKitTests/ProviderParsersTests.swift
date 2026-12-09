@@ -26,6 +26,14 @@ final class ProviderParsersTests: XCTestCase {
         }
     }
 
+    func testGeminiNewShapeFree() throws {
+        let json = #"[{"data":{"viewer":{"if_can_see_usage_limits":{"rpcs":{"getUsageInfo":{"subscriptionTier":"TIER0","pools":[{"poolType":"GXU_WEEKLY","percentageUsed":0.0,"gxu":{"windowRefreshesAt":"2026-12-10T07:05:32Z"}},{"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.0}]}}}}}}]"#
+        let snapshot = try GeminiUsageParser.parseUsage(Data(json.utf8), now: now)
+        XCTAssertEqual(snapshot.session?.usedPercent, 0)
+        XCTAssertEqual(snapshot.weekly?.usedPercent, 0)
+        XCTAssertNil(snapshot.plan)
+    }
+
     func testPerplexity() throws {
         let json = #"{"balance_cents":880,"renewal_date_ts":1764900000,"total_usage_cents":120,"credit_grants":[{"type":"recurring","amount_cents":1000}]}"#
         let snapshot = try PerplexityUsageParser.parseUsage(Data(json.utf8), now: now)
@@ -49,11 +57,13 @@ final class ProviderParsersTests: XCTestCase {
         // 사용률이 없으면 추가 사용량 비율을 씀.
         let onDemand = #"{"config":{"onDemandCap":{"val":1000},"onDemandUsed":{"val":250}}}"#
         XCTAssertEqual(try GrokUsageParser.parseCredits(Data(onDemand.utf8), now: at).session?.usedFraction ?? -1, 0.25, accuracy: 0.0001)
-        // 진행 중인 주기에 값이 없으면 0.
+        // 진행 중인 주기에 값이 없으면 유료 요금제는 0, 무료나 요금제 이름 없음은 한도 미제공.
         let fresh = #"{"config":{"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
         let zero = try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "SuperGrok Heavy", now: at)
         XCTAssertEqual(zero.session?.usedFraction, 0)
         XCTAssertEqual(zero.plan, "SuperGrok Heavy")
+        XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+        XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "Free", now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
         // 지난 주기만 있으면 한도 없음.
         let late = ISO8601DateFormatter().date(from: "2026-09-01T00:00:00Z")!
         XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), now: late))

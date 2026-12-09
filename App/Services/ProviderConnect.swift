@@ -46,7 +46,7 @@ extension Provider {
                 host: "github.com", sessionCookies: ["user_session"]
             ))
         case .elevenlabs:
-            .apiKey(help: "elevenlabs.io 로그인 후 Developers, API Keys에서 키 생성. 권한은 User의 Read만 켬.")
+            .apiKey(help: "elevenlabs.io 로그인 후 Developers, API Keys에서 키 생성. 권한은 User의 Read만 활성화")
         case .manus:
             .web(WebLogin(start: "https://manus.im/login", host: "manus.im", sessionCookies: ["session_id"]))
         case .cursor:

@@ -5,7 +5,7 @@ public enum UsageError: Error, Sendable, Equatable {
     case notSignedIn
     /// 서비스 응답 형식이 바뀜.
     case unexpectedResponse
-    /// 로그인은 됐지만 이 계정에 표시할 한도가 없음.
+    /// 로그인은 됐지만 이 계정에 표시 가능한 한도 미제공
     case noQuota
     case http(status: Int)
 }

@@ -60,7 +60,7 @@ struct AccountChoiceQuery: EntityQuery {
 
 struct ChartWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "AI 선택"
-    static var description = IntentDescription("그래프로 볼 AI를 고름")
+    static var description = IntentDescription("그래프로 볼 AI 선택")
 
     /// 비워 두면 첫 번째로 연결한 AI.
     @Parameter(title: "AI")
@@ -272,7 +272,7 @@ private struct UsageChartView: View {
         }
         .overlay {
             if visibleSamples.count < 2 && entry.isPro {
-                Text("기록이 쌓이면 그래프가 보여요")
+                Text("기록 누적 시 그래프 표시")
                     .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.text3)
             }

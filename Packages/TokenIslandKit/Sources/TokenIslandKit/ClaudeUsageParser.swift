@@ -13,10 +13,16 @@ public enum ClaudeUsageParser {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw UsageError.unexpectedResponse
         }
-        let session = window(root["five_hour"])
+        // `five_hour`, `seven_day`가 비어 있는 계정(무료 요금제 등)은 `limits[]`의 session, weekly 줄을 씀.
+        let session = window(root["five_hour"]) ?? limitRow(root, kinds: ["session", "five_hour"])
         // 전체 주간 한도가 없으면 앱 연동용 주간 한도를 씀.
         let weekly = window(root["seven_day"]) ?? window(root["seven_day_oauth_apps"])
-        guard session != nil || weekly != nil else { throw UsageError.unexpectedResponse }
+            ?? limitRow(root, kinds: ["weekly", "seven_day"])
+        guard session != nil || weekly != nil else {
+            // 한도 항목은 있는데 값이 비어 있으면 한도가 없는 계정(무료 요금제 등)이거나 한도를 안 쓰는 조직임.
+            let hasLimitKeys = root.keys.contains { $0 == "five_hour" || $0.hasPrefix("seven_day") }
+            throw hasLimitKeys ? UsageError.noQuota : UsageError.unexpectedResponse
+        }
 
         let scopedModel = modelWindow(root)
 
@@ -43,6 +49,28 @@ public enum ClaudeUsageParser {
             extras: extras.isEmpty ? nil : extras,
             model: scopedModel?.window, modelName: scopedModel?.name
         )
+    }
+
+    /// `limits[]`에서 종류(`kind`, `group`)가 맞는 첫 줄의 한도. 형식은 `{"kind": "session", "percent": 10, "resets_at": ...}`.
+    static func limitRow(_ root: [String: Any], kinds: [String]) -> LimitWindow? {
+        guard let limits = root["limits"] as? [[String: Any]] else { return nil }
+        for row in limits {
+            let kind = (row["kind"] as? String) ?? (row["group"] as? String) ?? ""
+            guard kinds.contains(kind),
+                  let percent = number(row["percent_precise"]) ?? number(row["percent"]) ?? number(row["utilization"])
+            else { continue }
+            return LimitWindow(usedFraction: percent / 100, resetsAt: date(row["resets_at"]))
+        }
+        return nil
+    }
+
+    /// 응답의 최상위 키 이름. 값은 빼서 개인 정보가 없음. 형식 오류를 알릴 때 씀.
+    public static func shape(_ data: Data) -> String {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return String(decoding: data.prefix(1), as: UTF8.self) == "<" ? "웹 화면" : "비JSON 응답"
+        }
+        let keys = root.keys.sorted().prefix(12).joined(separator: ", ")
+        return keys.isEmpty ? "빈 응답" : keys
     }
 
     /// 모델별 주간 한도. `limits[]`의 weekly_scoped 줄이 먼저, 없으면 예전 키.
@@ -76,6 +104,13 @@ public enum ClaudeUsageParser {
 
     /// `/api/organizations` 응답에서 사용할 조직을 고름. 대화 기능이 있는 조직을 먼저 고름.
     public static func pickOrganization(_ data: Data) throws -> (id: String, plan: String?) {
+        guard let first = try organizations(data).first else { throw UsageError.unexpectedResponse }
+        return first
+    }
+
+    /// `/api/organizations` 응답의 조직을 조회해 볼 순서로 돌려줌.
+    /// 구독(Max, Pro)이 있는 대화 조직, 그 밖의 대화 조직, 나머지 순서. 한 계정에 조직이 여러 개일 수 있음.
+    public static func organizations(_ data: Data) throws -> [(id: String, plan: String?)] {
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
             throw UsageError.unexpectedResponse
         }
@@ -83,10 +118,17 @@ public enum ClaudeUsageParser {
             guard let id = org["uuid"] as? String, !id.isEmpty else { return nil }
             return (id, org["capabilities"] as? [String] ?? [])
         }
-        guard let chosen = candidates.first(where: { $0.capabilities.contains("chat") }) ?? candidates.first else {
-            throw UsageError.unexpectedResponse
+        guard !candidates.isEmpty else { throw UsageError.unexpectedResponse }
+        func rank(_ capabilities: [String]) -> Int {
+            guard capabilities.contains("chat") else { return 2 }
+            return plan(from: capabilities) == nil ? 1 : 0
         }
-        return (chosen.id, plan(from: chosen.capabilities))
+        // 같은 순위 안에서는 응답 순서를 지킴.
+        let ordered = candidates.enumerated().sorted {
+            let (a, b) = (rank($0.element.capabilities), rank($1.element.capabilities))
+            return a != b ? a < b : $0.offset < $1.offset
+        }
+        return ordered.map { ($0.element.id, plan(from: $0.element.capabilities)) }
     }
 
     /// 플랜 이름 추정. 값 목록은 확인되지 않았고, 모르면 nil.

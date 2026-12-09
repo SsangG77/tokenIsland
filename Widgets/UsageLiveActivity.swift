@@ -247,7 +247,7 @@ private struct ExpandedSlot: View {
                 .foregroundStyle(state.window == nil ? Color.white.opacity(0.5) : Color.white)
             // 다이나믹 아일랜드는 바탕이 검정이라 밝은 색을 씀.
             UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
-            Text(state.window.map { "초기화 \(UsageText.resetShort($0.resetsAt))" } ?? "사용량 없음")
+            Text(state.window.map { "초기화 \(UsageText.resetShort($0.resetsAt))" } ?? "사용량 미확인")
                 .scaledFont(11, .bold)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
@@ -336,7 +336,7 @@ private struct LockScreenSlot: View {
                     .lineLimit(1)
                     .fixedSize()
                 Spacer(minLength: 0)
-                Text(state.window.map { UsageText.resetLeft($0.resetsAt) } ?? "사용량 없음")
+                Text(state.window.map { UsageText.resetLeft($0.resetsAt) } ?? "사용량 미확인")
                     .scaledFont(11, .bold)
                     .foregroundStyle(Theme.text3)
                     .lineLimit(1)

@@ -35,9 +35,9 @@ struct AnalyticsView: View {
                     }
                 }
                 if model.isDemo(provider) {
-                    NoticeBanner(text: "개발자 모드: 더미 기록임.")
+                    NoticeBanner(text: "개발자 모드: 더미 기록")
                 } else if !model.isConnected(provider) {
-                    NoticeBanner(text: "흐린 화면은 예시 기록임. 로그인하면 실제 기록이 15분 간격으로 쌓임.")
+                    NoticeBanner(text: "흐린 화면은 예시 기록. 로그인 시 실제 기록이 15분 간격으로 누적")
                 }
                 content
             }
@@ -101,7 +101,7 @@ struct AnalyticsView: View {
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
                 .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
         } else {
-            NoticeBanner(text: "기록이 쌓이는 중임. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장함.")
+            NoticeBanner(text: "기록 누적 중. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장")
         }
     }
 
@@ -367,7 +367,7 @@ private struct CurrentSessionSection: View {
     private var windowStart: Date { windowEnd.addingTimeInterval(-windowLength) }
 
     private var resetText: String {
-        guard let reset = snapshot.session?.resetsAt, reset > now else { return "재설정 시각 없음" }
+        guard let reset = snapshot.session?.resetsAt, reset > now else { return "재설정 시각 미확인" }
         return "재설정 \(reset.formatted(date: .omitted, time: .shortened))"
     }
 
@@ -377,12 +377,12 @@ private struct CurrentSessionSection: View {
     }
 
     private var forecastText: String {
-        guard let projected = projectedSession else { return "예측에 필요한 초기화 시각이 없음" }
+        guard let projected = projectedSession else { return "예측에 필요한 초기화 시각 미확인" }
         let percent = Int((projected * 100).rounded())
         if projected >= 1 {
-            return UsageText.forecastWarning(snapshot, now: now) ?? "지금 속도면 재설정 전에 한도 도달"
+            return UsageText.forecastWarning(snapshot, now: now) ?? "현재 속도 기준 재설정 전 한도 도달 예상"
         }
-        return "지금 속도면 재설정 전 \(percent)% 예상, 한도 여유 있음"
+        return "현재 속도 기준 재설정 전 \(percent)% 예상, 한도 여유 충분"
     }
 
     private func position(_ date: Date) -> Double {
@@ -514,7 +514,7 @@ private struct HistorySection: View {
             SectionHeading(title: "사용 기록")
             periodTabs
             if !model.isPro {
-                Text("무료는 최근 3일까지 표시함. 7d부터는 Pro에서 전체가 보임.")
+                Text("무료는 최근 3일까지 표시. 7d부터는 Pro에서 전체 확인")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text3)
             }
@@ -671,13 +671,13 @@ private struct ActivitySection: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("최근 \(weeks)주 일별 사용량 히트맵")
             HStack(spacing: 4) {
-                Text("적음")
+                Text("적게")
                 ForEach(0..<6, id: \.self) { level in
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(color(Double(level) / 5))
                         .frame(width: 12, height: 12)
                 }
-                Text("많음")
+                Text("많이")
             }
             .scaledFont(11, .medium)
             .foregroundStyle(Theme.text3)
@@ -792,7 +792,7 @@ private struct InsightsSection: View {
                         }
                     }
                     if let lowest = compare.min(by: { $0.average < $1.average }), lowest.average < 0.2 {
-                        Text("\(lowest.name) 사용률이 낮음. 요금제 낮추기 검토 가능")
+                        Text("\(lowest.name) 사용률 저조. 요금제 하향 검토 가능")
                             .scaledFont(12, .medium)
                             .foregroundStyle(Theme.text3)
                     }
@@ -817,10 +817,10 @@ private struct InsightsSection: View {
     }
 
     private func valueText(_ insights: UsageInsights) -> String {
-        guard let average = insights.averageWeekly else { return "기록이 더 필요함" }
-        if average >= 0.4 { return "요금제를 충분히 쓰고 있음" }
+        guard let average = insights.averageWeekly else { return "기록 추가 필요" }
+        if average >= 0.4 { return "요금제 충분히 활용 중" }
         if average >= 0.15 { return "적정 활용" }
-        return "낮은 활용. 하위 요금제로도 충분할 수 있음"
+        return "낮은 활용도. 하위 요금제로도 충분할 가능성"
     }
 
     private func stats(_ insights: UsageInsights) -> [StatItem] {
