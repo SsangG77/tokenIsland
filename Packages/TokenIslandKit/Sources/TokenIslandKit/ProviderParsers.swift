@@ -209,7 +209,7 @@ public enum PerplexityUsageParser {
 /// 형식 출처는 CodexBar 문서와 테스트. 실제 계정 응답으로는 미확인.
 public enum GrokUsageParser {
     /// `plan`은 `/v1/settings`의 `subscription_tier_display`. 없으면 응답의 `subscriptionTier`를 씀.
-    public static func parseCredits(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+    public static func parseCredits(_ data: Data, plan: String? = nil, now: Date = Date(), zeroWhenMissing: Bool = true) throws -> UsageSnapshot {
         guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
         let config = JSONRead.dict(root["config"]) ?? root
         let period = JSONRead.dict(config["currentPeriod"])
@@ -230,9 +230,10 @@ public enum GrokUsageParser {
             let shares = products.compactMap { JSONRead.number($0["usagePercent"]) }
             if !shares.isEmpty { fraction = min(max(shares.reduce(0, +) / 100, 0), 1) }
         }
+        if fraction == nil, let found = percentValue(in: root) { fraction = min(max(found / 100, 0), 1) }
         let tier = plan.flatMap { JSONRead.string($0) }
             ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
-        if fraction == nil, let start, let end, start <= now, now < end {
+        if fraction == nil, zeroWhenMissing, let start, let end, start <= now, now < end {
             // xAI 응답은 값이 0이면 필드를 생략함(protobuf JSON). 진행 중인 주기에 사용률이 없으면 0%로 봄.
             // 무료 계정도 같은 응답을 받으므로 Limits 앱처럼 0%와 초기화 시각을 보여 줌.
             fraction = 0
@@ -243,6 +244,49 @@ public enum GrokUsageParser {
         }
         return UsageSnapshot(
             provider: .grok, plan: tier,
+            session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
+            weekly: nil, fetchedAt: now
+        )
+    }
+
+    /// 응답 어딘가에 있는 사용률 값. 이름에 percent가 들어 있고 remaining, left가 없는 숫자 중 가장 큰 값(0~100).
+    /// 이름에 remaining이 들어 있으면 100에서 뺌.
+    static func percentValue(in value: Any, depth: Int = 0) -> Double? {
+        guard depth < 6 else { return nil }
+        var best: Double?
+        func consider(_ v: Double) { best = max(best ?? v, v) }
+        if let dict = value as? [String: Any] {
+            for (key, item) in dict {
+                let name = key.lowercased()
+                if name.contains("percent"), let n = JSONRead.number(item), (0...100).contains(n) {
+                    consider(name.contains("remaining") || name.contains("left") ? 100 - n : n)
+                } else if item is [String: Any] || item is [Any], let nested = percentValue(in: item, depth: depth + 1) {
+                    consider(nested)
+                }
+            }
+        } else if let array = value as? [Any] {
+            for item in array { if let nested = percentValue(in: item, depth: depth + 1) { consider(nested) } }
+        }
+        return best
+    }
+
+    /// 예전 결제 응답(`GET /v1/billing`): `{"monthlyLimit":..,"usage":{"totalUsed":..},"billingCycle":{"start":..,"end":..}}`.
+    /// 값은 CodexBar 문서 기준. 한도와 사용량이 모두 있어야 읽음.
+    public static func parseLegacy(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        let usage = JSONRead.dict(root["usage"])
+        let cycle = JSONRead.dict(root["billingCycle"])
+        let limitDict = JSONRead.dict(root["monthlyLimit"])
+        let limit = JSONRead.number(root["monthlyLimit"]) ?? JSONRead.number(limitDict?["val"])
+        let usedDict = JSONRead.dict(usage?["totalUsed"])
+        let used = JSONRead.number(usage?["totalUsed"]) ?? JSONRead.number(usedDict?["val"])
+        guard let used, let limit, let fraction = JSONRead.fraction(used: used, limit: limit) else { throw UsageError.noQuota }
+        let end = JSONRead.isoDate(cycle?["end"])
+        let start = JSONRead.isoDate(cycle?["start"])
+        var length: TimeInterval?
+        if let start, let end, end > start, start <= now { length = end.timeIntervalSince(start) }
+        return UsageSnapshot(
+            provider: .grok, plan: plan.flatMap { JSONRead.string($0) },
             session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
             weekly: nil, fetchedAt: now
         )

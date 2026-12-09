@@ -93,7 +93,16 @@ enum ProviderFetcher {
             // 요금제 이름은 선택 값. 실패해도 사용량은 보여 줌.
             let settings = try? await send("https://cli-chat-proxy.grok.com/v1/settings", headers: grokHeaders(current), timeout: 5)
             let plan = settings.flatMap { GrokUsageParser.planName(settings: $0) }
-            return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
+            do {
+                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }
+            } catch let failure as FetchFailure where (failure.underlying as? UsageError) == .noQuota {
+                // 크레딧 형식에 사용률이 없으면 예전 결제 응답을 시도함. 그것도 없으면 진행 중인 주기를 0%로 봄.
+                if let legacy = try? await send("https://cli-chat-proxy.grok.com/v1/billing", headers: grokHeaders(current)),
+                   let result = try? parsed(legacy, { try GrokUsageParser.parseLegacy($0, plan: plan) }) {
+                    return result
+                }
+                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
+            }
 
         case .copilot:
             let raw = try await send("https://github.com/github-copilot/chat/entitlement", headers: [

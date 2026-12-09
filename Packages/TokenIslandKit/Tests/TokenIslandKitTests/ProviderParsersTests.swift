@@ -60,6 +60,12 @@ final class ProviderParsersTests: XCTestCase {
         // 합계 사용률이 없고 제품별 사용률만 오면 합산함.
         let products = #"{"config":{"productUsage":[{"product":"GrokChat","usagePercent":10.0},{"product":"GrokBuild","usagePercent":5.5}]}}"#
         XCTAssertEqual(try GrokUsageParser.parseCredits(Data(products.utf8), now: at).session?.usedFraction ?? -1, 0.155, accuracy: 0.0001)
+        // 어디든 percent 이름의 값이 있으면 읽음. remaining이면 100에서 뺌.
+        let nested = #"{"config":{"weekly":{"usedPercent":82.0},"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(nested.utf8), now: at).session?.usedFraction ?? -1, 0.82, accuracy: 0.0001)
+        // 예전 결제 응답.
+        let legacy = #"{"monthlyLimit":{"val":1000},"usage":{"totalUsed":{"val":820}},"billingCycle":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}"#
+        XCTAssertEqual(try GrokUsageParser.parseLegacy(Data(legacy.utf8), now: at).session?.usedFraction ?? -1, 0.82, accuracy: 0.0001)
         // 진행 중인 주기에 값이 없으면 요금제와 상관없이 0%.
         let fresh = #"{"config":{"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
         let zero = try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "SuperGrok Heavy", now: at)
