@@ -13,9 +13,11 @@ public enum ClaudeUsageParser {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw UsageError.unexpectedResponse
         }
-        let session = window(root["five_hour"])
+        // `five_hour`, `seven_day`가 비어 있는 계정(무료 요금제 등)은 `limits[]`의 session, weekly 줄을 씀.
+        let session = window(root["five_hour"]) ?? limitRow(root, kinds: ["session", "five_hour"])
         // 전체 주간 한도가 없으면 앱 연동용 주간 한도를 씀.
         let weekly = window(root["seven_day"]) ?? window(root["seven_day_oauth_apps"])
+            ?? limitRow(root, kinds: ["weekly", "seven_day"])
         guard session != nil || weekly != nil else {
             // 한도 항목은 있는데 값이 비어 있으면 한도가 없는 계정(무료 요금제 등)이거나 한도를 안 쓰는 조직임.
             let hasLimitKeys = root.keys.contains { $0 == "five_hour" || $0.hasPrefix("seven_day") }
@@ -47,6 +49,28 @@ public enum ClaudeUsageParser {
             extras: extras.isEmpty ? nil : extras,
             model: scopedModel?.window, modelName: scopedModel?.name
         )
+    }
+
+    /// `limits[]`에서 종류(`kind`, `group`)가 맞는 첫 줄의 한도. 형식은 `{"kind": "session", "percent": 10, "resets_at": ...}`.
+    static func limitRow(_ root: [String: Any], kinds: [String]) -> LimitWindow? {
+        guard let limits = root["limits"] as? [[String: Any]] else { return nil }
+        for row in limits {
+            let kind = (row["kind"] as? String) ?? (row["group"] as? String) ?? ""
+            guard kinds.contains(kind),
+                  let percent = number(row["percent_precise"]) ?? number(row["percent"]) ?? number(row["utilization"])
+            else { continue }
+            return LimitWindow(usedFraction: percent / 100, resetsAt: date(row["resets_at"]))
+        }
+        return nil
+    }
+
+    /// 응답의 최상위 키 이름. 값은 빼서 개인 정보가 없음. 형식 오류를 알릴 때 씀.
+    public static func shape(_ data: Data) -> String {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return String(decoding: data.prefix(1), as: UTF8.self) == "<" ? "웹 화면" : "JSON 아님"
+        }
+        let keys = root.keys.sorted().prefix(12).joined(separator: ", ")
+        return keys.isEmpty ? "빈 응답" : keys
     }
 
     /// 모델별 주간 한도. `limits[]`의 weekly_scoped 줄이 먼저, 없으면 예전 키.

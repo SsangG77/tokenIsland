@@ -24,9 +24,11 @@ struct ClaudeUsageProvider: UsageProvider {
         // 한 계정에 조직이 여러 개면(개인 + 팀 등) 한도 값이 있는 조직을 찾을 때까지 차례로 조회함.
         var firstError: Error?
         var hasEmptyQuota = false
+        var lastRaw = Data()
         for organization in organizations.prefix(Self.maxOrganizations) {
             do {
                 let raw = try await get("/api/organizations/\(organization.id)/usage")
+                lastRaw = raw
                 var snapshot = try ClaudeUsageParser.parseUsage(raw)
                 snapshot.plan = organization.plan
                 return Result(snapshot: snapshot, rawUsage: raw)
@@ -40,8 +42,10 @@ struct ClaudeUsageProvider: UsageProvider {
             }
         }
         // 응답은 정상인데 한도 값이 없었으면 그 사유를 먼저 알림.
-        if hasEmptyQuota { throw UsageError.noQuota }
-        throw firstError ?? UsageError.unexpectedResponse
+        // 원문을 같이 넘겨서 오류 문구에 응답 형태를 보여 줌.
+        let reason = hasEmptyQuota ? UsageError.noQuota : (firstError ?? UsageError.unexpectedResponse)
+        if lastRaw.isEmpty { throw reason }
+        throw FetchFailure(underlying: reason, raw: lastRaw)
     }
 
     /// 한 번에 조회해 볼 조직 수.

@@ -432,7 +432,12 @@ final class AppModel: ObservableObject {
             notifyIfNeeded(previous: previous, current: snapshot, account: account)
         case .failure(let error):
             if let failure = error as? FetchFailure {
-                errors[account.id] = Self.message(for: failure.underlying, name: label)
+                var text = Self.message(for: failure.underlying, name: label)
+                // 응답 형식 문제는 응답의 키 이름을 붙여서 원인을 좁힐 수 있게 함. 값은 넣지 않음.
+                if failure.underlying as? UsageError == .unexpectedResponse || failure.underlying as? UsageError == .noQuota {
+                    text += " (응답: \(ClaudeUsageParser.shape(failure.raw)))"
+                }
+                errors[account.id] = text
             } else {
                 errors[account.id] = Self.message(for: error, name: label)
             }

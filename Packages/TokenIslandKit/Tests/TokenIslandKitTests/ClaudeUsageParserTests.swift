@@ -45,6 +45,21 @@ final class ClaudeUsageParserTests: XCTestCase {
         XCTAssertNil(org.plan)
     }
 
+    func testFreePlanReadsSessionFromLimitsRows() throws {
+        let json = #"""
+        {"five_hour": null, "seven_day": null,
+         "limits": [{"kind": "session", "group": "session", "percent": 35, "resets_at": "2026-12-09T09:00:00Z"}]}
+        """#
+        let snapshot = try ClaudeUsageParser.parseUsage(Data(json.utf8))
+        XCTAssertEqual(snapshot.session?.usedPercent, 35)
+        XCTAssertNil(snapshot.weekly)
+    }
+
+    func testShapeListsKeysOnly() {
+        XCTAssertEqual(ClaudeUsageParser.shape(Data(#"{"b": "secret", "a": 1}"#.utf8)), "a, b")
+        XCTAssertEqual(ClaudeUsageParser.shape(Data("<html>".utf8)), "웹 화면")
+    }
+
     func testEmptyLimitsThrowsNoQuota() {
         let json = #"{"five_hour": null, "seven_day": null, "seven_day_opus": null}"#
         XCTAssertThrowsError(try ClaudeUsageParser.parseUsage(Data(json.utf8))) { error in
