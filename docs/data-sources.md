@@ -111,7 +111,11 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
   - 사용률은 `1 - remaining / total`. 토큰 값이 있으면 그 값을 먼저 씀 (`GrokUsageParser.parseRateLimits`)
   - 창 길이는 `windowSizeSeconds`, 리셋 시각은 `waitTimeSeconds`가 있을 때만
 - 세션 받기: OAuth 로그인이 끝나면 같은 로그인 화면에서 `accounts.x.ai/sign-in?redirect=grok-com`을 열어 grok.com `sso` 쿠키를 기다림 (최대 8초). 받으면 `ProviderCredential.cookie`에 저장함. 못 받아도 토큰 연결은 그대로 됨
-- 조회 순서: 크레딧 응답 → 예전 결제 응답(`/v1/billing`) → 요청 수 한도(저장한 쿠키가 있을 때) → 진행 중인 주기를 0%로 표시
+- 조회 순서: 크레딧 응답 → 예전 결제 응답(`/v1/billing`) → grok.com 웹 크레딧(토큰) → 요청 수 한도(토큰) → 요청 수 한도(저장한 쿠키, 웹 화면) → 진행 중인 주기를 0%로 표시
+- 토큰 직접 전송 (2026-12-09 추가): grok.com은 `Authorization: Bearer <OAuth 접근 토큰>`을 받음. 쿠키와 WKE가 필요 없고 다시 로그인하지 않아도 됨
+  - `GET grok.com/rest/grok/credits` (크레딧 응답과 같은 모양), `POST grok.com/rest/rate-limits` (`grok-3`, `grok-4` 순서)
+  - 확인: 틀린 토큰을 보내면 응답이 `No credentials presented [WKE...]`에서 `Invalid bearer token`으로 바뀜 (세 주소 모두, URLSession과 같은 방식의 요청). CodexBar도 같은 토큰을 `grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig`에 보냄
+  - 미확인: 실제 토큰으로 받은 응답
 - 요청 수 한도는 `GrokWebLimits`가 보이지 않는 웹 화면에 쿠키를 넣고 grok.com을 열어 읽음 (최대 12초). 실패하면 다음 순서로 넘어감
   - 화면이 스스로 부르는 `rate-limits` 응답을 가로채고, 없으면 화면 안에서 직접 부름. URLSession은 401(WKE)이라 쓰지 않음
   - 세션이 없으면 grok.com이 `accounts.x.ai/sign-in`으로 넘김. 이때는 바로 그만둠

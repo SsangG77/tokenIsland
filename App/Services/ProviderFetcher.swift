@@ -101,7 +101,20 @@ enum ProviderFetcher {
                    let result = try? parsed(legacy, { try GrokUsageParser.parseLegacy($0, plan: plan) }) {
                     return result
                 }
-                // 무료 계정은 로그인 때 받은 grok.com 세션이 있으면 요청 수 한도를 읽음. 실패해도 아래로 넘어감.
+                // grok.com은 같은 토큰을 Bearer로 받음 (쿠키와 브라우저 키 증명 없이). 웹 크레딧, 그다음 요청 수 한도를 읽음.
+                let bearer = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "application/json", "Content-Type": "application/json", "Origin": "https://grok.com"]
+                if let web = try? await send("https://grok.com/rest/grok/credits", headers: bearer, timeout: 8),
+                   let result = try? parsed(web, { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }) {
+                    return result
+                }
+                for model in ["grok-3", "grok-4"] {
+                    let body = try? JSONSerialization.data(withJSONObject: ["requestKind": "DEFAULT", "modelName": model])
+                    if let limits = try? await send("https://grok.com/rest/rate-limits", method: "POST", headers: bearer, body: body, timeout: 8),
+                       let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                        return result
+                    }
+                }
+                // 로그인 때 받은 grok.com 세션이 있으면 웹 화면으로 요청 수 한도를 읽음. 실패해도 아래로 넘어감.
                 if let cookie = current.cookie.flatMap(CookieHeader.clean),
                    let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: current.userAgent),
                    let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
