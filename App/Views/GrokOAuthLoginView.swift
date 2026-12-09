@@ -25,6 +25,7 @@ struct GrokOAuthLoginView: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
+        context.coordinator.webView = webView
         webView.load(URLRequest(url: context.coordinator.attempt.url))
         return webView
     }
@@ -67,6 +68,7 @@ struct GrokOAuthLoginView: UIViewRepresentable {
         private let onResult: (Result<ProviderCredential, GrokOAuthLoginError>) -> Void
         private var isFinished = false
         private weak var popup: WKWebView?
+        weak var webView: WKWebView?
 
         init(attempt: GrokOAuth.Attempt, onResult: @escaping (Result<ProviderCredential, GrokOAuthLoginError>) -> Void) {
             self.attempt = attempt
@@ -125,15 +127,40 @@ struct GrokOAuthLoginView: UIViewRepresentable {
             case .code(let code):
                 let verifier = attempt.verifier
                 let deliver = onResult
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     do {
-                        deliver(.success(try await GrokOAuth.exchange(code: code, verifier: verifier)))
+                        var credential = try await GrokOAuth.exchange(code: code, verifier: verifier)
+                        if let session = await self?.webSession() {
+                            credential.cookie = session.cookie
+                            credential.userAgent = session.userAgent
+                        }
+                        deliver(.success(credential))
                     } catch {
                         deliver(.failure(GrokOAuthLoginError(message: "토큰 수신 실패. 재시도 (\(error.localizedDescription))")))
                     }
                 }
             }
             return true
+        }
+
+        /// 방금 로그인한 x.ai 세션으로 grok.com 세션 쿠키를 받음. 무료 계정의 요청 수 한도 조회에 씀.
+        /// 몇 초 안에 세션이 안 생기면 nil. 그래도 토큰 연결은 그대로 됨.
+        @MainActor
+        private func webSession() async -> (cookie: String, userAgent: String)? {
+            guard let webView else { return nil }
+            webView.alpha = 0
+            webView.load(URLRequest(url: GrokWebLimits.sessionStart))
+            let store = webView.configuration.websiteDataStore.httpCookieStore
+            for _ in 0..<16 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                let cookies = await store.allCookies().filter { CookieHeader.matches($0, host: GrokWebLimits.host) }
+                guard cookies.contains(where: { $0.name == "sso" && !$0.value.isEmpty }) else { continue }
+                let header = CookieHeader.make(cookies)
+                guard !header.isEmpty else { return nil }
+                let agent = (try? await webView.evaluateJavaScript("navigator.userAgent")) as? String
+                return (header, agent.flatMap { $0.isEmpty ? nil : $0 } ?? WebIdentity.userAgent)
+            }
+            return nil
         }
     }
 }

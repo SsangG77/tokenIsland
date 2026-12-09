@@ -93,7 +93,42 @@ enum ProviderFetcher {
             // 요금제 이름은 선택 값. 실패해도 사용량은 보여 줌.
             let settings = try? await send("https://cli-chat-proxy.grok.com/v1/settings", headers: grokHeaders(current), timeout: 5)
             let plan = settings.flatMap { GrokUsageParser.planName(settings: $0) }
-            return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
+            do {
+                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }
+            } catch let failure as FetchFailure where (failure.underlying as? UsageError) == .noQuota {
+                // 크레딧 형식에 사용률이 없으면 예전 결제 응답을 시도함.
+                if let legacy = try? await send("https://cli-chat-proxy.grok.com/v1/billing", headers: grokHeaders(current)),
+                   let result = try? parsed(legacy, { try GrokUsageParser.parseLegacy($0, plan: plan) }) {
+                    return result
+                }
+                // grok.com은 같은 토큰을 Bearer로 받음 (쿠키와 브라우저 키 증명 없이). 웹 크레딧, 그다음 요청 수 한도를 읽음.
+                let bearer = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "application/json", "Content-Type": "application/json", "Origin": "https://grok.com"]
+                if let web = try? await send("https://grok.com/rest/grok/credits", headers: bearer, timeout: 8),
+                   let result = try? parsed(web, { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }) {
+                    return result
+                }
+                // 같은 크레딧의 gRPC-web 주소. 본문은 `exclude_legacy_monthly_usage: false` 한 필드.
+                let grpc = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "*/*", "Content-Type": "application/grpc-web+proto", "x-grpc-web": "1", "x-user-agent": "connect-es/2.1.1", "Origin": "https://grok.com", "Referer": "https://grok.com/?_s=usage"]
+                if let proto = try? await send("https://grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig", method: "POST", headers: grpc, body: Data([0, 0, 0, 0, 2, 8, 0]), timeout: 8),
+                   let result = try? parsed(proto, { try GrokUsageParser.parseCreditsProto($0, plan: plan) }) {
+                    return result
+                }
+                for model in ["grok-3", "grok-4"] {
+                    let body = try? JSONSerialization.data(withJSONObject: ["requestKind": "DEFAULT", "modelName": model])
+                    if let limits = try? await send("https://grok.com/rest/rate-limits", method: "POST", headers: bearer, body: body, timeout: 8),
+                       let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                        return result
+                    }
+                }
+                // 로그인 때 받은 grok.com 세션이 있으면 웹 화면으로 요청 수 한도를 읽음. 실패해도 아래로 넘어감.
+                if let cookie = current.cookie.flatMap(CookieHeader.clean),
+                   let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: current.userAgent),
+                   let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                    return result
+                }
+                // 그것도 없으면 진행 중인 주기를 0%로 봄.
+                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
+            }
 
         case .copilot:
             let raw = try await send("https://github.com/github-copilot/chat/entitlement", headers: [

@@ -102,6 +102,29 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 - 예전 쿠키로 연결한 계정은 "로그인 만료"로 뜸. 다시 로그인하면 됨
 - 미확인: 실제 계정 로그인과 조회, 승인 페이지가 코드를 넘기는 방식
 
+## Grok 무료 계정 (2026-12-09)
+
+무료 계정은 `billing?format=credits`에 사용률 값이 없음. Grok CLI 코드에도 무료 한도를 주는 주소가 없음 (다 쓰면 429 `subscription:free-usage-exhausted`만 옴). 그래서 grok.com 웹이 쓰는 요청 수 한도를 읽음.
+
+- 요청: `POST grok.com/rest/rate-limits`, 본문 `{"requestKind":"DEFAULT","modelName":"grok-3"}`
+- 응답: `windowSizeSeconds`, `remainingQueries`, `totalQueries`, 다 썼을 때 `waitTimeSeconds`. 토큰 방식 모델은 `remainingTokens`, `totalTokens`
+  - 사용률은 `1 - remaining / total`. 토큰 값이 있으면 그 값을 먼저 씀 (`GrokUsageParser.parseRateLimits`)
+  - 창 길이는 `windowSizeSeconds`, 리셋 시각은 `waitTimeSeconds`가 있을 때만
+- 세션 받기: OAuth 로그인이 끝나면 같은 로그인 화면에서 `accounts.x.ai/sign-in?redirect=grok-com`을 열어 grok.com `sso` 쿠키를 기다림 (최대 8초). 받으면 `ProviderCredential.cookie`에 저장함. 못 받아도 토큰 연결은 그대로 됨
+- 조회 순서: 크레딧 응답 → 예전 결제 응답(`/v1/billing`) → grok.com 웹 크레딧(토큰) → 요청 수 한도(토큰) → 요청 수 한도(저장한 쿠키, 웹 화면) → 진행 중인 주기를 0%로 표시
+- 토큰 직접 전송 (2026-12-09 추가): grok.com은 `Authorization: Bearer <OAuth 접근 토큰>`을 받음. 쿠키와 WKE가 필요 없고 다시 로그인하지 않아도 됨
+  - `GET grok.com/rest/grok/credits` (크레딧 응답과 같은 모양), `POST grok.com/rest/rate-limits` (`grok-3`, `grok-4` 순서)
+  - 확인: 틀린 토큰을 보내면 응답이 `No credentials presented [WKE...]`에서 `Invalid bearer token`으로 바뀜 (세 주소 모두, URLSession과 같은 방식의 요청). CodexBar도 같은 토큰을 `grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig`에 보냄
+  - `POST grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig` (gRPC-web, 본문 `00 00 00 00 02 08 00`). 웹 크레딧 다음, 요청 수 한도 앞 순서. 사용률은 protobuf 필드 1.1 (`GrokUsageParser.parseCreditsProto`)
+  - Limits 앱도 Grok CLI OAuth 토큰만 씀 (같은 범위, Safari 로그인, 쿠키 없음. getlimits.app 설명). 그래서 토큰만으로 주간 사용률이 나오는 주소가 있음
+  - 미확인: 실제 토큰으로 받은 응답, Limits가 부르는 정확한 주소
+- 요청 수 한도는 `GrokWebLimits`가 보이지 않는 웹 화면에 쿠키를 넣고 grok.com을 열어 읽음 (최대 12초). 실패하면 다음 순서로 넘어감
+  - 화면이 스스로 부르는 `rate-limits` 응답을 가로채고, 없으면 화면 안에서 직접 부름. URLSession은 401(WKE)이라 쓰지 않음
+  - 세션이 없으면 grok.com이 `accounts.x.ai/sign-in`으로 넘김. 이때는 바로 그만둠
+- 이 기능 전에 연결한 무료 계정은 쿠키가 없어 0%로 보임. 다시 로그인하면 요청 수 한도를 시도함
+- 확인: 로그인 안 한 상태의 401 응답, 세션 없을 때 로그인 화면으로 넘어가는 동작 (시뮬레이터), OAuth 승인 주소가 `accounts.x.ai/sign-in`으로 가는 것
+- 미확인: 로그인한 계정의 실제 응답 모양, OAuth 로그인 뒤 grok.com 세션이 자동으로 생기는지, 화면 안 요청이 WKE 검사를 통과하는지, 앱이 뒤에 있을 때 웹 화면 조회가 되는지
+
 ## 출처
 
 - [CodexBar docs/claude.md](https://github.com/steipete/CodexBar/blob/main/docs/claude.md)
@@ -123,7 +146,7 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 Claude 모델별 주간 한도(Fable, 2026-12): `limits[]` 배열의 `kind: "weekly_scoped"` 줄에서 읽음 (`scope.model.display_name`, `percent`, `resets_at`). 없으면 `seven_day_fable`, `seven_day_overage_included` 키. 이름은 Claude Code CLI 코드에서 확인했고 claude.ai 실제 응답으로는 아직 확인 안 함. Max 이상 요금제에만 있고, Pro는 없으면 빈 칸으로 보임. 앱에서는 `LimitKind.model`("주간 Fable", 태그 "Fable").
 | Codex | `primary_window` (이름은 `limit_window_seconds`로 정함) | `secondary_window` | `additional_rate_limits[]`, `code_review_rate_limit` |
 | Gemini | `GXU_FIVE_HOURLY` | `GXU_WEEKLY` | 그 밖의 `pools[]` 항목 |
-| Grok | 크레딧 사용률 (이름은 주기 길이로 정함. 보통 주간) | 없음 | 없음 |
+| Grok | 크레딧 사용률 (이름은 주기 길이로 정함. 보통 주간). 무료 계정은 요청 수 한도 | 없음 | 없음 |
 | Cursor | 월 플랜 사용량 (결제 주기) | 없음 | Auto, API |
 
 - Gemini 앱은 2026-05부터 5시간, 주간 한도를 씀 (CodexBar docs/gemini.md, gemini.google.com/usage)

@@ -52,18 +52,80 @@ final class ProviderParsersTests: XCTestCase {
         XCTAssertEqual(snapshot.title(.session), "주간 한도")
     }
 
+    func testGrokRateLimits() throws {
+        let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
+        // 무료 계정: 요청 수 한도. 10개 중 8개 남음.
+        let queries = #"{"windowSizeSeconds":7200,"remainingQueries":8,"totalQueries":10}"#
+        let snapshot = try GrokUsageParser.parseRateLimits(Data(queries.utf8), now: at)
+        XCTAssertEqual(snapshot.session?.usedFraction ?? -1, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(snapshot.length(.session), 7200)
+        XCTAssertEqual(snapshot.title(.session), "2시간 한도")
+        XCTAssertNil(snapshot.session?.resetsAt)
+        XCTAssertEqual(snapshot.plan, "Free")
+        // 다 쓰면 기다릴 시간이 옴.
+        let spent = #"{"windowSizeSeconds":7200,"remainingQueries":0,"totalQueries":10,"waitTimeSeconds":1200}"#
+        let empty = try GrokUsageParser.parseRateLimits(Data(spent.utf8), plan: "Free", now: at)
+        XCTAssertEqual(empty.session?.usedFraction, 1)
+        XCTAssertEqual(empty.session?.resetsAt, at.addingTimeInterval(1200))
+        // 토큰 수치가 있으면 그 값을 먼저 씀.
+        let tokens = #"{"windowSizeSeconds":72000,"remainingQueries":20,"totalQueries":20,"remainingTokens":60,"totalTokens":80}"#
+        XCTAssertEqual(try GrokUsageParser.parseRateLimits(Data(tokens.utf8), now: at).session?.usedFraction ?? -1, 0.25, accuracy: 0.0001)
+        // 한도 수치가 없으면 한도 미제공, 다른 모양이면 형식 오류.
+        XCTAssertThrowsError(try GrokUsageParser.parseRateLimits(Data(#"{"windowSizeSeconds":7200}"#.utf8), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+        XCTAssertThrowsError(try GrokUsageParser.parseRateLimits(Data(#"{"code":16,"message":"No credentials presented."}"#.utf8), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
+        XCTAssertTrue(GrokUsageParser.isRateLimits(Data(queries.utf8)))
+        XCTAssertFalse(GrokUsageParser.isRateLimits(Data(#"{"code":16}"#.utf8)))
+    }
+
+    func testGrokCreditsProto() throws {
+        let at = Date(timeIntervalSince1970: 1_796_800_000)
+        func varint(_ value: UInt64) -> [UInt8] {
+            var rest = value
+            var out: [UInt8] = []
+            repeat { out.append(UInt8(rest & 0x7f) | (rest > 0x7f ? 0x80 : 0)); rest >>= 7 } while rest > 0
+            return out
+        }
+        func message(_ number: UInt8, _ body: [UInt8]) -> [UInt8] { [number << 3 | 2] + varint(UInt64(body.count)) + body }
+        func time(_ number: UInt8, _ seconds: UInt64) -> [UInt8] { message(number, [0x08] + varint(seconds)) }
+        let period = message(8, [0x08, 0x01] + time(2, 1_796_500_000) + time(3, 1_797_104_800))
+        // 사용률 82.0 (float, 필드 1) + 모르는 글자 필드 + 주기.
+        let percent: [UInt8] = [0x0d] + withUnsafeBytes(of: Float(82).bitPattern.littleEndian, Array.init)
+        let config = message(1, percent + message(9, Array("x".utf8)) + period)
+        let framed = [0, 0, 0, 0, UInt8(config.count)] + config + [0x80, 0, 0, 0, 0]
+        for bytes in [framed, config] {
+            let snapshot = try GrokUsageParser.parseCreditsProto(Data(bytes), plan: "Free", now: at)
+            XCTAssertEqual(snapshot.session?.usedFraction ?? -1, 0.82, accuracy: 0.0001)
+            XCTAssertEqual(snapshot.session?.resetsAt, Date(timeIntervalSince1970: 1_797_104_800))
+            XCTAssertEqual(snapshot.length(.session), 604_800)
+            XCTAssertEqual(snapshot.plan, "Free")
+        }
+        // 사용률이 없으면 한도 미제공, 빈 응답(인증 실패)과 깨진 응답은 형식 오류.
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data(message(1, period)), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data(), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data([0x0a, 0x7f, 0x01]), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
+    }
+
     func testGrokCreditsFallbacks() throws {
         let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
         // 사용률이 없으면 추가 사용량 비율을 씀.
         let onDemand = #"{"config":{"onDemandCap":{"val":1000},"onDemandUsed":{"val":250}}}"#
         XCTAssertEqual(try GrokUsageParser.parseCredits(Data(onDemand.utf8), now: at).session?.usedFraction ?? -1, 0.25, accuracy: 0.0001)
-        // 진행 중인 주기에 값이 없으면 유료 요금제는 0, 무료나 요금제 이름 없음은 한도 미제공.
+        // 합계 사용률이 없고 제품별 사용률만 오면 합산함.
+        let products = #"{"config":{"productUsage":[{"product":"GrokChat","usagePercent":10.0},{"product":"GrokBuild","usagePercent":5.5}]}}"#
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(products.utf8), now: at).session?.usedFraction ?? -1, 0.155, accuracy: 0.0001)
+        // 어디든 percent 이름의 값이 있으면 읽음. remaining이면 100에서 뺌.
+        let nested = #"{"config":{"weekly":{"usedPercent":82.0},"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(nested.utf8), now: at).session?.usedFraction ?? -1, 0.82, accuracy: 0.0001)
+        // 예전 결제 응답.
+        let legacy = #"{"monthlyLimit":{"val":1000},"usage":{"totalUsed":{"val":820}},"billingCycle":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}"#
+        XCTAssertEqual(try GrokUsageParser.parseLegacy(Data(legacy.utf8), now: at).session?.usedFraction ?? -1, 0.82, accuracy: 0.0001)
+        // 진행 중인 주기에 값이 없으면 요금제와 상관없이 0%.
         let fresh = #"{"config":{"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
         let zero = try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "SuperGrok Heavy", now: at)
         XCTAssertEqual(zero.session?.usedFraction, 0)
         XCTAssertEqual(zero.plan, "SuperGrok Heavy")
-        XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
-        XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "Free", now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(fresh.utf8), now: at).session?.usedFraction, 0)
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "Free", now: at).session?.usedFraction, 0)
         // 지난 주기만 있으면 한도 없음.
         let late = ISO8601DateFormatter().date(from: "2026-09-01T00:00:00Z")!
         XCTAssertThrowsError(try GrokUsageParser.parseCredits(Data(fresh.utf8), now: late))

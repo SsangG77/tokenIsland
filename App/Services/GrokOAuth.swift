@@ -79,7 +79,11 @@ enum GrokOAuth {
     /// 토큰을 갱신함. xAI는 갱신 토큰을 한 번만 쓰게 하므로 같은 토큰의 요청은 하나로 묶음.
     static func refresh(_ credential: ProviderCredential) async throws -> ProviderCredential {
         guard let refreshToken = credential.refreshToken, !refreshToken.isEmpty else { throw UsageError.notSignedIn }
-        return try await Refresher.shared.refresh(refreshToken)
+        var renewed = try await Refresher.shared.refresh(refreshToken)
+        // 토큰만 바뀜. 무료 계정 조회에 쓰는 grok.com 세션은 그대로 둠.
+        renewed.cookie = credential.cookie
+        renewed.userAgent = credential.userAgent
+        return renewed
     }
 
     private actor Refresher {
