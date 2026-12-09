@@ -25,7 +25,7 @@ enum UsageText {
 
     /// 긴 남은 시간. 예: "1시간 12분 후 초기화".
     static func resetLong(_ date: Date?, now: Date = Date()) -> String {
-        guard let date else { return "초기화 시각 없음" }
+        guard let date else { return "초기화 시각 미확인" }
         let seconds = max(0, Int(date.timeIntervalSince(now)))
         if seconds >= 86_400 { return "\(seconds / 86_400)일 후 초기화" }
         let hours = seconds / 3600
@@ -34,15 +34,15 @@ enum UsageText {
         return "\(minutes)분 후 초기화"
     }
 
-    /// 좁은 자리용 남은 시간. 예: "1시간 12분 남음", "2일 남음".
+    /// 좁은 자리용 남은 시간. 예: "1시간 12분 후", "2일 후".
     static func resetLeft(_ date: Date?, now: Date = Date()) -> String {
-        guard let date else { return "초기화 시각 없음" }
+        guard let date else { return "초기화 시각 미확인" }
         let seconds = max(0, Int(date.timeIntervalSince(now)))
-        if seconds >= 86_400 { return "\(seconds / 86_400)일 남음" }
+        if seconds >= 86_400 { return "\(seconds / 86_400)일 후" }
         let hours = seconds / 3600
         let minutes = (seconds % 3600) / 60
-        if hours > 0 { return "\(hours)시간 \(minutes)분 남음" }
-        return "\(minutes)분 남음"
+        if hours > 0 { return "\(hours)시간 \(minutes)분 후" }
+        return "\(minutes)분 후"
     }
 
     /// 예: "방금 갱신", "3분 전 갱신".
@@ -69,7 +69,7 @@ enum UsageText {
     static func forecastWarning(_ snapshot: UsageSnapshot, now: Date = Date()) -> String? {
         guard let hit = limitHitDate(snapshot, now: now) else { return nil }
         let minutes = max(1, Int(hit.timeIntervalSince(now) / 60))
-        return "지금 속도면 \(duration(minutes: minutes)) 뒤 한도 도달"
+        return "현재 속도 기준 \(duration(minutes: minutes)) 후 한도 도달 예상"
     }
 }
 

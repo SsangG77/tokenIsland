@@ -21,7 +21,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     ScreenTitle(
                         title: "AI 서비스 연결",
-                        subtitle: "사용 중인 구독 계정에 로그인하면 남은 한도를 보여 줌."
+                        subtitle: "사용 중인 구독 계정 로그인 시 남은 한도 표시"
                     )
 
                     VStack(spacing: 10) {
@@ -113,7 +113,7 @@ struct SettingsView: View {
                 }
                 Button("취소", role: .cancel) { renameAccount = nil }
             } message: {
-                Text("\(Account.nameLimit)자까지. 사용량, 분석, 아일랜드에서 이 이름으로 구분함.")
+                Text("\(Account.nameLimit)자 이내. 사용량, 분석, 아일랜드에서 이 이름으로 구분")
             }
             .sheet(isPresented: $isShowingPro) {
                 ProView()
@@ -124,19 +124,19 @@ struct SettingsView: View {
                 Button("확인") { submitCode() }
                 Button("취소", role: .cancel) { code = "" }
             } message: {
-                Text("숫자 비밀번호 입력.")
+                Text("숫자 비밀번호 입력")
             }
-            .alert("비밀번호가 맞지 않음", isPresented: $isCodeWrong) {
+            .alert("비밀번호 불일치", isPresented: $isCodeWrong) {
                 Button("확인", role: .cancel) {}
             }
-            .alert("개발자 모드를 끔", isPresented: $isAskingDeveloperOff) {
+            .alert("개발자 모드 종료", isPresented: $isAskingDeveloperOff) {
                 Button("끄기", role: .destructive) { model.turnOffDeveloperMode() }
                 Button("취소", role: .cancel) {}
             } message: {
-                Text("유료 기능이 다시 잠김.")
+                Text("유료 기능 다시 잠금")
             }
             .confirmationDialog(
-                "\(disconnectAccount.map { model.label($0) } ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
+                "\(disconnectAccount.map { model.label($0) } ?? "") 연결 해제 및 저장된 사용 기록 삭제",
                 isPresented: Binding(
                     get: { disconnectAccount != nil },
                     set: { if !$0 { disconnectAccount = nil } }
@@ -194,10 +194,10 @@ struct SettingsView: View {
     }
 
     private func status(_ account: Account) -> String {
-        if model.errors[account.id] != nil { return "연결됨, 조회 실패" }
-        if model.noQuotaAccounts.contains(account.id) { return "연결됨, 무료 계정은 서비스가 사용량을 제공하지 않아 조회 안 됨" }
-        if let plan = model.snapshot(account: account)?.plan { return "연결됨, \(plan)" }
-        return "연결됨"
+        if model.errors[account.id] != nil { return "연결 완료, 조회 실패" }
+        if model.noQuotaAccounts.contains(account.id) { return "연결 완료, 무료 계정은 서비스의 사용량 미제공으로 조회 불가" }
+        if let plan = model.snapshot(account: account)?.plan { return "연결 완료, \(plan)" }
+        return "연결 완료"
     }
 
     private func statusColor(_ account: Account) -> Color {
@@ -208,7 +208,7 @@ struct SettingsView: View {
         let alerts = model.alerts
         if alerts.thresholdEnabled { return "\(alerts.threshold)%" }
         if alerts.resetEnabled { return "초기화 알림" }
-        return alerts.forecastEnabled && model.isPro ? "예측 알림" : "꺼짐"
+        return alerts.forecastEnabled && model.isPro ? "예측 알림" : "OFF"
     }
 
     private var appVersion: String {
@@ -334,7 +334,7 @@ private struct AccountGroup: View {
                             .scaledFont(15, .heavy)
                             .foregroundStyle(Theme.text)
                             .lineLimit(1)
-                        Text("다른 기기에서 연결함, 로그인 필요")
+                        Text("다른 기기에서 연결한 계정, 로그인 필요")
                             .scaledFont(12, .medium)
                             .foregroundStyle(Theme.warn)
                     }
@@ -381,10 +381,10 @@ private struct AccountGroup: View {
 
 private struct PrivacyBox: View {
     private let lines = [
-        "비밀번호는 저장하지 않음",
+        "비밀번호는 저장하지 않는 구조",
         "로그인 세션과 API 키는 기기 Keychain에 암호화 저장",
-        "사용량 조회에만 사용. 서버로 보내지 않음",
-        "계정 이름과 설정만 iCloud로 동기화. 로그인은 기기마다 따로 함",
+        "사용량 조회 전용. 서버 미전송",
+        "계정 이름과 설정만 iCloud 동기화. 로그인은 기기별 개별 진행",
     ]
 
     var body: some View {

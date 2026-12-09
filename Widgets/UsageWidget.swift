@@ -81,7 +81,7 @@ enum LimitChoice: String, AppEnum {
 /// 비교 위젯 설정. 칸마다 AI(계정)와 한도 종류를 고름.
 struct CompareWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "보여 줄 사용량"
-    static var description = IntentDescription("위젯 두 칸에 보여 줄 AI와 한도를 고름")
+    static var description = IntentDescription("위젯 두 칸에 표시할 AI와 한도 선택")
 
     /// 비워 두면 첫 번째로 연결한 AI.
     @Parameter(title: "첫 번째 AI")
@@ -208,7 +208,7 @@ struct CompareWidget: Widget {
                 .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("두 AI 비교")
-        .description("고른 두 사용량을 나란히. 위젯을 길게 눌러 AI와 한도를 고름")
+        .description("고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI와 한도 선택")
         .supportedFamilies([.systemSmall])
     }
 }

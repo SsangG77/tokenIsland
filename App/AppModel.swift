@@ -597,13 +597,13 @@ final class AppModel: ObservableObject {
     private static func message(for error: Error, name: String) -> String {
         switch error {
         case UsageError.notSignedIn:
-            return "\(name) 로그인이 만료됨. 설정에서 다시 연결 필요."
+            return "\(name) 로그인 만료. 설정에서 재연결 필요"
         case UsageError.http(let status):
-            return "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 쪽 차단일 수 있음."
+            return "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 측 차단 가능성"
         case UsageError.unexpectedResponse:
-            return "\(name) 응답 형식이 예상과 다름."
+            return "\(name) 응답 형식 불일치"
         case UsageError.noQuota:
-            return "\(name) 계정에 표시할 한도가 없음."
+            return "\(name) 계정에 표시 가능한 한도 미제공"
         default:
             return "\(name) 네트워크 오류: \(error.localizedDescription)"
         }

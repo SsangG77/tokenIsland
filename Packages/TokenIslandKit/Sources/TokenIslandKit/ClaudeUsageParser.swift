@@ -67,7 +67,7 @@ public enum ClaudeUsageParser {
     /// 응답의 최상위 키 이름. 값은 빼서 개인 정보가 없음. 형식 오류를 알릴 때 씀.
     public static func shape(_ data: Data) -> String {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            return String(decoding: data.prefix(1), as: UTF8.self) == "<" ? "웹 화면" : "JSON 아님"
+            return String(decoding: data.prefix(1), as: UTF8.self) == "<" ? "웹 화면" : "비JSON 응답"
         }
         let keys = root.keys.sorted().prefix(12).joined(separator: ", ")
         return keys.isEmpty ? "빈 응답" : keys

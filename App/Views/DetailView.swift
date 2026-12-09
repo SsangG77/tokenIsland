@@ -39,7 +39,7 @@ struct DetailView: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
                 } else {
-                    NoticeBanner(text: "아직 사용량이 없음. 설정 탭에서 서비스를 연결.")
+                    NoticeBanner(text: "사용량 미수신. 설정 탭에서 서비스 연결")
                 }
             }
             .padding(.horizontal, 20)
@@ -54,7 +54,7 @@ struct DetailView: View {
     }
 
     private func subtitle(_ snapshot: UsageSnapshot) -> String {
-        let plan = snapshot.plan ?? "플랜 정보 없음"
+        let plan = snapshot.plan ?? "플랜 정보 미확인"
         if model.isShowingSampleData { return "\(plan), 예시 값" }
         if let account, model.isDemo(account) { return "\(plan), 더미 값" }
         let count = model.accounts(for: provider).count
@@ -146,7 +146,7 @@ private struct SessionCard: View {
                 .scaledFont(16, .heavy)
                 .foregroundStyle(Theme.warn)
         } else {
-            Text("초기화 전 도달 없음")
+            Text("초기화 전 도달 가능성 희박")
                 .scaledFont(16, .heavy)
                 .foregroundStyle(Theme.good)
         }
