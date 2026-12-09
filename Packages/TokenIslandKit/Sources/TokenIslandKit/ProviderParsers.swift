@@ -232,10 +232,9 @@ public enum GrokUsageParser {
         }
         let tier = plan.flatMap { JSONRead.string($0) }
             ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
-        if fraction == nil, let start, let end, start <= now, now < end,
-           let tier, !tier.lowercased().contains("free") {
-            // 유료 요금제는 주기 초반에 사용률 값이 빠져서 옴. 진행 중인 주기면 0으로 봄.
-            // 무료 계정은 요금제 이름이 없거나 Free이고 사용률 값을 주지 않으므로 한도 미제공으로 봄.
+        if fraction == nil, let start, let end, start <= now, now < end {
+            // xAI 응답은 값이 0이면 필드를 생략함(protobuf JSON). 진행 중인 주기에 사용률이 없으면 0%로 봄.
+            // 무료 계정도 같은 응답을 받으므로 Limits 앱처럼 0%와 초기화 시각을 보여 줌.
             fraction = 0
         }
         guard let fraction else {
