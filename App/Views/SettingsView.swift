@@ -195,7 +195,7 @@ struct SettingsView: View {
 
     private func status(_ account: Account) -> String {
         if model.errors[account.id] != nil { return "연결됨, 조회 실패" }
-        if model.noQuotaAccounts.contains(account.id) { return "연결됨, 서비스가 한도를 제공하지 않음 (무료 요금제 등)" }
+        if model.noQuotaAccounts.contains(account.id) { return "연결됨, 무료 계정은 서비스가 사용량을 제공하지 않아 조회 안 됨" }
         if let plan = model.snapshot(account: account)?.plan { return "연결됨, \(plan)" }
         return "연결됨"
     }
