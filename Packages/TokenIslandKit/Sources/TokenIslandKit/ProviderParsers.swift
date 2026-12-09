@@ -223,16 +223,18 @@ public enum GrokUsageParser {
                   let cap = JSONRead.number(JSONRead.dict(config["onDemandCap"])?["val"]) {
             fraction = JSONRead.fraction(used: used, limit: cap)
         }
-        if fraction == nil, let start, let end, start <= now, now < end {
-            // 주기 초반에는 사용률 값이 빠져서 옴. 진행 중인 주기면 0으로 봄.
+        let tier = plan.flatMap { JSONRead.string($0) }
+            ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
+        if fraction == nil, let start, let end, start <= now, now < end,
+           let tier, !tier.lowercased().contains("free") {
+            // 유료 요금제는 주기 초반에 사용률 값이 빠져서 옴. 진행 중인 주기면 0으로 봄.
+            // 무료 계정은 요금제 이름이 없거나 Free이고 사용률 값을 주지 않으므로 한도 미제공으로 봄.
             fraction = 0
         }
         guard let fraction else {
             if config["currentPeriod"] != nil || root["config"] != nil { throw UsageError.noQuota }
             throw UsageError.unexpectedResponse
         }
-        let tier = plan.flatMap { JSONRead.string($0) }
-            ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
         return UsageSnapshot(
             provider: .grok, plan: tier,
             session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
