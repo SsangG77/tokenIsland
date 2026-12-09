@@ -57,6 +57,9 @@ final class ProviderParsersTests: XCTestCase {
         // 사용률이 없으면 추가 사용량 비율을 씀.
         let onDemand = #"{"config":{"onDemandCap":{"val":1000},"onDemandUsed":{"val":250}}}"#
         XCTAssertEqual(try GrokUsageParser.parseCredits(Data(onDemand.utf8), now: at).session?.usedFraction ?? -1, 0.25, accuracy: 0.0001)
+        // 합계 사용률이 없고 제품별 사용률만 오면 합산함.
+        let products = #"{"config":{"productUsage":[{"product":"GrokChat","usagePercent":10.0},{"product":"GrokBuild","usagePercent":5.5}]}}"#
+        XCTAssertEqual(try GrokUsageParser.parseCredits(Data(products.utf8), now: at).session?.usedFraction ?? -1, 0.155, accuracy: 0.0001)
         // 진행 중인 주기에 값이 없으면 유료 요금제는 0, 무료나 요금제 이름 없음은 한도 미제공.
         let fresh = #"{"config":{"currentPeriod":{"start":"2026-08-06T00:00:00Z","end":"2026-08-13T00:00:00Z"}}}"#
         let zero = try GrokUsageParser.parseCredits(Data(fresh.utf8), plan: "SuperGrok Heavy", now: at)

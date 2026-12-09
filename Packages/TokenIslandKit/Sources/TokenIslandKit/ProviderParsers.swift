@@ -225,6 +225,11 @@ public enum GrokUsageParser {
                   let cap = JSONRead.number(JSONRead.dict(config["onDemandCap"])?["val"]) {
             fraction = JSONRead.fraction(used: used, limit: cap)
         }
+        if fraction == nil, let products = config["productUsage"] as? [[String: Any]] {
+            // 사용률 합계 값이 없고 제품별 사용률만 오는 경우 (GrokChat, GrokBuild 등)는 합산함.
+            let shares = products.compactMap { JSONRead.number($0["usagePercent"]) }
+            if !shares.isEmpty { fraction = min(max(shares.reduce(0, +) / 100, 0), 1) }
+        }
         let tier = plan.flatMap { JSONRead.string($0) }
             ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
         if fraction == nil, let start, let end, start <= now, now < end,
