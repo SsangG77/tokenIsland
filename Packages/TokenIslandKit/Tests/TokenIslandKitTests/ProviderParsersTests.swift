@@ -77,6 +77,34 @@ final class ProviderParsersTests: XCTestCase {
         XCTAssertFalse(GrokUsageParser.isRateLimits(Data(#"{"code":16}"#.utf8)))
     }
 
+    func testGrokCreditsProto() throws {
+        let at = Date(timeIntervalSince1970: 1_796_800_000)
+        func varint(_ value: UInt64) -> [UInt8] {
+            var rest = value
+            var out: [UInt8] = []
+            repeat { out.append(UInt8(rest & 0x7f) | (rest > 0x7f ? 0x80 : 0)); rest >>= 7 } while rest > 0
+            return out
+        }
+        func message(_ number: UInt8, _ body: [UInt8]) -> [UInt8] { [number << 3 | 2] + varint(UInt64(body.count)) + body }
+        func time(_ number: UInt8, _ seconds: UInt64) -> [UInt8] { message(number, [0x08] + varint(seconds)) }
+        let period = message(8, [0x08, 0x01] + time(2, 1_796_500_000) + time(3, 1_797_104_800))
+        // 사용률 82.0 (float, 필드 1) + 모르는 글자 필드 + 주기.
+        let percent: [UInt8] = [0x0d] + withUnsafeBytes(of: Float(82).bitPattern.littleEndian, Array.init)
+        let config = message(1, percent + message(9, Array("x".utf8)) + period)
+        let framed = [0, 0, 0, 0, UInt8(config.count)] + config + [0x80, 0, 0, 0, 0]
+        for bytes in [framed, config] {
+            let snapshot = try GrokUsageParser.parseCreditsProto(Data(bytes), plan: "Free", now: at)
+            XCTAssertEqual(snapshot.session?.usedFraction ?? -1, 0.82, accuracy: 0.0001)
+            XCTAssertEqual(snapshot.session?.resetsAt, Date(timeIntervalSince1970: 1_797_104_800))
+            XCTAssertEqual(snapshot.length(.session), 604_800)
+            XCTAssertEqual(snapshot.plan, "Free")
+        }
+        // 사용률이 없으면 한도 미제공, 빈 응답(인증 실패)과 깨진 응답은 형식 오류.
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data(message(1, period)), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data(), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data([0x0a, 0x7f, 0x01]), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
+    }
+
     func testGrokCreditsFallbacks() throws {
         let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
         // 사용률이 없으면 추가 사용량 비율을 씀.

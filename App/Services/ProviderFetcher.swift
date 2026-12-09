@@ -107,6 +107,12 @@ enum ProviderFetcher {
                    let result = try? parsed(web, { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }) {
                     return result
                 }
+                // 같은 크레딧의 gRPC-web 주소. 본문은 `exclude_legacy_monthly_usage: false` 한 필드.
+                let grpc = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "*/*", "Content-Type": "application/grpc-web+proto", "x-grpc-web": "1", "x-user-agent": "connect-es/2.1.1", "Origin": "https://grok.com", "Referer": "https://grok.com/?_s=usage"]
+                if let proto = try? await send("https://grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig", method: "POST", headers: grpc, body: Data([0, 0, 0, 0, 2, 8, 0]), timeout: 8),
+                   let result = try? parsed(proto, { try GrokUsageParser.parseCreditsProto($0, plan: plan) }) {
+                    return result
+                }
                 for model in ["grok-3", "grok-4"] {
                     let body = try? JSONSerialization.data(withJSONObject: ["requestKind": "DEFAULT", "modelName": model])
                     if let limits = try? await send("https://grok.com/rest/rate-limits", method: "POST", headers: bearer, body: body, timeout: 8),

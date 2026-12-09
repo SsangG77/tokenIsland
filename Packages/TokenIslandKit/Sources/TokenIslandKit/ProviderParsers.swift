@@ -321,6 +321,76 @@ public enum GrokUsageParser {
         )
     }
 
+    /// `POST grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig` 응답 (gRPC-web 틀 + protobuf).
+    /// 사용률(0~100 float)은 필드 1.1, 주기 시작과 끝(초)은 1.8.2.1, 1.8.3.1, 예전 리셋 시각은 1.5.1. 필드 번호는 CodexBar 기준.
+    public static func parseCreditsProto(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+        var bytes = [UInt8](data)
+        // 틀: 표시 1바이트(0) + 길이 4바이트. protobuf는 0으로 시작하지 않으므로 틀 없는 응답과 구분됨.
+        if bytes.count >= 5, bytes[0] == 0 {
+            let length = bytes[1...4].reduce(0) { $0 << 8 | Int($1) }
+            guard 5 + length <= bytes.count else { throw UsageError.unexpectedResponse }
+            bytes = Array(bytes[5..<(5 + length)])
+        }
+        guard !bytes.isEmpty else { throw UsageError.unexpectedResponse }
+        var percent: Double?
+        var numbers: [[UInt64]: Double] = [:]
+        let messages: Set<[UInt64]> = [[1], [1, 5], [1, 8], [1, 8, 2], [1, 8, 3]]
+        func walk(_ part: ArraySlice<UInt8>, _ path: [UInt64]) -> Bool {
+            var index = part.startIndex
+            func varint() -> UInt64? {
+                var value: UInt64 = 0
+                var shift: UInt64 = 0
+                while index < part.endIndex, shift < 64 {
+                    let byte = part[index]
+                    index += 1
+                    value |= UInt64(byte & 0x7f) << shift
+                    if byte & 0x80 == 0 { return value }
+                    shift += 7
+                }
+                return nil
+            }
+            while index < part.endIndex {
+                guard let key = varint(), key >> 3 > 0 else { return false }
+                let field = path + [key >> 3]
+                switch key & 7 {
+                case 0:
+                    guard let value = varint() else { return false }
+                    numbers[field] = Double(value)
+                case 1:
+                    guard part.endIndex - index >= 8 else { return false }
+                    index += 8
+                case 2:
+                    guard let count = varint(), count <= UInt64(part.endIndex - index) else { return false }
+                    let end = index + Int(count)
+                    if messages.contains(field), !walk(part[index..<end], field) { return false }
+                    index = end
+                case 5:
+                    guard part.endIndex - index >= 4 else { return false }
+                    if field == [1, 1] {
+                        let raw = part[index..<(index + 4)].reversed().reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+                        percent = Double(Float(bitPattern: raw))
+                    }
+                    index += 4
+                default:
+                    return false
+                }
+            }
+            return true
+        }
+        guard walk(bytes[...], []) else { throw UsageError.unexpectedResponse }
+        func date(_ path: [UInt64]) -> Date? {
+            numbers[path].flatMap { (1_700_000_000...2_100_000_000).contains($0) ? Date(timeIntervalSince1970: $0) : nil }
+        }
+        guard let percent, percent.isFinite, (0...100).contains(percent) else { throw UsageError.noQuota }
+        let end = date([1, 8, 3, 1]) ?? date([1, 5, 1])
+        let length = date([1, 8, 2, 1]).flatMap { start in date([1, 8, 3, 1]).map { $0.timeIntervalSince(start) } }
+        return UsageSnapshot(
+            provider: .grok, plan: plan.flatMap { JSONRead.string($0) },
+            session: LimitWindow(usedFraction: percent / 100, resetsAt: end, length: length.flatMap { $0 > 0 ? $0 : nil }),
+            weekly: nil, fetchedAt: now
+        )
+    }
+
     /// `rate-limits` 응답인지. 한도 수치 키가 있어야 함.
     public static func isRateLimits(_ data: Data) -> Bool {
         guard let root = JSONRead.object(data) else { return false }

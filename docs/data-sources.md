@@ -115,7 +115,9 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 - 토큰 직접 전송 (2026-12-09 추가): grok.com은 `Authorization: Bearer <OAuth 접근 토큰>`을 받음. 쿠키와 WKE가 필요 없고 다시 로그인하지 않아도 됨
   - `GET grok.com/rest/grok/credits` (크레딧 응답과 같은 모양), `POST grok.com/rest/rate-limits` (`grok-3`, `grok-4` 순서)
   - 확인: 틀린 토큰을 보내면 응답이 `No credentials presented [WKE...]`에서 `Invalid bearer token`으로 바뀜 (세 주소 모두, URLSession과 같은 방식의 요청). CodexBar도 같은 토큰을 `grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig`에 보냄
-  - 미확인: 실제 토큰으로 받은 응답
+  - `POST grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig` (gRPC-web, 본문 `00 00 00 00 02 08 00`). 웹 크레딧 다음, 요청 수 한도 앞 순서. 사용률은 protobuf 필드 1.1 (`GrokUsageParser.parseCreditsProto`)
+  - Limits 앱도 Grok CLI OAuth 토큰만 씀 (같은 범위, Safari 로그인, 쿠키 없음. getlimits.app 설명). 그래서 토큰만으로 주간 사용률이 나오는 주소가 있음
+  - 미확인: 실제 토큰으로 받은 응답, Limits가 부르는 정확한 주소
 - 요청 수 한도는 `GrokWebLimits`가 보이지 않는 웹 화면에 쿠키를 넣고 grok.com을 열어 읽음 (최대 12초). 실패하면 다음 순서로 넘어감
   - 화면이 스스로 부르는 `rate-limits` 응답을 가로채고, 없으면 화면 안에서 직접 부름. URLSession은 401(WKE)이라 쓰지 않음
   - 세션이 없으면 grok.com이 `accounts.x.ai/sign-in`으로 넘김. 이때는 바로 그만둠
