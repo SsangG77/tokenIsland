@@ -201,28 +201,48 @@ public enum PerplexityUsageParser {
     }
 }
 
-/// Grok. `POST grok.com/rest/rate-limits`.
-/// 가정한 형식: `{"windowSizeSeconds":7200,"remainingQueries":18,"totalQueries":20}`. 토큰 단위 필드가 오면 그것도 읽음.
+/// Grok. `GET cli-chat-proxy.grok.com/v1/billing?format=credits` (Grok CLI OAuth 토큰).
+/// 형식: `{"config":{"creditUsagePercent":12.5,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"...","end":"..."},
+/// "billingPeriodEnd":"...","onDemandCap":{"val":1000},"onDemandUsed":{"val":250}},"subscriptionTier":"SuperGrok"}`
+/// 형식 출처는 CodexBar 문서와 테스트. 실제 계정 응답으로는 미확인.
 public enum GrokUsageParser {
-    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+    /// `plan`은 `/v1/settings`의 `subscription_tier_display`. 없으면 응답의 `subscriptionTier`를 씀.
+    public static func parseCredits(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
         guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
-        let pairs = [("remainingQueries", "totalQueries"), ("remainingTokens", "totalTokens")]
+        let config = JSONRead.dict(root["config"]) ?? root
+        let period = JSONRead.dict(config["currentPeriod"])
+        let end = JSONRead.isoDate(period?["end"]) ?? JSONRead.isoDate(config["billingPeriodEnd"])
+        let start = JSONRead.isoDate(period?["start"]) ?? JSONRead.isoDate(config["billingPeriodStart"])
+        var length: TimeInterval?
+        if let start, let end, end > start, start <= now { length = end.timeIntervalSince(start) }
+
         var fraction: Double?
-        for (remainingKey, totalKey) in pairs {
-            guard let remaining = JSONRead.number(root[remainingKey]), let total = JSONRead.number(root[totalKey]),
-                  let value = JSONRead.fraction(used: total - remaining, limit: total) else { continue }
-            fraction = value
-            break
+        if let percent = JSONRead.number(config["creditUsagePercent"]) {
+            fraction = min(max(percent / 100, 0), 1)
+        } else if let used = JSONRead.number(JSONRead.dict(config["onDemandUsed"])?["val"]),
+                  let cap = JSONRead.number(JSONRead.dict(config["onDemandCap"])?["val"]) {
+            fraction = JSONRead.fraction(used: used, limit: cap)
         }
-        guard let fraction else { throw UsageError.unexpectedResponse }
-        var reset: Date?
-        if let wait = JSONRead.number(root["waitTimeSeconds"]), wait > 0 { reset = now.addingTimeInterval(wait) }
-        let length = JSONRead.number(root["windowSizeSeconds"])
+        if fraction == nil, let start, let end, start <= now, now < end {
+            // 주기 초반에는 사용률 값이 빠져서 옴. 진행 중인 주기면 0으로 봄.
+            fraction = 0
+        }
+        guard let fraction else {
+            if config["currentPeriod"] != nil || root["config"] != nil { throw UsageError.noQuota }
+            throw UsageError.unexpectedResponse
+        }
+        let tier = plan.flatMap { JSONRead.string($0) }
+            ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
         return UsageSnapshot(
-            provider: .grok, plan: nil,
-            session: LimitWindow(usedFraction: fraction, resetsAt: reset, length: length),
+            provider: .grok, plan: tier,
+            session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
             weekly: nil, fetchedAt: now
         )
+    }
+
+    /// `GET cli-chat-proxy.grok.com/v1/settings` 응답에서 요금제 이름을 읽음.
+    public static func planName(settings data: Data) -> String? {
+        JSONRead.string(JSONRead.object(data)?["subscription_tier_display"])
     }
 }
 

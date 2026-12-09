@@ -30,7 +30,11 @@ enum WebIdentity {
 
 /// 서비스별 사용량 조회. 경로와 형식은 docs/data-sources.md 참고.
 enum ProviderFetcher {
-    static func fetch(_ provider: Provider, credential: ProviderCredential) async throws -> ProviderResult {
+    /// `onCredentialChange`는 조회 중 토큰을 갱신했을 때 새 값을 저장하라고 부름.
+    static func fetch(
+        _ provider: Provider, credential: ProviderCredential,
+        onCredentialChange: @Sendable (ProviderCredential) -> Void = { _ in }
+    ) async throws -> ProviderResult {
         let agent = credential.userAgent ?? WebIdentity.userAgent
         switch provider {
         case .claude:
@@ -69,13 +73,27 @@ enum ProviderFetcher {
             return try parsed(raw) { try PerplexityUsageParser.parseUsage($0) }
 
         case .grok:
-            let body = Data(#"{"requestKind":"DEFAULT","modelName":"grok-4"}"#.utf8)
-            let raw = try await send("https://grok.com/rest/rate-limits", method: "POST", headers: [
-                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "application/json",
-                "Content-Type": "application/json", "Origin": "https://grok.com", "Referer": "https://grok.com/",
-            ], body: body)
-            try rejectHTML(raw)
-            return try parsed(raw) { try GrokUsageParser.parseUsage($0) }
+            var current = credential
+            guard current.token?.isEmpty == false else { throw UsageError.notSignedIn }
+            var didRefresh = false
+            if GrokOAuth.needsRefresh(current) {
+                current = try await GrokOAuth.refresh(current)
+                onCredentialChange(current)
+                didRefresh = true
+            }
+            let raw: Data
+            do {
+                raw = try await grokCredits(current)
+            } catch UsageError.notSignedIn where !didRefresh && current.refreshToken?.isEmpty == false {
+                // 만료 시각보다 먼저 토큰이 끊긴 경우. 한 번만 갱신하고 다시 시도함.
+                current = try await GrokOAuth.refresh(current)
+                onCredentialChange(current)
+                raw = try await grokCredits(current)
+            }
+            // 요금제 이름은 선택 값. 실패해도 사용량은 보여 줌.
+            let settings = try? await send("https://cli-chat-proxy.grok.com/v1/settings", headers: grokHeaders(current), timeout: 5)
+            let plan = settings.flatMap { GrokUsageParser.planName(settings: $0) }
+            return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
 
         case .copilot:
             let raw = try await send("https://github.com/github-copilot/chat/entitlement", headers: [
@@ -123,6 +141,14 @@ enum ProviderFetcher {
         }
     }
 
+    private static func grokHeaders(_ credential: ProviderCredential) -> [String: String] {
+        ["Authorization": "Bearer \(credential.token ?? "")", "x-xai-token-auth": "xai-grok-cli", "Accept": "application/json"]
+    }
+
+    private static func grokCredits(_ credential: ProviderCredential) async throws -> Data {
+        try await send("https://cli-chat-proxy.grok.com/v1/billing?format=credits", headers: grokHeaders(credential))
+    }
+
     private static func parsed(_ raw: Data, _ parse: (Data) throws -> UsageSnapshot) throws -> ProviderResult {
         do {
             return ProviderResult(snapshot: try parse(raw), raw: raw)
@@ -147,13 +173,13 @@ enum ProviderFetcher {
         return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
     }
 
-    private static func send(_ address: String, method: String = "GET", headers: [String: String], body: Data? = nil) async throws -> Data {
+    private static func send(_ address: String, method: String = "GET", headers: [String: String], body: Data? = nil, timeout: TimeInterval = 20) async throws -> Data {
         guard let url = URL(string: address) else { throw UsageError.unexpectedResponse }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
         request.httpShouldHandleCookies = false
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }

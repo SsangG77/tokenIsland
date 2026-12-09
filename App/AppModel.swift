@@ -391,7 +391,9 @@ final class AppModel: ObservableObject {
                 guard let credential = CredentialStore.load(account: account.id) else { continue }
                 group.addTask {
                     do {
-                        let result = try await ProviderFetcher.fetch(account.provider, credential: credential)
+                        let result = try await ProviderFetcher.fetch(account.provider, credential: credential) { updated in
+                            CredentialStore.save(updated, account: account.id)
+                        }
                         return (account: account, result: .success(result))
                     } catch {
                         return (account: account, result: .failure(error))

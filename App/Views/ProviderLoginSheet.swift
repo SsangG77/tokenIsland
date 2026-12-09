@@ -10,7 +10,7 @@ struct LoginTarget: Identifiable {
     var id: String { accountID ?? "new.\(provider.rawValue)" }
 }
 
-/// 서비스 연결 화면. 웹 로그인이면 로그인 뒤 세션 쿠키를 받아 연결하고, API 키 방식이면 키를 입력받음.
+/// 서비스 연결 화면. 웹 로그인이면 로그인 뒤 세션 쿠키를 받아 연결하고, API 키 방식이면 키를 입력받음. Grok은 OAuth 승인으로 토큰을 받음.
 /// 로그인 화면은 매번 빈 세션으로 열려서, 같은 서비스의 다른 계정으로 바로 로그인할 수 있음.
 struct ProviderLoginSheet: View {
     @EnvironmentObject private var model: AppModel
@@ -25,6 +25,7 @@ struct ProviderLoginSheet: View {
     @State private var failureMessage: String?
     @State private var captureRequest = 0
     @State private var isShowingPro = false
+    @State private var oauthAttempt = 0
 
     var body: some View {
         NavigationStack {
@@ -150,6 +151,27 @@ struct ProviderLoginSheet: View {
             APIKeyForm(provider: provider, help: help) { key in
                 connect(ProviderCredential(cookie: nil, token: key, userAgent: nil))
             }
+        case .grokOAuth:
+            VStack(spacing: 0) {
+                Text("Grok 계정(X, Google, 이메일 등)으로 로그인한 뒤 접근을 허용하면 자동으로 연결됨. 받은 토큰은 이 기기 Keychain에만 저장하고 사용량 조회에만 씀. 패스키는 앱 안에서 쓸 수 없음.")
+                    .scaledFont(12, .medium)
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Theme.accent)
+                // 실패하면 새 로그인 요청으로 화면을 다시 엶.
+                GrokOAuthLoginView { result in
+                    switch result {
+                    case .success(let credential): connect(credential)
+                    case .failure(let error):
+                        failureMessage = error.message
+                        oauthAttempt += 1
+                    }
+                }
+                .id(oauthAttempt)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
