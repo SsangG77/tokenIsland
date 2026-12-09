@@ -26,6 +26,14 @@ final class ProviderParsersTests: XCTestCase {
         }
     }
 
+    func testGeminiNewShapeFree() throws {
+        let json = #"[{"data":{"viewer":{"if_can_see_usage_limits":{"rpcs":{"getUsageInfo":{"subscriptionTier":"TIER0","pools":[{"poolType":"GXU_WEEKLY","percentageUsed":0.0,"gxu":{"windowRefreshesAt":"2026-12-10T07:05:32Z"}},{"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.0}]}}}}}}]"#
+        let snapshot = try GeminiUsageParser.parseUsage(Data(json.utf8), now: now)
+        XCTAssertEqual(snapshot.session?.usedPercent, 0)
+        XCTAssertEqual(snapshot.weekly?.usedPercent, 0)
+        XCTAssertNil(snapshot.plan)
+    }
+
     func testPerplexity() throws {
         let json = #"{"balance_cents":880,"renewal_date_ts":1764900000,"total_usage_cents":120,"credit_grants":[{"type":"recurring","amount_cents":1000}]}"#
         let snapshot = try PerplexityUsageParser.parseUsage(Data(json.utf8), now: now)

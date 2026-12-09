@@ -134,8 +134,10 @@ public enum GeminiUsageParser {
         let payloads = results.compactMap { JSONRead.dict(JSONRead.dict($0)?["data"]) }
         guard let payload = payloads.first(where: { $0["viewer"] != nil }) else { throw UsageError.unexpectedResponse }
         guard let viewer = JSONRead.dict(payload["viewer"]) else { throw UsageError.notSignedIn }
-        guard let usage = JSONRead.dict(JSONRead.dict(viewer["rpcs"])?["getUsageInfo"]),
-              let pools = usage["pools"] as? [Any] else { throw UsageError.unexpectedResponse }
+        // 구형은 viewer.rpcs, 신형(2026-12 확인)은 viewer.if_can_see_usage_limits.rpcs 아래에 있음.
+        let usage = JSONRead.dict(JSONRead.dict(viewer["rpcs"])?["getUsageInfo"])
+            ?? JSONRead.dict(JSONRead.dict(JSONRead.dict(viewer["if_can_see_usage_limits"])?["rpcs"])?["getUsageInfo"])
+        guard let usage, let pools = usage["pools"] as? [Any] else { throw UsageError.unexpectedResponse }
 
         func window(_ type: String) -> LimitWindow? {
             guard let pool = pools.compactMap({ JSONRead.dict($0) }).first(where: { JSONRead.string($0["poolType"]) == type }),
