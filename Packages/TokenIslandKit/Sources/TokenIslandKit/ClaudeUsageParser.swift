@@ -16,7 +16,11 @@ public enum ClaudeUsageParser {
         let session = window(root["five_hour"])
         // 전체 주간 한도가 없으면 앱 연동용 주간 한도를 씀.
         let weekly = window(root["seven_day"]) ?? window(root["seven_day_oauth_apps"])
-        guard session != nil || weekly != nil else { throw UsageError.unexpectedResponse }
+        guard session != nil || weekly != nil else {
+            // 한도 항목은 있는데 값이 비어 있으면 한도가 없는 계정(무료 요금제 등)이거나 한도를 안 쓰는 조직임.
+            let hasLimitKeys = root.keys.contains { $0 == "five_hour" || $0.hasPrefix("seven_day") }
+            throw hasLimitKeys ? UsageError.noQuota : UsageError.unexpectedResponse
+        }
 
         let scopedModel = modelWindow(root)
 
@@ -76,6 +80,13 @@ public enum ClaudeUsageParser {
 
     /// `/api/organizations` 응답에서 사용할 조직을 고름. 대화 기능이 있는 조직을 먼저 고름.
     public static func pickOrganization(_ data: Data) throws -> (id: String, plan: String?) {
+        guard let first = try organizations(data).first else { throw UsageError.unexpectedResponse }
+        return first
+    }
+
+    /// `/api/organizations` 응답의 조직을 조회해 볼 순서로 돌려줌.
+    /// 구독(Max, Pro)이 있는 대화 조직, 그 밖의 대화 조직, 나머지 순서. 한 계정에 조직이 여러 개일 수 있음.
+    public static func organizations(_ data: Data) throws -> [(id: String, plan: String?)] {
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
             throw UsageError.unexpectedResponse
         }
@@ -83,10 +94,17 @@ public enum ClaudeUsageParser {
             guard let id = org["uuid"] as? String, !id.isEmpty else { return nil }
             return (id, org["capabilities"] as? [String] ?? [])
         }
-        guard let chosen = candidates.first(where: { $0.capabilities.contains("chat") }) ?? candidates.first else {
-            throw UsageError.unexpectedResponse
+        guard !candidates.isEmpty else { throw UsageError.unexpectedResponse }
+        func rank(_ capabilities: [String]) -> Int {
+            guard capabilities.contains("chat") else { return 2 }
+            return plan(from: capabilities) == nil ? 1 : 0
         }
-        return (chosen.id, plan(from: chosen.capabilities))
+        // 같은 순위 안에서는 응답 순서를 지킴.
+        let ordered = candidates.enumerated().sorted {
+            let (a, b) = (rank($0.element.capabilities), rank($1.element.capabilities))
+            return a != b ? a < b : $0.offset < $1.offset
+        }
+        return ordered.map { ($0.element.id, plan(from: $0.element.capabilities)) }
     }
 
     /// 플랜 이름 추정. 값 목록은 확인되지 않았고, 모르면 nil.

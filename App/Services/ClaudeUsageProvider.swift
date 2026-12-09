@@ -20,12 +20,32 @@ struct ClaudeUsageProvider: UsageProvider {
     }
 
     func fetch() async throws -> Result {
-        let organization = try ClaudeUsageParser.pickOrganization(try await get("/api/organizations"))
-        let raw = try await get("/api/organizations/\(organization.id)/usage")
-        var snapshot = try ClaudeUsageParser.parseUsage(raw)
-        snapshot.plan = organization.plan
-        return Result(snapshot: snapshot, rawUsage: raw)
+        let organizations = try ClaudeUsageParser.organizations(try await get("/api/organizations"))
+        // 한 계정에 조직이 여러 개면(개인 + 팀 등) 한도 값이 있는 조직을 찾을 때까지 차례로 조회함.
+        var firstError: Error?
+        var hasEmptyQuota = false
+        for organization in organizations.prefix(Self.maxOrganizations) {
+            do {
+                let raw = try await get("/api/organizations/\(organization.id)/usage")
+                var snapshot = try ClaudeUsageParser.parseUsage(raw)
+                snapshot.plan = organization.plan
+                return Result(snapshot: snapshot, rawUsage: raw)
+            } catch UsageError.notSignedIn {
+                throw UsageError.notSignedIn
+            } catch UsageError.noQuota {
+                hasEmptyQuota = true
+            } catch let error as UsageError {
+                // 이 조직은 사용량을 볼 수 없음. 다음 조직을 봄.
+                if firstError == nil { firstError = error }
+            }
+        }
+        // 응답은 정상인데 한도 값이 없었으면 그 사유를 먼저 알림.
+        if hasEmptyQuota { throw UsageError.noQuota }
+        throw firstError ?? UsageError.unexpectedResponse
     }
+
+    /// 한 번에 조회해 볼 조직 수.
+    private static let maxOrganizations = 4
 
     /// 쿠키 값으로 쓸 수 있는 문자열인지 확인. 헤더에 다른 값이 끼어드는 것을 막음.
     static func sanitize(_ value: String) -> String? {

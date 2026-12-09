@@ -45,6 +45,27 @@ final class ClaudeUsageParserTests: XCTestCase {
         XCTAssertNil(org.plan)
     }
 
+    func testEmptyLimitsThrowsNoQuota() {
+        let json = #"{"five_hour": null, "seven_day": null, "seven_day_opus": null}"#
+        XCTAssertThrowsError(try ClaudeUsageParser.parseUsage(Data(json.utf8))) { error in
+            XCTAssertEqual(error as? UsageError, .noQuota)
+        }
+        XCTAssertThrowsError(try ClaudeUsageParser.parseUsage(Data(#"{"error": "nope"}"#.utf8))) { error in
+            XCTAssertEqual(error as? UsageError, .unexpectedResponse)
+        }
+    }
+
+    func testOrdersOrganizationsSubscriptionFirst() throws {
+        let json = """
+        [{"uuid": "api-org", "capabilities": ["api"]},
+         {"uuid": "team-org", "capabilities": ["chat", "raven"]},
+         {"uuid": "personal", "capabilities": ["chat", "claude_pro"]}]
+        """
+        let orgs = try ClaudeUsageParser.organizations(Data(json.utf8))
+        XCTAssertEqual(orgs.map(\.id), ["personal", "team-org", "api-org"])
+        XCTAssertEqual(orgs.first?.plan, "Pro")
+    }
+
     func testEmptyOrganizationsThrows() {
         XCTAssertThrowsError(try ClaudeUsageParser.pickOrganization(Data("[]".utf8)))
     }
