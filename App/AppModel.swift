@@ -12,6 +12,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var isRefreshing = false
     /// 계정별 마지막 조회 오류. 키는 계정 ID.
     @Published private(set) var errors: [String: String] = [:]
+    /// 로그인은 됐지만 서비스가 한도 값을 주지 않는 계정. 무료 요금제 등. 오류가 아니라 안내로 보여 줌.
+    @Published private(set) var noQuotaAccounts: Set<String> = []
     @Published private(set) var isLiveActivityRunning = LiveActivityController.isRunning
     /// 개발자 모드. TestFlight 빌드에서만 켤 수 있고, 켜면 유료 기능을 모두 씀.
     @Published private(set) var isDeveloperMode: Bool
@@ -429,12 +431,21 @@ final class AppModel: ObservableObject {
             snapshot.accountName = accounts.shortName(account)
             store.save(snapshot)
             errors[account.id] = nil
+            noQuotaAccounts.remove(account.id)
             notifyIfNeeded(previous: previous, current: snapshot, account: account)
         case .failure(let error):
+            let reason = ((error as? FetchFailure)?.underlying ?? error) as? UsageError
+            if reason == .noQuota {
+                // 한도를 주지 않는 계정은 빨간 오류 대신 설정 줄에 안내만 둠.
+                noQuotaAccounts.insert(account.id)
+                errors[account.id] = nil
+                return
+            }
+            noQuotaAccounts.remove(account.id)
             if let failure = error as? FetchFailure {
                 var text = Self.message(for: failure.underlying, name: label)
                 // 응답 형식 문제는 응답의 키 이름을 붙여서 원인을 좁힐 수 있게 함. 값은 넣지 않음.
-                if failure.underlying as? UsageError == .unexpectedResponse || failure.underlying as? UsageError == .noQuota {
+                if reason == .unexpectedResponse {
                     text += " (응답: \(ClaudeUsageParser.shape(failure.raw)))"
                 }
                 errors[account.id] = text
@@ -480,6 +491,7 @@ final class AppModel: ObservableObject {
         UsageNotifications.setLastForecastReset(nil, account: account.id)
         accounts.removeAll { $0.id == account.id }
         errors[account.id] = nil
+        noQuotaAccounts.remove(account.id)
         pushAccounts(removed: [account.id])
         // 아일랜드가 이 계정을 가리키고 있었으면 그 서비스의 첫 계정으로 돌림.
         var config = islandConfig

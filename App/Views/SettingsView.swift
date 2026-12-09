@@ -195,12 +195,13 @@ struct SettingsView: View {
 
     private func status(_ account: Account) -> String {
         if model.errors[account.id] != nil { return "연결됨, 조회 실패" }
+        if model.noQuotaAccounts.contains(account.id) { return "연결됨, 서비스가 한도를 제공하지 않음 (무료 요금제 등)" }
         if let plan = model.snapshot(account: account)?.plan { return "연결됨, \(plan)" }
         return "연결됨"
     }
 
     private func statusColor(_ account: Account) -> Color {
-        model.errors[account.id] == nil ? Theme.good : Theme.warn
+        model.errors[account.id] == nil && !model.noQuotaAccounts.contains(account.id) ? Theme.good : Theme.warn
     }
 
     private var alertSummary: String {
