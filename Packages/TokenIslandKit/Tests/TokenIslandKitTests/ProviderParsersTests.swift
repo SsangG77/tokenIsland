@@ -52,6 +52,31 @@ final class ProviderParsersTests: XCTestCase {
         XCTAssertEqual(snapshot.title(.session), "주간 한도")
     }
 
+    func testGrokRateLimits() throws {
+        let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
+        // 무료 계정: 요청 수 한도. 10개 중 8개 남음.
+        let queries = #"{"windowSizeSeconds":7200,"remainingQueries":8,"totalQueries":10}"#
+        let snapshot = try GrokUsageParser.parseRateLimits(Data(queries.utf8), now: at)
+        XCTAssertEqual(snapshot.session?.usedFraction ?? -1, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(snapshot.length(.session), 7200)
+        XCTAssertEqual(snapshot.title(.session), "2시간 한도")
+        XCTAssertNil(snapshot.session?.resetsAt)
+        XCTAssertEqual(snapshot.plan, "Free")
+        // 다 쓰면 기다릴 시간이 옴.
+        let spent = #"{"windowSizeSeconds":7200,"remainingQueries":0,"totalQueries":10,"waitTimeSeconds":1200}"#
+        let empty = try GrokUsageParser.parseRateLimits(Data(spent.utf8), plan: "Free", now: at)
+        XCTAssertEqual(empty.session?.usedFraction, 1)
+        XCTAssertEqual(empty.session?.resetsAt, at.addingTimeInterval(1200))
+        // 토큰 수치가 있으면 그 값을 먼저 씀.
+        let tokens = #"{"windowSizeSeconds":72000,"remainingQueries":20,"totalQueries":20,"remainingTokens":60,"totalTokens":80}"#
+        XCTAssertEqual(try GrokUsageParser.parseRateLimits(Data(tokens.utf8), now: at).session?.usedFraction ?? -1, 0.25, accuracy: 0.0001)
+        // 한도 수치가 없으면 한도 미제공, 다른 모양이면 형식 오류.
+        XCTAssertThrowsError(try GrokUsageParser.parseRateLimits(Data(#"{"windowSizeSeconds":7200}"#.utf8), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+        XCTAssertThrowsError(try GrokUsageParser.parseRateLimits(Data(#"{"code":16,"message":"No credentials presented."}"#.utf8), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
+        XCTAssertTrue(GrokUsageParser.isRateLimits(Data(queries.utf8)))
+        XCTAssertFalse(GrokUsageParser.isRateLimits(Data(#"{"code":16}"#.utf8)))
+    }
+
     func testGrokCreditsFallbacks() throws {
         let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
         // 사용률이 없으면 추가 사용량 비율을 씀.

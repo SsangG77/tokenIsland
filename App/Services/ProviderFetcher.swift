@@ -96,11 +96,18 @@ enum ProviderFetcher {
             do {
                 return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }
             } catch let failure as FetchFailure where (failure.underlying as? UsageError) == .noQuota {
-                // 크레딧 형식에 사용률이 없으면 예전 결제 응답을 시도함. 그것도 없으면 진행 중인 주기를 0%로 봄.
+                // 크레딧 형식에 사용률이 없으면 예전 결제 응답을 시도함.
                 if let legacy = try? await send("https://cli-chat-proxy.grok.com/v1/billing", headers: grokHeaders(current)),
                    let result = try? parsed(legacy, { try GrokUsageParser.parseLegacy($0, plan: plan) }) {
                     return result
                 }
+                // 무료 계정은 로그인 때 받은 grok.com 세션이 있으면 요청 수 한도를 읽음. 실패해도 아래로 넘어감.
+                if let cookie = current.cookie.flatMap(CookieHeader.clean),
+                   let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: current.userAgent),
+                   let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                    return result
+                }
+                // 그것도 없으면 진행 중인 주기를 0%로 봄.
                 return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
             }
 

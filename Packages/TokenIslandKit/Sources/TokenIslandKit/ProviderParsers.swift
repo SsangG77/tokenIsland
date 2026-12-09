@@ -292,6 +292,41 @@ public enum GrokUsageParser {
         )
     }
 
+    /// 무료 계정의 요청 수 한도. `POST grok.com/rest/rate-limits` (grok.com 웹 세션).
+    /// 형식: `{"windowSizeSeconds":7200,"remainingQueries":8,"totalQueries":10,"waitTimeSeconds":1200}`
+    /// 토큰 방식 모델은 `remainingTokens`, `totalTokens`도 줌. 있으면 그 값을 먼저 씀.
+    /// 형식 출처는 공개된 브라우저 확장들. 실제 계정 응답으로는 미확인.
+    public static func parseRateLimits(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        func used(_ remainingKey: String, _ totalKey: String) -> Double? {
+            guard let total = JSONRead.number(root[totalKey]), total > 0,
+                  let remaining = JSONRead.number(root[remainingKey]) else { return nil }
+            return JSONRead.fraction(used: min(max(total - remaining, 0), total), limit: total)
+        }
+        func positive(_ key: String) -> Double? {
+            JSONRead.number(root[key]).flatMap { $0 > 0 ? $0 : nil }
+        }
+        guard let fraction = used("remainingTokens", "totalTokens") ?? used("remainingQueries", "totalQueries") else {
+            throw root["windowSizeSeconds"] != nil ? UsageError.noQuota : UsageError.unexpectedResponse
+        }
+        return UsageSnapshot(
+            provider: .grok, plan: plan.flatMap { JSONRead.string($0) } ?? "Free",
+            // 리셋 시각은 한도를 다 썼을 때만 옴 (`waitTimeSeconds`).
+            session: LimitWindow(
+                usedFraction: fraction,
+                resetsAt: positive("waitTimeSeconds").map { now.addingTimeInterval($0) },
+                length: positive("windowSizeSeconds")
+            ),
+            weekly: nil, fetchedAt: now
+        )
+    }
+
+    /// `rate-limits` 응답인지. 한도 수치 키가 있어야 함.
+    public static func isRateLimits(_ data: Data) -> Bool {
+        guard let root = JSONRead.object(data) else { return false }
+        return root["totalQueries"] != nil || root["totalTokens"] != nil
+    }
+
     /// `GET cli-chat-proxy.grok.com/v1/settings` 응답에서 요금제 이름을 읽음.
     public static func planName(settings data: Data) -> String? {
         JSONRead.string(JSONRead.object(data)?["subscription_tier_display"])
