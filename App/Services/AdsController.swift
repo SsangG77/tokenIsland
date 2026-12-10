@@ -4,11 +4,15 @@ import GoogleMobileAds
 import SwiftUI
 import UserMessagingPlatform
 
-/// AdMob 값. 지금은 Google이 공개한 테스트 ID임.
-/// 출시 전에 AdMob 계정의 실제 ID로 바꿈 (앱 ID는 Info.plist의 GADApplicationIdentifier, project.yml도 같이).
+/// AdMob 값. 앱 ID는 Info.plist의 GADApplicationIdentifier에 있음 (project.yml도 같이).
 enum AdsConfig {
-    /// 배너 광고 단위 ID. (테스트용)
+    /// 배너 광고 단위 ID. 개발 빌드는 Google 공개 테스트 단위, 배포 빌드는 실제 단위 ("Free Banner").
+    /// 실제 광고를 개발 중에 누르면 계정이 정지될 수 있어 나눔.
+    #if DEBUG
     static let bannerUnitID = "ca-app-pub-3940256099942544/2435281174"
+    #else
+    static let bannerUnitID = "ca-app-pub-3545555975398754/6712403414"
+    #endif
 }
 
 /// 무료 사용자에게 보여 줄 광고 준비. 동의(UMP), 추적 허용(ATT) 요청, SDK 시작 순서로 한 번만 함.
