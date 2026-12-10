@@ -13,7 +13,7 @@
 
 ## TestFlight에 올리는 순서
 
-1. `project.yml`, `project.pbxproj`의 `MARKETING_VERSION` 세 번째 자리를 1 올림 (예: 0.3.0 → 0.3.1)
+1. `MARKETING_VERSION`은 그대로 둠. 상진이 버전을 올리라고 말한 경우에만 `project.yml`, `project.pbxproj`에서 지시한 숫자로 바꿈
 2. `develop`에 커밋하고 푸시함
 3. `testflight`에서 `git merge --no-ff develop`로 머지 커밋을 만듦
 4. `testflight`를 푸시함
@@ -40,5 +40,6 @@
 
 ## 버전 번호
 
-- TestFlight에 올릴 때마다 세 번째 자리만 올림 (0.3.0 → 0.3.1 → 0.3.2)
-- 첫 번째, 두 번째 자리는 상진이 지시할 때만 올림
+- 앱 버전(`MARKETING_VERSION`)은 상진이 올리라고 말할 때만 바꿈 (2026-12-10). TestFlight에 올린다는 이유로 자동으로 올리지 않음
+- 같은 버전으로 다시 올려도 Xcode Cloud가 빌드 번호를 올리므로 새 빌드로 올라감
+- 올리라는 지시에 숫자가 없으면 세 번째 자리만 1 올림. 첫 번째, 두 번째 자리는 상진이 숫자를 말할 때만 올림

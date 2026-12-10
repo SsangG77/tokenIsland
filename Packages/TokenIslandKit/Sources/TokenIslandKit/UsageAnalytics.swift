@@ -33,6 +33,12 @@ public struct UsageInsights: Hashable, Sendable {
     public var activeDays: Int
 }
 
+/// 차트 x축 눈금 간격.
+public enum AxisStep: Hashable, Sendable {
+    case hours(Int)
+    case days(Int)
+}
+
 /// 사용 기록 계산. 분석 화면의 재료.
 public enum UsageAnalytics {
     /// 초기화로 보는 사용률 하락 폭.
@@ -76,6 +82,35 @@ public enum UsageAnalytics {
                 }
             }
             previous = sample
+        }
+        return result
+    }
+
+    /// 구간 안의 x축 눈금 시각. 끝 날짜 0시를 기준으로 간격만큼 떨어진 정각만 고름.
+    /// 예: 4시간 간격이면 0, 4, 8, 12, 16, 20시. 1일 간격이면 날마다 0시.
+    public static func ticks(from start: Date, to end: Date, step: AxisStep, calendar: Calendar = .current) -> [Date] {
+        guard end > start else { return [] }
+        let component: Calendar.Component
+        let count: Int
+        switch step {
+        case .hours(let hours):
+            component = .hour
+            count = max(1, hours)
+        case .days(let days):
+            component = .day
+            count = max(1, days)
+        }
+        let anchor = calendar.startOfDay(for: end)
+        var result: [Date] = []
+        var offset = 0
+        while let tick = calendar.date(byAdding: component, value: offset, to: anchor), tick <= end {
+            if tick >= start { result.append(tick) }
+            offset += count
+        }
+        offset = -count
+        while let tick = calendar.date(byAdding: component, value: offset, to: anchor), tick >= start {
+            result.insert(tick, at: 0)
+            offset -= count
         }
         return result
     }

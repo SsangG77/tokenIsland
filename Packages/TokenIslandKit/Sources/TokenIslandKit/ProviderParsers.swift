@@ -134,8 +134,10 @@ public enum GeminiUsageParser {
         let payloads = results.compactMap { JSONRead.dict(JSONRead.dict($0)?["data"]) }
         guard let payload = payloads.first(where: { $0["viewer"] != nil }) else { throw UsageError.unexpectedResponse }
         guard let viewer = JSONRead.dict(payload["viewer"]) else { throw UsageError.notSignedIn }
-        guard let usage = JSONRead.dict(JSONRead.dict(viewer["rpcs"])?["getUsageInfo"]),
-              let pools = usage["pools"] as? [Any] else { throw UsageError.unexpectedResponse }
+        // 구형은 viewer.rpcs, 신형(2026-12 확인)은 viewer.if_can_see_usage_limits.rpcs 아래에 있음.
+        let usage = JSONRead.dict(JSONRead.dict(viewer["rpcs"])?["getUsageInfo"])
+            ?? JSONRead.dict(JSONRead.dict(JSONRead.dict(viewer["if_can_see_usage_limits"])?["rpcs"])?["getUsageInfo"])
+        guard let usage, let pools = usage["pools"] as? [Any] else { throw UsageError.unexpectedResponse }
 
         func window(_ type: String) -> LimitWindow? {
             guard let pool = pools.compactMap({ JSONRead.dict($0) }).first(where: { JSONRead.string($0["poolType"]) == type }),
@@ -201,28 +203,203 @@ public enum PerplexityUsageParser {
     }
 }
 
-/// Grok. `POST grok.com/rest/rate-limits`.
-/// 가정한 형식: `{"windowSizeSeconds":7200,"remainingQueries":18,"totalQueries":20}`. 토큰 단위 필드가 오면 그것도 읽음.
+/// Grok. `GET cli-chat-proxy.grok.com/v1/billing?format=credits` (Grok CLI OAuth 토큰).
+/// 형식: `{"config":{"creditUsagePercent":12.5,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"...","end":"..."},
+/// "billingPeriodEnd":"...","onDemandCap":{"val":1000},"onDemandUsed":{"val":250}},"subscriptionTier":"SuperGrok"}`
+/// 형식 출처는 CodexBar 문서와 테스트. 실제 계정 응답으로는 미확인.
 public enum GrokUsageParser {
-    public static func parseUsage(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+    /// `plan`은 `/v1/settings`의 `subscription_tier_display`. 없으면 응답의 `subscriptionTier`를 씀.
+    public static func parseCredits(_ data: Data, plan: String? = nil, now: Date = Date(), zeroWhenMissing: Bool = true) throws -> UsageSnapshot {
         guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
-        let pairs = [("remainingQueries", "totalQueries"), ("remainingTokens", "totalTokens")]
+        let config = JSONRead.dict(root["config"]) ?? root
+        let period = JSONRead.dict(config["currentPeriod"])
+        let end = JSONRead.isoDate(period?["end"]) ?? JSONRead.isoDate(config["billingPeriodEnd"])
+        let start = JSONRead.isoDate(period?["start"]) ?? JSONRead.isoDate(config["billingPeriodStart"])
+        var length: TimeInterval?
+        if let start, let end, end > start, start <= now { length = end.timeIntervalSince(start) }
+
         var fraction: Double?
-        for (remainingKey, totalKey) in pairs {
-            guard let remaining = JSONRead.number(root[remainingKey]), let total = JSONRead.number(root[totalKey]),
-                  let value = JSONRead.fraction(used: total - remaining, limit: total) else { continue }
-            fraction = value
-            break
+        if let percent = JSONRead.number(config["creditUsagePercent"]) {
+            fraction = min(max(percent / 100, 0), 1)
+        } else if let used = JSONRead.number(JSONRead.dict(config["onDemandUsed"])?["val"]),
+                  let cap = JSONRead.number(JSONRead.dict(config["onDemandCap"])?["val"]) {
+            fraction = JSONRead.fraction(used: used, limit: cap)
         }
-        guard let fraction else { throw UsageError.unexpectedResponse }
-        var reset: Date?
-        if let wait = JSONRead.number(root["waitTimeSeconds"]), wait > 0 { reset = now.addingTimeInterval(wait) }
-        let length = JSONRead.number(root["windowSizeSeconds"])
+        if fraction == nil, let products = config["productUsage"] as? [[String: Any]] {
+            // 사용률 합계 값이 없고 제품별 사용률만 오는 경우 (GrokChat, GrokBuild 등)는 합산함.
+            let shares = products.compactMap { JSONRead.number($0["usagePercent"]) }
+            if !shares.isEmpty { fraction = min(max(shares.reduce(0, +) / 100, 0), 1) }
+        }
+        if fraction == nil, let found = percentValue(in: root) { fraction = min(max(found / 100, 0), 1) }
+        let tier = plan.flatMap { JSONRead.string($0) }
+            ?? JSONRead.string(root["subscriptionTier"]) ?? JSONRead.string(config["subscriptionTier"])
+        if fraction == nil, zeroWhenMissing, let start, let end, start <= now, now < end {
+            // xAI 응답은 값이 0이면 필드를 생략함(protobuf JSON). 진행 중인 주기에 사용률이 없으면 0%로 봄.
+            // 무료 계정도 같은 응답을 받으므로 Limits 앱처럼 0%와 초기화 시각을 보여 줌.
+            fraction = 0
+        }
+        guard let fraction else {
+            if config["currentPeriod"] != nil || root["config"] != nil { throw UsageError.noQuota }
+            throw UsageError.unexpectedResponse
+        }
         return UsageSnapshot(
-            provider: .grok, plan: nil,
-            session: LimitWindow(usedFraction: fraction, resetsAt: reset, length: length),
+            provider: .grok, plan: tier,
+            session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
             weekly: nil, fetchedAt: now
         )
+    }
+
+    /// 응답 어딘가에 있는 사용률 값. 이름에 percent가 들어 있고 remaining, left가 없는 숫자 중 가장 큰 값(0~100).
+    /// 이름에 remaining이 들어 있으면 100에서 뺌.
+    static func percentValue(in value: Any, depth: Int = 0) -> Double? {
+        guard depth < 6 else { return nil }
+        var best: Double?
+        func consider(_ v: Double) { best = max(best ?? v, v) }
+        if let dict = value as? [String: Any] {
+            for (key, item) in dict {
+                let name = key.lowercased()
+                if name.contains("percent"), let n = JSONRead.number(item), (0...100).contains(n) {
+                    consider(name.contains("remaining") || name.contains("left") ? 100 - n : n)
+                } else if item is [String: Any] || item is [Any], let nested = percentValue(in: item, depth: depth + 1) {
+                    consider(nested)
+                }
+            }
+        } else if let array = value as? [Any] {
+            for item in array { if let nested = percentValue(in: item, depth: depth + 1) { consider(nested) } }
+        }
+        return best
+    }
+
+    /// 예전 결제 응답(`GET /v1/billing`): `{"monthlyLimit":..,"usage":{"totalUsed":..},"billingCycle":{"start":..,"end":..}}`.
+    /// 값은 CodexBar 문서 기준. 한도와 사용량이 모두 있어야 읽음.
+    public static func parseLegacy(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        let usage = JSONRead.dict(root["usage"])
+        let cycle = JSONRead.dict(root["billingCycle"])
+        let limitDict = JSONRead.dict(root["monthlyLimit"])
+        let limit = JSONRead.number(root["monthlyLimit"]) ?? JSONRead.number(limitDict?["val"])
+        let usedDict = JSONRead.dict(usage?["totalUsed"])
+        let used = JSONRead.number(usage?["totalUsed"]) ?? JSONRead.number(usedDict?["val"])
+        guard let used, let limit, let fraction = JSONRead.fraction(used: used, limit: limit) else { throw UsageError.noQuota }
+        let end = JSONRead.isoDate(cycle?["end"])
+        let start = JSONRead.isoDate(cycle?["start"])
+        var length: TimeInterval?
+        if let start, let end, end > start, start <= now { length = end.timeIntervalSince(start) }
+        return UsageSnapshot(
+            provider: .grok, plan: plan.flatMap { JSONRead.string($0) },
+            session: LimitWindow(usedFraction: fraction, resetsAt: end, length: length),
+            weekly: nil, fetchedAt: now
+        )
+    }
+
+    /// 무료 계정의 요청 수 한도. `POST grok.com/rest/rate-limits` (grok.com 웹 세션).
+    /// 형식: `{"windowSizeSeconds":7200,"remainingQueries":8,"totalQueries":10,"waitTimeSeconds":1200}`
+    /// 토큰 방식 모델은 `remainingTokens`, `totalTokens`도 줌. 있으면 그 값을 먼저 씀.
+    /// 형식 출처는 공개된 브라우저 확장들. 실제 계정 응답으로는 미확인.
+    public static func parseRateLimits(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+        guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
+        func used(_ remainingKey: String, _ totalKey: String) -> Double? {
+            guard let total = JSONRead.number(root[totalKey]), total > 0,
+                  let remaining = JSONRead.number(root[remainingKey]) else { return nil }
+            return JSONRead.fraction(used: min(max(total - remaining, 0), total), limit: total)
+        }
+        func positive(_ key: String) -> Double? {
+            JSONRead.number(root[key]).flatMap { $0 > 0 ? $0 : nil }
+        }
+        guard let fraction = used("remainingTokens", "totalTokens") ?? used("remainingQueries", "totalQueries") else {
+            throw root["windowSizeSeconds"] != nil ? UsageError.noQuota : UsageError.unexpectedResponse
+        }
+        return UsageSnapshot(
+            provider: .grok, plan: plan.flatMap { JSONRead.string($0) } ?? "Free",
+            // 리셋 시각은 한도를 다 썼을 때만 옴 (`waitTimeSeconds`).
+            session: LimitWindow(
+                usedFraction: fraction,
+                resetsAt: positive("waitTimeSeconds").map { now.addingTimeInterval($0) },
+                length: positive("windowSizeSeconds")
+            ),
+            weekly: nil, fetchedAt: now
+        )
+    }
+
+    /// `POST grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig` 응답 (gRPC-web 틀 + protobuf).
+    /// 사용률(0~100 float)은 필드 1.1, 주기 시작과 끝(초)은 1.8.2.1, 1.8.3.1, 예전 리셋 시각은 1.5.1. 필드 번호는 CodexBar 기준.
+    public static func parseCreditsProto(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
+        var bytes = [UInt8](data)
+        // 틀: 표시 1바이트(0) + 길이 4바이트. protobuf는 0으로 시작하지 않으므로 틀 없는 응답과 구분됨.
+        if bytes.count >= 5, bytes[0] == 0 {
+            let length = bytes[1...4].reduce(0) { $0 << 8 | Int($1) }
+            guard 5 + length <= bytes.count else { throw UsageError.unexpectedResponse }
+            bytes = Array(bytes[5..<(5 + length)])
+        }
+        guard !bytes.isEmpty else { throw UsageError.unexpectedResponse }
+        var percent: Double?
+        var numbers: [[UInt64]: Double] = [:]
+        let messages: Set<[UInt64]> = [[1], [1, 5], [1, 8], [1, 8, 2], [1, 8, 3]]
+        func walk(_ part: ArraySlice<UInt8>, _ path: [UInt64]) -> Bool {
+            var index = part.startIndex
+            func varint() -> UInt64? {
+                var value: UInt64 = 0
+                var shift: UInt64 = 0
+                while index < part.endIndex, shift < 64 {
+                    let byte = part[index]
+                    index += 1
+                    value |= UInt64(byte & 0x7f) << shift
+                    if byte & 0x80 == 0 { return value }
+                    shift += 7
+                }
+                return nil
+            }
+            while index < part.endIndex {
+                guard let key = varint(), key >> 3 > 0 else { return false }
+                let field = path + [key >> 3]
+                switch key & 7 {
+                case 0:
+                    guard let value = varint() else { return false }
+                    numbers[field] = Double(value)
+                case 1:
+                    guard part.endIndex - index >= 8 else { return false }
+                    index += 8
+                case 2:
+                    guard let count = varint(), count <= UInt64(part.endIndex - index) else { return false }
+                    let end = index + Int(count)
+                    if messages.contains(field), !walk(part[index..<end], field) { return false }
+                    index = end
+                case 5:
+                    guard part.endIndex - index >= 4 else { return false }
+                    if field == [1, 1] {
+                        let raw = part[index..<(index + 4)].reversed().reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+                        percent = Double(Float(bitPattern: raw))
+                    }
+                    index += 4
+                default:
+                    return false
+                }
+            }
+            return true
+        }
+        guard walk(bytes[...], []) else { throw UsageError.unexpectedResponse }
+        func date(_ path: [UInt64]) -> Date? {
+            numbers[path].flatMap { (1_700_000_000...2_100_000_000).contains($0) ? Date(timeIntervalSince1970: $0) : nil }
+        }
+        guard let percent, percent.isFinite, (0...100).contains(percent) else { throw UsageError.noQuota }
+        let end = date([1, 8, 3, 1]) ?? date([1, 5, 1])
+        let length = date([1, 8, 2, 1]).flatMap { start in date([1, 8, 3, 1]).map { $0.timeIntervalSince(start) } }
+        return UsageSnapshot(
+            provider: .grok, plan: plan.flatMap { JSONRead.string($0) },
+            session: LimitWindow(usedFraction: percent / 100, resetsAt: end, length: length.flatMap { $0 > 0 ? $0 : nil }),
+            weekly: nil, fetchedAt: now
+        )
+    }
+
+    /// `rate-limits` 응답인지. 한도 수치 키가 있어야 함.
+    public static func isRateLimits(_ data: Data) -> Bool {
+        guard let root = JSONRead.object(data) else { return false }
+        return root["totalQueries"] != nil || root["totalTokens"] != nil
+    }
+
+    /// `GET cli-chat-proxy.grok.com/v1/settings` 응답에서 요금제 이름을 읽음.
+    public static func planName(settings data: Data) -> String? {
+        JSONRead.string(JSONRead.object(data)?["subscription_tier_display"])
     }
 }
 

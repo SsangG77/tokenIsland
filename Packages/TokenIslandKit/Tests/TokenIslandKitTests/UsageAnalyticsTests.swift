@@ -34,6 +34,38 @@ final class UsageAnalyticsTests: XCTestCase {
         XCTAssertTrue(history.allSatisfy { ($0.session ?? 0) >= 0 && ($0.session ?? 0) <= 1 })
     }
 
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func date(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        utc.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    func testTicksEveryFourHoursInHalfDay() {
+        let end = date(10, 18, 30)
+        let ticks = UsageAnalytics.ticks(from: end.addingTimeInterval(-12 * 3600), to: end, step: .hours(4), calendar: utc)
+        XCTAssertEqual(ticks, [date(10, 8), date(10, 12), date(10, 16)])
+    }
+
+    func testTicksEverySixHoursAcrossMidnight() {
+        let end = date(10, 2)
+        let ticks = UsageAnalytics.ticks(from: end.addingTimeInterval(-24 * 3600), to: end, step: .hours(6), calendar: utc)
+        XCTAssertEqual(ticks, [date(9, 6), date(9, 12), date(9, 18), date(10, 0)])
+    }
+
+    func testTicksDailyForThreeAndSevenDays() {
+        let end = date(10, 18, 30)
+        let three = UsageAnalytics.ticks(from: end.addingTimeInterval(-3 * 86_400), to: end, step: .days(1), calendar: utc)
+        XCTAssertEqual(three, [date(8, 0), date(9, 0), date(10, 0)])
+        let seven = UsageAnalytics.ticks(from: end.addingTimeInterval(-7 * 86_400), to: end, step: .days(1), calendar: utc)
+        XCTAssertEqual(seven.count, 7)
+        XCTAssertEqual(seven.first, date(4, 0))
+        XCTAssertEqual(seven.last, date(10, 0))
+    }
+
     func testProjectedFraction() {
         let window = LimitWindow(usedFraction: 0.5, resetsAt: start.addingTimeInterval(2.5 * 3600))
         let projected = Forecast.projectedFraction(window: window, windowLength: 5 * 3600, now: start)
