@@ -30,7 +30,11 @@ enum WebIdentity {
 
 /// 서비스별 사용량 조회. 경로와 형식은 docs/data-sources.md 참고.
 enum ProviderFetcher {
-    static func fetch(_ provider: Provider, credential: ProviderCredential) async throws -> ProviderResult {
+    /// `onCredentialChange`는 조회 중 토큰을 갱신했을 때 새 값을 저장하라고 부름.
+    static func fetch(
+        _ provider: Provider, credential: ProviderCredential,
+        onCredentialChange: @Sendable (ProviderCredential) -> Void = { _ in }
+    ) async throws -> ProviderResult {
         let agent = credential.userAgent ?? WebIdentity.userAgent
         switch provider {
         case .claude:
@@ -50,8 +54,8 @@ enum ProviderFetcher {
             return try parsed(raw) { try ChatGPTUsageParser.parseUsage($0) }
 
         case .gemini:
-            let signature = "2/dWbCvkVB0X16r9NPnxifeOAAqdCqMf0xeWvau9yPy7g="
-            let variables = #"{"g1Request":{"entrypoints":["GEMINI_USAGE_SETTINGS_UPGRADE_BANNER"]},"workspaceRequest":{"recommendationsForSurfaceRequests":[]}}"#
+            let signature = "2/5lDNmBrHIZkSoin7wYb4bP/STTnKMgWgTsrorauoKeg="
+            let variables = #"{"includeUsageLimits":true,"g1Request":{"entrypoints":["GEMINI_USAGE_SETTINGS_UPGRADE_BANNER","GEMINI_USAGE_SETTINGS_AI_CREDITS_UPSELL_CARD","GEMINI_USAGE_SETTINGS_UPGRADE_AND_CREDITS_BANNER"]},"workspaceRequest":{"recommendationsForSurfaceRequests":[{"recommendationSurface":{"rpOnramp":"GEMINI_CHAT_USAGE_LIMITS_UPSELL","version":"1"},"maxRecommendationCount":1}]}}"#
             let url = "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery"
                 + "?query_signature=\(encode(signature))&variables=\(encode(variables))"
             let raw = try await send(url, headers: [
@@ -69,13 +73,62 @@ enum ProviderFetcher {
             return try parsed(raw) { try PerplexityUsageParser.parseUsage($0) }
 
         case .grok:
-            let body = Data(#"{"requestKind":"DEFAULT","modelName":"grok-4"}"#.utf8)
-            let raw = try await send("https://grok.com/rest/rate-limits", method: "POST", headers: [
-                "Cookie": try cookieHeader(credential), "User-Agent": agent, "Accept": "application/json",
-                "Content-Type": "application/json", "Origin": "https://grok.com", "Referer": "https://grok.com/",
-            ], body: body)
-            try rejectHTML(raw)
-            return try parsed(raw) { try GrokUsageParser.parseUsage($0) }
+            var current = credential
+            guard current.token?.isEmpty == false else { throw UsageError.notSignedIn }
+            var didRefresh = false
+            if GrokOAuth.needsRefresh(current) {
+                current = try await GrokOAuth.refresh(current)
+                onCredentialChange(current)
+                didRefresh = true
+            }
+            let raw: Data
+            do {
+                raw = try await grokCredits(current)
+            } catch UsageError.notSignedIn where !didRefresh && current.refreshToken?.isEmpty == false {
+                // 만료 시각보다 먼저 토큰이 끊긴 경우. 한 번만 갱신하고 다시 시도함.
+                current = try await GrokOAuth.refresh(current)
+                onCredentialChange(current)
+                raw = try await grokCredits(current)
+            }
+            // 요금제 이름은 선택 값. 실패해도 사용량은 보여 줌.
+            let settings = try? await send("https://cli-chat-proxy.grok.com/v1/settings", headers: grokHeaders(current), timeout: 5)
+            let plan = settings.flatMap { GrokUsageParser.planName(settings: $0) }
+            do {
+                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }
+            } catch let failure as FetchFailure where (failure.underlying as? UsageError) == .noQuota {
+                // 크레딧 형식에 사용률이 없으면 예전 결제 응답을 시도함.
+                if let legacy = try? await send("https://cli-chat-proxy.grok.com/v1/billing", headers: grokHeaders(current)),
+                   let result = try? parsed(legacy, { try GrokUsageParser.parseLegacy($0, plan: plan) }) {
+                    return result
+                }
+                // grok.com은 같은 토큰을 Bearer로 받음 (쿠키와 브라우저 키 증명 없이). 웹 크레딧, 그다음 요청 수 한도를 읽음.
+                let bearer = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "application/json", "Content-Type": "application/json", "Origin": "https://grok.com"]
+                if let web = try? await send("https://grok.com/rest/grok/credits", headers: bearer, timeout: 8),
+                   let result = try? parsed(web, { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }) {
+                    return result
+                }
+                // 같은 크레딧의 gRPC-web 주소. 본문은 `exclude_legacy_monthly_usage: false` 한 필드.
+                let grpc = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "*/*", "Content-Type": "application/grpc-web+proto", "x-grpc-web": "1", "x-user-agent": "connect-es/2.1.1", "Origin": "https://grok.com", "Referer": "https://grok.com/?_s=usage"]
+                if let proto = try? await send("https://grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig", method: "POST", headers: grpc, body: Data([0, 0, 0, 0, 2, 8, 0]), timeout: 8),
+                   let result = try? parsed(proto, { try GrokUsageParser.parseCreditsProto($0, plan: plan) }) {
+                    return result
+                }
+                for model in ["grok-3", "grok-4"] {
+                    let body = try? JSONSerialization.data(withJSONObject: ["requestKind": "DEFAULT", "modelName": model])
+                    if let limits = try? await send("https://grok.com/rest/rate-limits", method: "POST", headers: bearer, body: body, timeout: 8),
+                       let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                        return result
+                    }
+                }
+                // 로그인 때 받은 grok.com 세션이 있으면 웹 화면으로 요청 수 한도를 읽음. 실패해도 아래로 넘어감.
+                if let cookie = current.cookie.flatMap(CookieHeader.clean),
+                   let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: current.userAgent),
+                   let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                    return result
+                }
+                // 그것도 없으면 진행 중인 주기를 0%로 봄.
+                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
+            }
 
         case .copilot:
             let raw = try await send("https://github.com/github-copilot/chat/entitlement", headers: [
@@ -123,6 +176,14 @@ enum ProviderFetcher {
         }
     }
 
+    private static func grokHeaders(_ credential: ProviderCredential) -> [String: String] {
+        ["Authorization": "Bearer \(credential.token ?? "")", "x-xai-token-auth": "xai-grok-cli", "Accept": "application/json"]
+    }
+
+    private static func grokCredits(_ credential: ProviderCredential) async throws -> Data {
+        try await send("https://cli-chat-proxy.grok.com/v1/billing?format=credits", headers: grokHeaders(credential))
+    }
+
     private static func parsed(_ raw: Data, _ parse: (Data) throws -> UsageSnapshot) throws -> ProviderResult {
         do {
             return ProviderResult(snapshot: try parse(raw), raw: raw)
@@ -147,13 +208,13 @@ enum ProviderFetcher {
         return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
     }
 
-    private static func send(_ address: String, method: String = "GET", headers: [String: String], body: Data? = nil) async throws -> Data {
+    private static func send(_ address: String, method: String = "GET", headers: [String: String], body: Data? = nil, timeout: TimeInterval = 20) async throws -> Data {
         guard let url = URL(string: address) else { throw UsageError.unexpectedResponse }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
         request.httpShouldHandleCookies = false
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }

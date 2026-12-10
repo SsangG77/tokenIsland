@@ -76,22 +76,15 @@ struct RootView: View {
 }
 
 private extension RootView {
-    /// 처음 열 탭. 개발 빌드에서는 실행 인자 `-startTab island`로 바꿀 수 있음 (시뮬레이터 화면 확인용).
+    /// 처음 열 탭. 시뮬레이터 개발 빌드에서는 실행 인자 `-debugTab island`처럼 바꿀 수 있음.
     static var startTab: RootTab {
-        #if DEBUG
-        switch UserDefaults.standard.string(forKey: "startTab") {
-        case "analytics": return .analytics
-        case "island": return .island
-        case "settings": return .settings
-        default: return .usage
+        switch DebugLaunch.tab {
+        case "analytics": .analytics
+        case "island": .island
+        case "settings": .settings
+        default: .usage
         }
-        #else
-        return .usage
-        #endif
     }
-
-    /// 탭바 높이보다 살짝 크게 잡은 페이지 아래 여백.
-    var pageBottomInset: CGFloat { tabBarHeight + 12 }
 
     /// 광고는 무료 사용자에게만. Pro(구매, 개발자 모드)는 광고도 동의 창도 없음.
     func prepareAdsIfNeeded() async {

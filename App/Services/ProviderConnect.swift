@@ -17,6 +17,8 @@ enum ConnectMethod {
     case web(WebLogin)
     /// API 키를 직접 입력. `help`는 키를 받는 위치 안내.
     case apiKey(help: String)
+    /// Grok CLI OAuth. xAI 로그인 페이지에서 승인하고 토큰을 받음.
+    case grokOAuth
 }
 
 extension Provider {
@@ -37,14 +39,14 @@ extension Provider {
                 sessionCookies: ["__Secure-authjs.session-token", "authjs.session-token", "__Secure-next-auth.session-token", "next-auth.session-token"]
             ))
         case .grok:
-            .web(WebLogin(start: "https://grok.com/", host: "grok.com", sessionCookies: ["sso"]))
+            .grokOAuth
         case .copilot:
             .web(WebLogin(
                 start: "https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fcopilot",
                 host: "github.com", sessionCookies: ["user_session"]
             ))
         case .elevenlabs:
-            .apiKey(help: "elevenlabs.io 로그인 후 Developers, API Keys에서 키 생성. 권한은 User의 Read만 켬.")
+            .apiKey(help: "elevenlabs.io 로그인 후 Developers, API Keys에서 키 생성. 권한은 User의 Read만 활성화")
         case .manus:
             .web(WebLogin(start: "https://manus.im/login", host: "manus.im", sessionCookies: ["session_id"]))
         case .cursor:
@@ -61,7 +63,7 @@ extension Provider {
         case .chatgpt: "ChatGPT Plus, Pro 계정"
         case .gemini: "Google AI Pro, Ultra"
         case .perplexity: "Pro, Max 크레딧"
-        case .grok: "SuperGrok, 무료"
+        case .grok: "SuperGrok, X Premium+"
         case .copilot: "GitHub 로그인"
         case .elevenlabs: "API 키 입력"
         case .manus: "크레딧"

@@ -9,7 +9,7 @@ struct IslandSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값을 따로 선택")
+                ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값 개별 선택")
 
                 VStack(spacing: 10) {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots, accounts: model.displayAccounts, isRightLocked: !model.isPro)
@@ -51,7 +51,7 @@ struct IslandSettingsView: View {
                 }
 
                 Toggle(isOn: $model.autoStartIsland) {
-                    Text("한도 70% 넘으면 자동 시작")
+                    Text("한도 70% 초과 시 자동 시작")
                         .scaledFont(14, .medium)
                         .foregroundStyle(Theme.text)
                 }
@@ -67,11 +67,11 @@ struct IslandSettingsView: View {
                 .buttonStyle(PrimaryButtonStyle())
 
                 if model.isShowingSampleData {
-                    Text("서비스 연결 전에는 예시 값으로 시작함.")
+                    Text("서비스 연결 전 예시 값으로 시작")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                 } else if model.islandHasEmptySlot {
-                    Text("사용량이 아직 없는 쪽은 --로 표시됨. 사용량이 생기면 자동으로 채워짐.")
+                    Text("사용량이 없는 쪽은 --로 표시. 사용량 발생 시 자동 반영")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                 }
@@ -89,12 +89,12 @@ struct IslandSettingsView: View {
 
     private var summary: String {
         let config = model.islandConfig
-        if !model.isPro { return "오른쪽은 Pro에서 표시됨. 무료는 왼쪽만 나옴" }
+        if !model.isPro { return "오른쪽은 Pro 전용. 무료는 왼쪽만 표시" }
         let accounts = model.displayAccounts
         let left = accounts.resolve(config.leading)?.id, right = accounts.resolve(config.trailing)?.id
         if config.leading.provider == config.trailing.provider, left != right { return "같은 AI의 두 계정을 나란히 표시" }
         if config.leading.provider == config.trailing.provider, config.leading.kind == config.trailing.kind,
-           config.valueMode(for: config.leading) == config.valueMode(for: config.trailing) { return "양쪽이 같은 값임. 한쪽을 바꾸기 권장" }
+           config.valueMode(for: config.leading) == config.valueMode(for: config.trailing) { return "양쪽 같은 값. 한쪽 변경 권장" }
         if config.leading.provider == config.trailing.provider { return "같은 AI의 두 한도를 나란히 표시" }
         return "서로 다른 AI를 나란히 표시"
     }
