@@ -78,7 +78,7 @@ final class AppModel: ObservableObject {
     init() {
         CredentialStore.migrateLegacyClaude()
         accounts = Self.loadAccounts(store)
-        isDeveloperMode = BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)
+        isDeveloperMode = (BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)) || DebugLaunch.isDemo
         hasPurchase = purchases.isEntitled
         islandConfig = store.islandConfig
         autoStartIsland = UserDefaults.standard.bool(forKey: Self.autoStartKey)

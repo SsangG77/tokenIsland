@@ -28,7 +28,7 @@ enum RootTab: Hashable, CaseIterable, Identifiable {
 struct RootView: View {
     /// 위젯의 Pro 칸을 누르면 열림 (tokenisland://pro).
     @State private var isShowingPro = false
-    @State private var selection: RootTab = .usage
+    @State private var selection: RootTab = DebugLaunch.tab == "analytics" ? .analytics : .usage
     /// 직접 그린 탭바의 높이. 글자 크기에 따라 바뀌므로 재서 씀.
     @State private var tabBarHeight: CGFloat = 70
 

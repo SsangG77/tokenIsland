@@ -5,7 +5,7 @@ import TokenIslandKit
 struct AnalyticsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var provider = Provider.claude
-    @State private var period = HistoryPeriod.day
+    @State private var period = DebugLaunch.period.flatMap(HistoryPeriod.init(rawValue:)) ?? .day
     @State private var loginProvider: Provider?
     @State private var isShowingPro = false
     /// 서비스별로 고른 계정 ID. 고르지 않았으면 첫 계정.
@@ -93,7 +93,10 @@ struct AnalyticsView: View {
                 }
             }
         } else if let snapshot, history.count >= 2 {
-            CurrentSessionSection(snapshot: snapshot, history: history, now: now)
+            // 시뮬레이터 화면 확인 때는 사용 기록이 첫 화면에 오도록 세션 카드를 뺌.
+            if DebugLaunch.period == nil {
+                CurrentSessionSection(snapshot: snapshot, history: history, now: now)
+            }
             // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
             HistorySection(provider: provider, snapshot: snapshot, history: history, period: $period, now: now, onPro: { isShowingPro = true })
             ActivitySection(provider: provider, history: history, now: now)
@@ -185,6 +188,35 @@ enum HistoryPeriod: String, CaseIterable, Identifiable {
         case .twoWeeks: 14 * 86_400
         case .month: 30 * 86_400
         case .quarter: 90 * 86_400
+        }
+    }
+
+    /// x축 눈금 간격. 12h는 4시간, 24h는 6시간, 3d와 7d는 1일.
+    var axisStep: AxisStep {
+        switch self {
+        case .halfDay: .hours(4)
+        case .day: .hours(6)
+        case .threeDays, .week: .days(1)
+        case .twoWeeks: .days(2)
+        case .month: .days(5)
+        case .quarter: .days(15)
+        }
+    }
+
+    /// 주간 사용량을 그리는 기간. 12h와 24h는 세션 사용량.
+    var showsWeekly: Bool {
+        switch self {
+        case .halfDay, .day: false
+        default: true
+        }
+    }
+
+    /// 막대 수. 한 칸 길이가 눈금 간격을 나눈 값이 되게 맞춤.
+    var bucketCount: Int {
+        switch self {
+        case .halfDay, .day, .threeDays: 24
+        case .week, .twoWeeks: 28
+        case .month, .quarter: 30
         }
     }
 }
@@ -506,10 +538,17 @@ private struct HistorySection: View {
     var onPro: () -> Void = {}
     @EnvironmentObject private var model: AppModel
 
-    private let bucketCount = 24
+    private var bucketCount: Int { period.bucketCount }
+
+    /// 이 기간에 막대로 그리는 한도. 주간 한도가 없는 서비스는 항상 첫 번째 한도.
+    private var metric: LimitKind {
+        period.showsWeekly && provider.kinds.contains(.weekly) ? .weekly : .session
+    }
 
     var body: some View {
-        let buckets = UsageAnalytics.buckets(history, from: now.addingTimeInterval(-period.length), to: now, count: bucketCount)
+        let start = now.addingTimeInterval(-period.length)
+        let buckets = UsageAnalytics.buckets(history, from: start, to: now, count: bucketCount)
+        let ticks = UsageAnalytics.ticks(from: start, to: now, step: period.axisStep)
         SectionCard {
             SectionHeading(title: "사용 기록")
             periodTabs
@@ -519,20 +558,21 @@ private struct HistorySection: View {
                     .foregroundStyle(Theme.text3)
             }
             Canvas { context, size in
-                draw(&context, size: size, buckets: buckets)
+                draw(&context, size: size, buckets: buckets, ticks: ticks, start: start)
             }
-            .frame(height: 176)
+            .frame(height: 194)
             .overlay(alignment: .bottom) {
                 resetMarks(buckets)
             }
-            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션, 선은 주간과 추가 한도, 아래 표시는 초기화 시점")
+            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 \(metric == .weekly ? "주간" : "세션") 사용률, 선은 추가 한도, 아래 표시는 초기화 시점")
             .proLock(!model.isPro && !period.isFree, title: "Pro로 \(period.rawValue) 기록 보기", action: onPro)
             HStack(spacing: 14) {
-                LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
-                if provider.kinds.contains(.weekly) {
-                    LegendItem(color: Theme.weeklyLine, text: provider.tag(.weekly))
+                if metric == .weekly {
+                    LegendItem(color: provider.tint, text: provider.tag(.weekly))
+                } else {
+                    LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
                 }
-                if history.contains(where: { $0.model != nil }) {
+                if metric == .weekly, history.contains(where: { $0.model != nil }) {
                     LegendItem(color: Theme.modelLine, text: provider.tag(.model))
                 }
                 HStack(spacing: 6) {
@@ -582,15 +622,16 @@ private struct HistorySection: View {
     /// 초기화가 있던 칸 아래에 표시를 둠.
     private func resetMarks(_ buckets: [UsageBucket]) -> some View {
         let marks: [ResetMark] = buckets.enumerated().compactMap { index, bucket in
-            guard bucket.sessionReset || bucket.weeklyReset else { return nil }
-            return ResetMark(id: index, isWeekly: bucket.weeklyReset)
+            // 지금 그리는 한도의 초기화만 표시.
+            guard metric == .weekly ? bucket.weeklyReset : bucket.sessionReset else { return nil }
+            return ResetMark(id: index, isWeekly: metric == .weekly)
         }
         return GeometryReader { proxy in
             let plot = PlotArea(size: proxy.size, bottom: 0)
             ForEach(marks) { mark in
                 Image(systemName: "arrow.counterclockwise")
                     .scaledFont(9, .heavy)
-                    .foregroundStyle(mark.isWeekly ? Theme.weeklyLine : provider.tint)
+                    .foregroundStyle(provider.tint)
                     .position(
                         x: plot.x((Double(mark.id) + 0.5) / Double(bucketCount)),
                         y: proxy.size.height / 2
@@ -600,19 +641,50 @@ private struct HistorySection: View {
         .frame(height: 18)
     }
 
-    private func draw(_ context: inout GraphicsContext, size: CGSize, buckets: [UsageBucket]) {
-        let plot = PlotArea(size: size)
+    /// x축 눈금 글자. 시간 간격은 시각, 일 간격은 월/일.
+    private func tickText(_ date: Date) -> String {
+        switch period.axisStep {
+        case .hours:
+            return date.formatted(.dateTime.hour())
+        case .days:
+            let parts = Calendar.current.dateComponents([.month, .day], from: date)
+            return "\(parts.month ?? 0)/\(parts.day ?? 0)"
+        }
+    }
+
+    /// x축 눈금선과 글자. 초기화 표시 줄 위에 둠.
+    private func drawTicks(_ context: inout GraphicsContext, plot: PlotArea, ticks: [Date], start: Date) {
+        for tick in ticks {
+            let x = plot.x(tick.timeIntervalSince(start) / period.length)
+            var line = Path()
+            line.move(to: CGPoint(x: x, y: plot.rect.minY))
+            line.addLine(to: CGPoint(x: x, y: plot.rect.maxY + 4))
+            context.stroke(line, with: .color(Theme.grid), lineWidth: 1)
+            // 양 끝에서는 글자가 잘리지 않게 안쪽으로 붙임.
+            let anchor: UnitPoint = x < plot.rect.minX + 16 ? .leading : (x > plot.rect.maxX - 16 ? .trailing : .center)
+            context.draw(
+                Text(tickText(tick)).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.text4),
+                at: CGPoint(x: x, y: plot.rect.maxY + 12),
+                anchor: anchor
+            )
+        }
+    }
+
+    private func draw(_ context: inout GraphicsContext, size: CGSize, buckets: [UsageBucket], ticks: [Date], start: Date) {
+        // 아래 40: 눈금 글자 줄과 초기화 표시 줄.
+        let plot = PlotArea(size: size, bottom: 40)
         plot.drawGrid(&context)
+        drawTicks(&context, plot: plot, ticks: ticks, start: start)
         guard !buckets.isEmpty else { return }
 
+        let showsWeekly = metric == .weekly
         let slot = plot.rect.width / CGFloat(buckets.count)
-        var weeklyPoints: [CGPoint] = []
         var modelPoints: [CGPoint] = []
         let names = extraNames
         var extraPoints: [[CGPoint]] = Array(repeating: [], count: names.count)
         for (index, bucket) in buckets.enumerated() {
             let center = (Double(index) + 0.5) / Double(buckets.count)
-            if let peak = bucket.sessionPeak, peak > 0 {
+            if let peak = showsWeekly ? bucket.weekly : bucket.sessionPeak, peak > 0 {
                 let top = plot.y(peak)
                 let bar = CGRect(
                     x: plot.rect.minX + slot * CGFloat(index) + 1,
@@ -623,10 +695,7 @@ private struct HistorySection: View {
                 let color = peak >= 0.9 ? Theme.danger : provider.tint.opacity(0.75)
                 context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(color))
             }
-            if let weekly = bucket.weekly {
-                weeklyPoints.append(plot.point(center, weekly))
-            }
-            if let modelValue = bucket.model {
+            if showsWeekly, let modelValue = bucket.model {
                 modelPoints.append(plot.point(center, modelValue))
             }
             for (extraIndex, name) in names.enumerated() {
@@ -638,7 +707,6 @@ private struct HistorySection: View {
         for (extraIndex, points) in extraPoints.enumerated() {
             context.stroke(plot.line(points), with: .color(Theme.extraLine(extraIndex)), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
         }
-        context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
     }
 }
