@@ -32,7 +32,7 @@ struct RootView: View {
     @StateObject private var ads = AdsController()
     /// 위젯의 Pro 칸을 누르면 열림 (tokenisland://pro).
     @State private var isShowingPro = false
-    @State private var selection: RootTab = .usage
+    @State private var selection: RootTab = RootView.startTab
     /// 직접 그린 탭바의 높이. 글자 크기에 따라 바뀌므로 재서 씀.
     @State private var tabBarHeight: CGFloat = 70
 
@@ -76,6 +76,20 @@ struct RootView: View {
 }
 
 private extension RootView {
+    /// 처음 열 탭. 개발 빌드에서는 실행 인자 `-startTab island`로 바꿀 수 있음 (시뮬레이터 화면 확인용).
+    static var startTab: RootTab {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "startTab") {
+        case "analytics": return .analytics
+        case "island": return .island
+        case "settings": return .settings
+        default: return .usage
+        }
+        #else
+        return .usage
+        #endif
+    }
+
     /// 탭바 높이보다 살짝 크게 잡은 페이지 아래 여백.
     var pageBottomInset: CGFloat { tabBarHeight + 12 }
 
