@@ -39,6 +39,9 @@ targets:
           - CFBundleURLName: com.ssangg77.tokenisland
             CFBundleURLSchemes: [tokenisland]
         ITSAppUsesNonExemptEncryption: false
+        # 앱을 닫아 둔 동안의 사용량 갱신 (알림용). BackgroundRefresh.identifier와 같아야 함.
+        BGTaskSchedulerPermittedIdentifiers: [com.ssangg77.tokenisland.refresh]
+        UIBackgroundModes: [fetch]
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         UILaunchScreen: {}
