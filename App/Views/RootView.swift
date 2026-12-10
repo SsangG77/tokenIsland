@@ -33,7 +33,7 @@ struct RootView: View {
     /// 위젯의 Pro 칸을 누르면 열림 (tokenisland://pro).
     @State private var isShowingPro = false
     @State private var selection: RootTab = .usage
-    /// 직접 그린 탭바의 높이 (무료는 광고 배너 포함). 글자 크기에 따라 바뀌므로 재서 씀.
+    /// 직접 그린 탭바의 높이. 글자 크기에 따라 바뀌므로 재서 씀.
     @State private var tabBarHeight: CGFloat = 70
 
     var body: some View {
@@ -54,14 +54,11 @@ struct RootView: View {
         .tint(Theme.text)
         // 탭바는 페이지 위에 겹쳐 그림. 페이지의 ScrollView마다 탭바보다 조금 큰 아래 여백을 줌 (tabBarBottomInset).
         .overlay(alignment: .bottom) {
-            VStack(spacing: 0) {
-                if showsAd {
-                    AdBanner()
-                }
-                BrutalTabBar(selection: $selection)
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
+            BrutalTabBar(selection: $selection)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
         }
+        // 화면 안의 네이티브 광고 카드가 준비 상태를 봄.
+        .environmentObject(ads)
         .task(id: AdTrigger(isPro: model.isPro, isActive: scenePhase == .active)) {
             await prepareAdsIfNeeded()
         }
@@ -82,9 +79,7 @@ private extension RootView {
     /// 탭바 높이보다 살짝 크게 잡은 페이지 아래 여백.
     var pageBottomInset: CGFloat { tabBarHeight + 12 }
 
-    /// 광고는 무료 사용자에게만. Pro(구매, 개발자 모드)는 배너도 동의 창도 없음.
-    var showsAd: Bool { !model.isPro && ads.isReady }
-
+    /// 광고는 무료 사용자에게만. Pro(구매, 개발자 모드)는 광고도 동의 창도 없음.
     func prepareAdsIfNeeded() async {
         guard !model.isPro, scenePhase == .active else { return }
         // 새로 설치한 Pro 사용자는 구매 확인이 조금 늦게 끝남. 그 전에 동의 창이 뜨지 않게 잠깐 기다림.

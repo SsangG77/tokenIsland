@@ -22,6 +22,9 @@ struct IslandSettingsView: View {
                 .padding(.bottom, 14)
                 .brutalPanel(fill: Theme.accent)
 
+                // 무료 사용자에게만 보이는 광고. 미리보기 판 바로 아래.
+                NativeAdCard(placement: .island)
+
                 // 왼쪽, 오른쪽 설정을 두 열로 나란히 둠.
                 HStack(alignment: .top, spacing: 12) {
                     SlotPicker(
