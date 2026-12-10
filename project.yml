@@ -19,7 +19,7 @@ settings:
 packages:
   TokenIslandKit:
     path: Packages/TokenIslandKit
-  # AdMob 배너 (무료 사용자). 동의 창(UMP)은 이 패키지에 딸려 옴.
+  # AdMob 네이티브 광고 (무료 사용자). 동의 창(UMP)은 이 패키지에 딸려 옴.
   GoogleMobileAds:
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
     majorVersion: 13.0.0
@@ -44,8 +44,8 @@ targets:
           - CFBundleURLName: com.ssangg77.tokenisland
             CFBundleURLSchemes: [tokenisland]
         ITSAppUsesNonExemptEncryption: false
-        # AdMob 앱 ID. 지금은 Google 테스트 ID. 출시 전에 실제 ID로 바꿈 (docs/ads.md).
-        GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
+        # AdMob 앱 ID (docs/ads.md).
+        GADApplicationIdentifier: ca-app-pub-3545555975398754~1094787212
         NSUserTrackingUsageDescription: 허용하면 관심사에 맞는 광고가 표시됩니다. 허용하지 않아도 앱은 똑같이 쓸 수 있습니다.
         # Google이 안내하는 광고 네트워크 목록 (developers.google.com/admob/ios/quick-start).
         SKAdNetworkItems:

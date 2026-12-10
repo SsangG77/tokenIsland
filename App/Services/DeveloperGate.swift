@@ -30,7 +30,7 @@ enum DebugLaunch {
     #if DEBUG && targetEnvironment(simulator)
     /// 더미 값으로 전체 화면을 채움.
     static let isDemo = UserDefaults.standard.bool(forKey: "debugDemo")
-    /// 처음 열 탭. "analytics"만 지원.
+    /// 처음 열 탭. "analytics", "island", "settings".
     static let tab = UserDefaults.standard.string(forKey: "debugTab")
     /// 분석 화면 사용 기록의 처음 기간. 예: "12h".
     static let period = UserDefaults.standard.string(forKey: "debugPeriod")

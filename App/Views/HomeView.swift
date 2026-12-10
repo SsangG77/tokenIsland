@@ -19,6 +19,11 @@ struct HomeView: View {
         Provider.shown.filter { !model.hasData($0) }
     }
 
+    /// 광고를 이 순서의 카드 바로 뒤에 둠 (0부터 셈). 카드 목록의 중간.
+    private var adAfterIndex: Int {
+        max(0, (liveSnapshots.count + lockedProviders.count) / 2 - 1)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -33,13 +38,16 @@ struct HomeView: View {
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
                     }
-                    ForEach(liveSnapshots, id: \.account) { snapshot in
+                    ForEach(Array(liveSnapshots.enumerated()), id: \.element.account) { index, snapshot in
                         NavigationLink(value: AccountRoute(id: snapshot.account, provider: snapshot.provider)) {
                             ServiceCard(snapshot: snapshot)
                         }
                         .buttonStyle(.plain)
+                        if index == adAfterIndex {
+                            NativeAdCard(placement: .usage)
+                        }
                     }
-                    ForEach(lockedProviders) { provider in
+                    ForEach(Array(lockedProviders.enumerated()), id: \.element) { index, provider in
                         ServiceCard(snapshot: .sample(provider))
                             .loginLock {
                                 // 무료 연결 수를 넘으면 바로 페이월을 띄움.
@@ -50,6 +58,9 @@ struct HomeView: View {
                                 }
                             }
                             .accessibilityLabel("\(provider.displayName) 로그인")
+                        if liveSnapshots.count + index == adAfterIndex {
+                            NativeAdCard(placement: .usage)
+                        }
                     }
                 }
                 .padding(.horizontal, 20)

@@ -1,8 +1,13 @@
 # 광고 (AdMob)
 
-무료 사용자에게만 탭바 위에 배너(320x50)를 보여 줌. Pro(구매, 개발자 모드)는 광고, 동의 창, SDK 시작이 모두 없음.
+무료 사용자에게만 네이티브 광고 카드를 두 곳에 보여 줌. Pro(구매, 개발자 모드)는 광고, 동의 창, SDK 시작이 모두 없음.
 
-코드는 `App/Services/AdsController.swift`, `App/Views/AdBanner.swift`, 붙이는 곳은 `App/Views/RootView.swift`.
+| 자리 | 위치 | 붙이는 곳 |
+|---|---|---|
+| 사용량 | AI 카드 목록 중간 (카드 5장이면 2번째 카드 뒤) | `App/Views/HomeView.swift` |
+| 아일랜드 | 노란 미리보기 판 바로 아래 | `App/Views/IslandSettingsView.swift` |
+
+코드는 `App/Services/AdsController.swift`(준비, 광고 받기), `App/Views/NativeAdCard.swift`(카드). 카드는 앱 카드와 같은 테두리와 그림자, "광고" 표시, 아이콘, 광고주, 제목, 설명, 행동 버튼으로 구성. 광고를 못 받은 자리는 빈 칸 없이 숨김. 배너(탭바 위 320x50)는 2026-12-10에 뺌.
 
 ## 동작 순서
 
@@ -10,22 +15,28 @@
 
 1. Google 동의 창 (UMP). 유럽 등 동의가 필요한 지역에서만 뜸.
 2. 추적 허용 창 (ATT). 처음 한 번만 뜸. 거절해도 광고는 맞춤 없이 나옴.
-3. Google Mobile Ads SDK 시작 후 배너 표시.
+3. Google Mobile Ads SDK 시작 후 자리마다 네이티브 광고 한 개씩 요청.
 
 동의 정보를 못 받으면 광고를 요청하지 않고 다음 실행 때 다시 시도함.
 
-## 출시 전에 바꿀 것
+## AdMob ID
 
-지금은 Google이 공개한 테스트 ID라 테스트 광고만 나옴. 테스트 ID로는 수익이 없고, 실제 ID로 개발 중에 광고를 누르면 계정이 정지될 수 있음.
+AdMob 계정에 iOS 앱 "Token Island"와 광고 단위를 만듦 (2026-12-10). 앱이 스토어에 없어 수동 등록 상태임.
 
-| 값 | 위치 | 지금 값 (테스트) |
+| 값 | 위치 | 값 |
 |---|---|---|
-| AdMob 앱 ID | `project.yml`과 `App/Info.plist`의 `GADApplicationIdentifier` | `ca-app-pub-3940256099942544~1458002511` |
-| 배너 광고 단위 ID | `AdsConfig.bannerUnitID` | `ca-app-pub-3940256099942544/2435281174` |
+| AdMob 앱 ID | `project.yml`과 `App/Info.plist`의 `GADApplicationIdentifier` | `ca-app-pub-3545555975398754~1094787212` |
+| 사용량 네이티브 "Usage Native" (배포 빌드) | `AdsConfig.usageNativeUnitID` | `ca-app-pub-3545555975398754/9495700615` |
+| 아일랜드 네이티브 "Island Native" (배포 빌드) | `AdsConfig.islandNativeUnitID` | `ca-app-pub-3545555975398754/1617210590` |
+| 개발 빌드 (`#if DEBUG`) | 위 두 값 | `ca-app-pub-3940256099942544/3986624511` (Google 공개 네이티브 테스트 단위) |
 
-- AdMob 계정에서 iOS 앱을 등록하고 배너 광고 단위를 만든 뒤 위 두 값을 바꿈.
+- 배너 단위 "Free Banner"(`ca-app-pub-3545555975398754/6712403414`)는 AdMob에 남아 있지만 앱에서 쓰지 않음.
+- 개발 빌드는 테스트 광고만 나옴. TestFlight와 App Store 빌드는 실제 광고가 나오므로 직접 누르지 않음 (계정 정지 위험).
+
+## 출시 전에 남은 것
+
 - AdMob > 개인정보 보호 및 메시지에서 유럽 규정(GDPR) 메시지를 만들어야 1번 동의 창이 뜸.
-- 앱이 스토어에 올라간 뒤 AdMob에서 앱을 스토어와 연결하고 `app-ads.txt`를 올림.
+- 앱이 스토어에 올라간 뒤 AdMob에서 앱을 스토어와 연결하고 `app-ads.txt`를 올림. 연결과 검토가 끝나기 전에는 광고 게재가 제한됨.
 
 ## App Store Connect 개인정보 라벨
 
