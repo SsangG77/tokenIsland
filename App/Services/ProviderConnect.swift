@@ -59,7 +59,7 @@ extension Provider {
     /// 연결 전 설정 화면에 보여 줄 안내.
     var connectHint: String {
         switch self {
-        case .claude: "Pro, Max"
+        case .claude: "Pro, Max · 듀엣 사용량 포함"
         case .chatgpt: "ChatGPT Plus, Pro 계정"
         case .gemini: "Google AI Pro, Ultra"
         case .perplexity: "Pro, Max 크레딧"

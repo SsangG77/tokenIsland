@@ -152,3 +152,13 @@ Claude 모델별 주간 한도(Fable, 2026-12): `limits[]` 배열의 `kind: "wee
 - Gemini 앱은 2026-05부터 5시간, 주간 한도를 씀 (CodexBar docs/gemini.md, gemini.google.com/usage)
 - Grok 구독은 주간 크레딧 방식임 (CodexBar docs/grok.md)
 - Codex `additional_rate_limits[]`의 항목 이름 필드(`limit_name`, `metered_feature`)는 미확인
+
+## Claude 듀엣 (2026-12-11 조사)
+
+- Claude Duet: Anthropic의 별도 앱. Pro, Max, Ultra, Team 요금제, 153개국(한국 포함)
+- 별도 한도 없음. 요금제의 5시간 세션 한도와 주간 한도를 그대로 씀
+- 아침 브리핑, 체크인 같은 백그라운드 작업은 주간 한도에만 차감, 5시간 한도에는 차감 안 됨
+- 따라서 앱의 Claude 항목(5시간, 주간)에 듀엣 사용분이 이미 포함됨. Provider 추가 없음
+- 듀엣만 따로 보여 주는 수치는 공식 문서에 없음. 응답에 `seven_day_duet` 같은 키가 생기면 파서가 추가 한도로 자동 표시함
+- 출처: https://support.claude.com/en/articles/17631495-get-started-with-claude-duet
+- 미확인: 듀엣 사용 계정의 실제 usage 응답 (맥 내장 브라우저는 무료 계정이고 claude.ai에서는 스크립트 실행이 막혀 있음)
