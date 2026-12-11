@@ -44,6 +44,32 @@ public enum UsageAnalytics {
     /// 초기화로 보는 사용률 하락 폭.
     static let resetDrop = 0.2
 
+    /// 앞 값에서 뒤 값으로 갈 때 한도가 초기화됐는지. 기록에 초기화 시각이 없어 값 하락으로 판단함.
+    /// 크게 떨어졌거나(20%p 초과), 낮은 값이어도 절반 아래로 떨어지면(3%p 초과) 초기화로 봄.
+    public static func isReset(from before: Double, to after: Double) -> Bool {
+        let drop = before - after
+        return drop > resetDrop || (drop > 0.03 && after < before * 0.5)
+    }
+
+    /// 시간순 항목을 초기화 지점에서 끊어 구간으로 나눔. 값이 없는 항목은 뺌.
+    /// 꺾은선을 구간마다 따로 그려 초기화 전 마지막 값과 초기화 뒤 값을 잇지 않게 함.
+    public static func segments<Item>(_ items: [Item], value: (Item) -> Double?) -> [[Item]] {
+        var result: [[Item]] = []
+        var current: [Item] = []
+        var last: Double?
+        for item in items {
+            guard let now = value(item) else { continue }
+            if let before = last, isReset(from: before, to: now), !current.isEmpty {
+                result.append(current)
+                current = []
+            }
+            current.append(item)
+            last = now
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
     public static func buckets(_ samples: [UsageSample], from start: Date, to end: Date, count: Int) -> [UsageBucket] {
         guard count > 0, end > start else { return [] }
         let step = end.timeIntervalSince(start) / Double(count)
@@ -73,10 +99,10 @@ public enum UsageAnalytics {
                     result[index].extras[name] = value
                 }
                 if let before = previous {
-                    if let a = before.session, let b = sample.session, a - b > resetDrop {
+                    if let a = before.session, let b = sample.session, isReset(from: a, to: b) {
                         result[index].sessionReset = true
                     }
-                    if let a = before.weekly, let b = sample.weekly, a - b > resetDrop {
+                    if let a = before.weekly, let b = sample.weekly, isReset(from: a, to: b) {
                         result[index].weeklyReset = true
                     }
                 }

@@ -324,6 +324,22 @@ private struct PlotArea {
         }
         return path
     }
+
+    /// 값을 초기화 지점에서 끊어 구간별 점 묶음으로 바꿈. 초기화 전후를 선으로 잇지 않기 위함.
+    func segments(_ values: [(x: Double, value: Double)]) -> [[CGPoint]] {
+        UsageAnalytics.segments(values) { $0.value }.map { $0.map { point($0.x, $0.value) } }
+    }
+
+    /// 구간마다 꺾은선을 따로 그림. 초기화 뒤 점이 하나뿐인 구간은 점으로 표시.
+    func stroke(_ context: inout GraphicsContext, _ segments: [[CGPoint]], color: Color, style: StrokeStyle) {
+        for points in segments {
+            if points.count == 1, segments.count > 1, let only = points.first {
+                let radius = max(2, style.lineWidth)
+                context.fill(Path(ellipseIn: CGRect(x: only.x - radius, y: only.y - radius, width: radius * 2, height: radius * 2)), with: .color(color))
+            }
+            context.stroke(line(points), with: .color(color), style: style)
+        }
+    }
 }
 
 /// 추가 한도(세션, 주간, 모델 외에 서비스가 주는 한도)의 범례. 없으면 아무것도 안 보임.
@@ -429,53 +445,39 @@ private struct CurrentSessionSection: View {
         let nowX = position(now)
         let tint = snapshot.provider.tint
 
-        var sessionPoints = samples.compactMap { sample -> CGPoint? in
-            guard let value = sample.session else { return nil }
-            return plot.point(position(sample.date), value)
+        /// 기록과 지금 값을 이어 초기화 지점에서 끊은 구간.
+        func segments(_ value: (UsageSample) -> Double?, current: Double?) -> [[CGPoint]] {
+            var values = samples.compactMap { sample -> (x: Double, value: Double)? in
+                guard let value = value(sample) else { return nil }
+                return (position(sample.date), value)
+            }
+            if let current { values.append((nowX, current)) }
+            return plot.segments(values)
         }
-        if let current = snapshot.session?.usedFraction {
-            sessionPoints.append(plot.point(nowX, current))
-        }
-        var weeklyPoints = samples.compactMap { sample -> CGPoint? in
-            guard let value = sample.weekly else { return nil }
-            return plot.point(position(sample.date), value)
-        }
-        if let current = snapshot.weekly?.usedFraction {
-            weeklyPoints.append(plot.point(nowX, current))
-        }
-        var modelPoints = samples.compactMap { sample -> CGPoint? in
-            guard let value = sample.model else { return nil }
-            return plot.point(position(sample.date), value)
-        }
-        if let current = snapshot.model?.usedFraction {
-            modelPoints.append(plot.point(nowX, current))
-        }
+        let sessionSegments = segments({ $0.session }, current: snapshot.session?.usedFraction)
+        let weeklySegments = segments({ $0.weekly }, current: snapshot.weekly?.usedFraction)
+        let modelSegments = segments({ $0.model }, current: snapshot.model?.usedFraction)
 
-        if let first = sessionPoints.first, let last = sessionPoints.last, sessionPoints.count > 1 {
-            var area = plot.line(sessionPoints)
+        for points in sessionSegments {
+            guard let first = points.first, let last = points.last, points.count > 1 else { continue }
+            var area = plot.line(points)
             area.addLine(to: CGPoint(x: last.x, y: plot.rect.maxY))
             area.addLine(to: CGPoint(x: first.x, y: plot.rect.maxY))
             area.closeSubpath()
             context.fill(area, with: .color(tint.opacity(0.16)))
         }
-        context.stroke(plot.line(sessionPoints), with: .color(tint), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-        context.stroke(plot.line(weeklyPoints), with: .color(Theme.weeklyLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-        context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        plot.stroke(&context, sessionSegments, color: tint, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+        plot.stroke(&context, weeklySegments, color: Theme.weeklyLine, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        plot.stroke(&context, modelSegments, color: Theme.modelLine, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
 
         // 추가 한도. 이름마다 선 하나.
         for (index, name) in extraNames.enumerated() {
-            var points = samples.compactMap { sample -> CGPoint? in
-                guard let value = sample.extras?[name] else { return nil }
-                return plot.point(position(sample.date), value)
-            }
-            if let current = snapshot.extras?.first(where: { $0.name == name })?.window.usedFraction {
-                points.append(plot.point(nowX, current))
-            }
-            if points.count == 1, let only = points.first {
+            let extraSegments = segments({ $0.extras?[name] }, current: snapshot.extras?.first(where: { $0.name == name })?.window.usedFraction)
+            if extraSegments.count == 1, extraSegments[0].count == 1, let only = extraSegments[0].first {
                 // 기록이 아직 한 점뿐이면 점으로 표시.
                 context.fill(Path(ellipseIn: CGRect(x: only.x - 3, y: only.y - 3, width: 6, height: 6)), with: .color(Theme.extraLine(index)))
             }
-            context.stroke(plot.line(points), with: .color(Theme.extraLine(index)), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+            plot.stroke(&context, extraSegments, color: Theme.extraLine(index), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
         }
 
         // 지금부터 재설정까지의 예측. 점선.
@@ -679,9 +681,9 @@ private struct HistorySection: View {
 
         let showsWeekly = metric == .weekly
         let slot = plot.rect.width / CGFloat(buckets.count)
-        var modelPoints: [CGPoint] = []
+        var modelValues: [(x: Double, value: Double)] = []
         let names = extraNames
-        var extraPoints: [[CGPoint]] = Array(repeating: [], count: names.count)
+        var extraValues: [[(x: Double, value: Double)]] = Array(repeating: [], count: names.count)
         for (index, bucket) in buckets.enumerated() {
             let center = (Double(index) + 0.5) / Double(buckets.count)
             if let peak = showsWeekly ? bucket.weekly : bucket.sessionPeak, peak > 0 {
@@ -696,18 +698,19 @@ private struct HistorySection: View {
                 context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(color))
             }
             if showsWeekly, let modelValue = bucket.model {
-                modelPoints.append(plot.point(center, modelValue))
+                modelValues.append((center, modelValue))
             }
             for (extraIndex, name) in names.enumerated() {
                 if let value = bucket.extras[name] {
-                    extraPoints[extraIndex].append(plot.point(center, value))
+                    extraValues[extraIndex].append((center, value))
                 }
             }
         }
-        for (extraIndex, points) in extraPoints.enumerated() {
-            context.stroke(plot.line(points), with: .color(Theme.extraLine(extraIndex)), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+        // 선은 초기화 지점에서 끊고 새로 그림.
+        for (extraIndex, values) in extraValues.enumerated() {
+            plot.stroke(&context, plot.segments(values), color: Theme.extraLine(extraIndex), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
         }
-        context.stroke(plot.line(modelPoints), with: .color(Theme.modelLine), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        plot.stroke(&context, plot.segments(modelValues), color: Theme.modelLine, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
     }
 }
 
