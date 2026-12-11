@@ -330,10 +330,11 @@ private struct PlotArea {
         UsageAnalytics.segments(values) { $0.value }.map { $0.map { point($0.x, $0.value) } }
     }
 
-    /// 구간마다 꺾은선을 따로 그림. 초기화 뒤 점이 하나뿐인 구간은 점으로 표시.
+    /// 구간마다 꺾은선을 따로 그림. 초기화 뒤 새 구간에 점이 아직 하나뿐이면 점으로 표시.
+    /// 초기화 전에 점 하나만 남은 구간은 그리지 않음(이전 구간의 끝 값이라 혼자 떠 보임).
     func stroke(_ context: inout GraphicsContext, _ segments: [[CGPoint]], color: Color, style: StrokeStyle) {
-        for points in segments {
-            if points.count == 1, segments.count > 1, let only = points.first {
+        for (index, points) in segments.enumerated() {
+            if points.count == 1, index > 0, index == segments.count - 1, let only = points.first {
                 let radius = max(2, style.lineWidth)
                 context.fill(Path(ellipseIn: CGRect(x: only.x - radius, y: only.y - radius, width: radius * 2, height: radius * 2)), with: .color(color))
             }
