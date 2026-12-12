@@ -14,7 +14,7 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "1.0.1"
-    CURRENT_PROJECT_VERSION: "5"
+    CURRENT_PROJECT_VERSION: "6"
     CODE_SIGN_STYLE: Automatic
 packages:
   TokenIslandKit:
@@ -39,6 +39,9 @@ targets:
           - CFBundleURLName: com.ssangg77.tokenisland
             CFBundleURLSchemes: [tokenisland]
         ITSAppUsesNonExemptEncryption: false
+        # 앱을 닫아 둔 동안의 사용량 갱신 (알림용). BackgroundRefresh.identifier와 같아야 함.
+        BGTaskSchedulerPermittedIdentifiers: [com.ssangg77.tokenisland.refresh]
+        UIBackgroundModes: [fetch]
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         UILaunchScreen: {}

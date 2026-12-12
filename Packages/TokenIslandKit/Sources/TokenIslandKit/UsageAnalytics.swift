@@ -33,10 +33,42 @@ public struct UsageInsights: Hashable, Sendable {
     public var activeDays: Int
 }
 
+/// 차트 x축 눈금 간격.
+public enum AxisStep: Hashable, Sendable {
+    case hours(Int)
+    case days(Int)
+}
+
 /// 사용 기록 계산. 분석 화면의 재료.
 public enum UsageAnalytics {
     /// 초기화로 보는 사용률 하락 폭.
     static let resetDrop = 0.2
+
+    /// 앞 값에서 뒤 값으로 갈 때 한도가 초기화됐는지. 기록에 초기화 시각이 없어 값 하락으로 판단함.
+    /// 크게 떨어졌거나(20%p 초과), 낮은 값이어도 절반 아래로 떨어지면(3%p 초과) 초기화로 봄.
+    public static func isReset(from before: Double, to after: Double) -> Bool {
+        let drop = before - after
+        return drop > resetDrop || (drop > 0.03 && after < before * 0.5)
+    }
+
+    /// 시간순 항목을 초기화 지점에서 끊어 구간으로 나눔. 값이 없는 항목은 뺌.
+    /// 꺾은선을 구간마다 따로 그려 초기화 전 마지막 값과 초기화 뒤 값을 잇지 않게 함.
+    public static func segments<Item>(_ items: [Item], value: (Item) -> Double?) -> [[Item]] {
+        var result: [[Item]] = []
+        var current: [Item] = []
+        var last: Double?
+        for item in items {
+            guard let now = value(item) else { continue }
+            if let before = last, isReset(from: before, to: now), !current.isEmpty {
+                result.append(current)
+                current = []
+            }
+            current.append(item)
+            last = now
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
 
     public static func buckets(_ samples: [UsageSample], from start: Date, to end: Date, count: Int) -> [UsageBucket] {
         guard count > 0, end > start else { return [] }
@@ -67,15 +99,44 @@ public enum UsageAnalytics {
                     result[index].extras[name] = value
                 }
                 if let before = previous {
-                    if let a = before.session, let b = sample.session, a - b > resetDrop {
+                    if let a = before.session, let b = sample.session, isReset(from: a, to: b) {
                         result[index].sessionReset = true
                     }
-                    if let a = before.weekly, let b = sample.weekly, a - b > resetDrop {
+                    if let a = before.weekly, let b = sample.weekly, isReset(from: a, to: b) {
                         result[index].weeklyReset = true
                     }
                 }
             }
             previous = sample
+        }
+        return result
+    }
+
+    /// 구간 안의 x축 눈금 시각. 끝 날짜 0시를 기준으로 간격만큼 떨어진 정각만 고름.
+    /// 예: 4시간 간격이면 0, 4, 8, 12, 16, 20시. 1일 간격이면 날마다 0시.
+    public static func ticks(from start: Date, to end: Date, step: AxisStep, calendar: Calendar = .current) -> [Date] {
+        guard end > start else { return [] }
+        let component: Calendar.Component
+        let count: Int
+        switch step {
+        case .hours(let hours):
+            component = .hour
+            count = max(1, hours)
+        case .days(let days):
+            component = .day
+            count = max(1, days)
+        }
+        let anchor = calendar.startOfDay(for: end)
+        var result: [Date] = []
+        var offset = 0
+        while let tick = calendar.date(byAdding: component, value: offset, to: anchor), tick <= end {
+            if tick >= start { result.append(tick) }
+            offset += count
+        }
+        offset = -count
+        while let tick = calendar.date(byAdding: component, value: offset, to: anchor), tick >= start {
+            result.insert(tick, at: 0)
+            offset -= count
         }
         return result
     }

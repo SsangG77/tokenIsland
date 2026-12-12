@@ -227,24 +227,33 @@ private struct UsageChartView: View {
     }
 
     private func chart(tint: Color, hasWeekly: Bool, hasModel: Bool) -> some View {
-        Chart {
-            ForEach(visibleSamples, id: \.date) { sample in
-                if let session = sample.session {
-                    AreaMark(x: .value("시각", sample.date), y: .value("사용률", session * 100))
+        // 초기화 지점에서 선을 끊어 구간마다 따로 그림. 구간이 다르면 series 값이 달라 서로 이어지지 않음.
+        let samples = visibleSamples
+        let sessions = Array(UsageAnalytics.segments(samples) { $0.session }.enumerated())
+        let weeklies = hasWeekly ? Array(UsageAnalytics.segments(samples) { $0.weekly }.enumerated()) : []
+        let models = hasModel ? Array(UsageAnalytics.segments(samples) { $0.model }.enumerated()) : []
+        return Chart {
+            ForEach(sessions, id: \.offset) { item in
+                ForEach(item.element, id: \.date) { sample in
+                    AreaMark(x: .value("시각", sample.date), y: .value("사용률", (sample.session ?? 0) * 100), series: .value("구간", "session-\(item.offset)"), stacking: .unstacked)
                         .foregroundStyle(tint.opacity(0.35))
                         .interpolationMethod(.stepEnd)
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", session * 100), series: .value("한도", "session"))
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.session ?? 0) * 100), series: .value("한도", "session-\(item.offset)"))
                         .foregroundStyle(tint)
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                         .interpolationMethod(.stepEnd)
                 }
-                if hasWeekly, let weekly = sample.weekly {
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", weekly * 100), series: .value("한도", "weekly"))
+            }
+            ForEach(weeklies, id: \.offset) { item in
+                ForEach(item.element, id: \.date) { sample in
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.weekly ?? 0) * 100), series: .value("한도", "weekly-\(item.offset)"))
                         .foregroundStyle(Theme.ink)
                         .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
                 }
-                if hasModel, let modelValue = sample.model {
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", modelValue * 100), series: .value("한도", "model"))
+            }
+            ForEach(models, id: \.offset) { item in
+                ForEach(item.element, id: \.date) { sample in
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.model ?? 0) * 100), series: .value("한도", "model-\(item.offset)"))
                         .foregroundStyle(Theme.modelLine)
                         .lineStyle(StrokeStyle(lineWidth: 2))
                 }
