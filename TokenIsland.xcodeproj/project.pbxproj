@@ -10,6 +10,7 @@
 		66576765B335A66E8D96410B /* TokenIslandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 55C21AD3C45110D8D115D0E2 /* TokenIslandKit */; };
 		A3ABC6DAA688F01F1D136F14 /* TokenIslandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3E38CECE07BE5696F7E423CF /* TokenIslandKit */; };
 		A97E7A149CE1812A913268E2 /* TokenIslandWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4DEB613E11432C74D835D59C /* TokenIslandWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AD0000000000000000000001 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = AD0000000000000000000002 /* GoogleMobileAds */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +113,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				66576765B335A66E8D96410B /* TokenIslandKit in Frameworks */,
+				AD0000000000000000000001 /* GoogleMobileAds in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -180,6 +182,7 @@
 			name = TokenIsland;
 			packageProductDependencies = (
 				55C21AD3C45110D8D115D0E2 /* TokenIslandKit */,
+				AD0000000000000000000002 /* GoogleMobileAds */,
 			);
 			productName = TokenIsland;
 			productReference = A0579866B2B915D53964CA3C /* TokenIsland.app */;
@@ -237,6 +240,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				4756E0AAD64519BC76E4B3CF /* XCLocalSwiftPackageReference "Packages/TokenIslandKit" */,
+				AD0000000000000000000003 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1CA26CA326B0551D2E634404 /* Products */;
@@ -524,6 +528,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		AD0000000000000000000003 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		3E38CECE07BE5696F7E423CF /* TokenIslandKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -532,6 +547,11 @@
 		55C21AD3C45110D8D115D0E2 /* TokenIslandKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TokenIslandKit;
+		};
+		AD0000000000000000000002 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD0000000000000000000003 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
