@@ -10,7 +10,7 @@ struct UsageEntry: TimelineEntry {
     var isPro = true
 }
 
-/// 앱이 App Group에 저장한 마지막 사용량을 읽음. 위젯은 직접 조회하지 않음.
+/// 앱이 App Group에 저장한 마지막 사용량을 읽음. 값이 오래됐으면 위젯이 직접 조회함(`WidgetFetch`).
 struct UsageTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> UsageEntry {
         UsageEntry(date: Date(), snapshots: Provider.sampleSet.map { UsageSnapshot.sample($0) }, isPro: true)
@@ -21,8 +21,12 @@ struct UsageTimelineProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<UsageEntry>) -> Void) {
-        let next = Date().addingTimeInterval(15 * 60)
-        completion(Timeline(entries: [current()], policy: .after(next)))
+        Task {
+            // 앱을 닫아 둔 동안에도 새 값과 사용 기록이 남게 위젯이 직접 조회함.
+            await WidgetFetch.runIfNeeded()
+            let next = Date().addingTimeInterval(15 * 60)
+            completion(Timeline(entries: [current()], policy: .after(next)))
+        }
     }
 
     private func current() -> UsageEntry {
@@ -135,7 +139,8 @@ struct CompareTimelineProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: CompareWidgetIntent, in context: Context) async -> Timeline<CompareEntry> {
-        Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+        await WidgetFetch.runIfNeeded()
+        return Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
     }
 
     private func entry(for configuration: CompareWidgetIntent) -> CompareEntry {

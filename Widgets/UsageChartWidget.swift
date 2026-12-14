@@ -99,7 +99,8 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ChartWidgetIntent, in context: Context) async -> Timeline<ChartEntry> {
-        Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+        await WidgetFetch.runIfNeeded()
+        return Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
     }
 
     private func entry(for configuration: ChartWidgetIntent) -> ChartEntry {

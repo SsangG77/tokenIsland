@@ -1,7 +1,7 @@
 import Foundation
 import TokenIslandKit
 
-/// 서비스 연결에 쓰는 값. 기기 Keychain에만 둠.
+/// 서비스 연결에 쓰는 값. 기기 Keychain에만 둠 (앱과 위젯 공유).
 struct ProviderCredential: Codable, Equatable {
     /// 웹 로그인으로 얻은 Cookie 헤더 값.
     var cookie: String?
@@ -46,6 +46,11 @@ enum CredentialStore {
     static func delete(account: String) {
         Keychain.delete(key(account))
         if account == Account.primaryID(.claude) { Keychain.delete(legacyClaudeKey) }
+    }
+
+    /// 위젯도 읽을 수 있게 계정 로그인 값을 공유 그룹으로 옮김. 1.0.1까지는 앱 전용으로 저장했음.
+    static func shareWithWidgets(accounts: [String]) {
+        for account in accounts { Keychain.moveToSharedGroup(key(account)) }
     }
 
     /// 0.2.0까지 쓰던 Claude 저장 값을 새 형식으로 옮김.

@@ -31,8 +31,9 @@ enum WebIdentity {
 /// 서비스별 사용량 조회. 경로와 형식은 docs/data-sources.md 참고.
 enum ProviderFetcher {
     /// `onCredentialChange`는 조회 중 토큰을 갱신했을 때 새 값을 저장하라고 부름.
+    /// `allowsRefresh`가 false면 토큰을 갱신하지 않음(위젯). 갱신 토큰은 한 번만 쓸 수 있어 앱과 위젯이 동시에 갱신하면 로그인이 끊길 수 있음.
     static func fetch(
-        _ provider: Provider, credential: ProviderCredential,
+        _ provider: Provider, credential: ProviderCredential, allowsRefresh: Bool = true,
         onCredentialChange: @Sendable (ProviderCredential) -> Void = { _ in }
     ) async throws -> ProviderResult {
         let agent = credential.userAgent ?? WebIdentity.userAgent
@@ -77,6 +78,7 @@ enum ProviderFetcher {
             guard current.token?.isEmpty == false else { throw UsageError.notSignedIn }
             var didRefresh = false
             if GrokOAuth.needsRefresh(current) {
+                guard allowsRefresh else { throw UsageError.notSignedIn }
                 current = try await GrokOAuth.refresh(current)
                 onCredentialChange(current)
                 didRefresh = true
@@ -84,7 +86,7 @@ enum ProviderFetcher {
             let raw: Data
             do {
                 raw = try await grokCredits(current)
-            } catch UsageError.notSignedIn where !didRefresh && current.refreshToken?.isEmpty == false {
+            } catch UsageError.notSignedIn where allowsRefresh && !didRefresh && current.refreshToken?.isEmpty == false {
                 // 만료 시각보다 먼저 토큰이 끊긴 경우. 한 번만 갱신하고 다시 시도함.
                 current = try await GrokOAuth.refresh(current)
                 onCredentialChange(current)
@@ -104,7 +106,8 @@ enum ProviderFetcher {
                         return result
                     }
                 }
-                if let cookie = active.cookie.flatMap(CookieHeader.clean),
+                // 웹 화면(WKWebView) 조회는 앱에서만. 위젯은 메모리와 시간이 모자람.
+                if !isExtension, let cookie = active.cookie.flatMap(CookieHeader.clean),
                    let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: active.userAgent),
                    let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
                     return result
@@ -186,6 +189,9 @@ enum ProviderFetcher {
             return try parsed(raw) { try T3ChatUsageParser.parseUsage($0) }
         }
     }
+
+    /// 위젯 등 확장 프로그램에서 실행 중인지.
+    static let isExtension = Bundle.main.bundlePath.hasSuffix(".appex")
 
     private static func grokHeaders(_ credential: ProviderCredential) -> [String: String] {
         ["Authorization": "Bearer \(credential.token ?? "")", "x-xai-token-auth": "xai-grok-cli", "Accept": "application/json"]

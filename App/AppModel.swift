@@ -80,6 +80,7 @@ final class AppModel: ObservableObject {
 
     init() {
         CredentialStore.migrateLegacyClaude()
+        CredentialStore.shareWithWidgets(accounts: store.accounts().map(\.id))
         accounts = Self.loadAccounts(store)
         isDeveloperMode = (BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)) || DebugLaunch.isDemo
         hasPurchase = purchases.isEntitled
