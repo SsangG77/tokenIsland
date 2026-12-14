@@ -6,8 +6,8 @@ import Foundation
 enum BackgroundRefresh {
     /// Info.plist의 BGTaskSchedulerPermittedIdentifiers와 같아야 함.
     static let identifier = "com.ssangg77.tokenisland.refresh"
-    /// iOS에 요청하는 최소 간격.
-    static let interval: TimeInterval = 15 * 60
+    /// iOS에 요청하는 최소 간격. 실제 실행은 iOS가 정해 이보다 늦음. 짧게 요청해도 불이익은 없어 5분으로 둠.
+    static let interval: TimeInterval = 5 * 60
 
     /// 다음 갱신을 예약함. 앱이 뒤로 갈 때와 갱신이 돌 때마다 호출함. 같은 ID의 이전 예약은 바뀜.
     static func schedule() {

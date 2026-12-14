@@ -80,6 +80,7 @@ final class AppModel: ObservableObject {
 
     init() {
         CredentialStore.migrateLegacyClaude()
+        CredentialStore.shareWithWidgets(accounts: store.accounts().map(\.id))
         accounts = Self.loadAccounts(store)
         isDeveloperMode = (BuildChannel.isTestFlight && UserDefaults.standard.bool(forKey: Self.developerKey)) || DebugLaunch.isDemo
         hasPurchase = purchases.isEntitled
@@ -358,13 +359,39 @@ final class AppModel: ObservableObject {
     /// 계정의 사용 기록. 예시, 더미 계정은 예시 기록.
     func history(account: Account) -> [UsageSample] {
         if isShowingSampleData || isDemo(account) {
-            let sample = UsageAnalytics.sampleHistory(account.provider)
+            var sample = UsageAnalytics.sampleHistory(account.provider)
+            if DebugLaunch.isSparse {
+                let cutoff = Date().addingTimeInterval(-5 * 3600)
+                sample.removeAll { $0.date > cutoff }
+            }
             guard account.id == Self.demoSecond.id else { return sample }
             // 두 번째 더미 계정은 값이 달라 보이게 함.
             return sample.map { UsageSample(date: $0.date, session: $0.session.map { $0 * 0.55 }, weekly: $0.weekly.map { min(1, $0 * 1.3) }, model: $0.model.map { $0 * 0.4 }) }
         }
         // 무료의 3일 제한은 화면에서 흐리게 가려서 적용함. 기록은 전부 넘김.
         return store.history(account: account.id)
+    }
+
+    /// 앱이 앞에 있는 동안 갱신 간격. 갱신마다 사용 기록도 남음(UsageStore.historyInterval과 같음).
+    /// 1분: 비슷한 Claude 사용량 메뉴 막대 앱이 고를 수 있는 30초~10분 중 중간값. 더 짧으면 서비스가 차단할 위험.
+    static let foregroundInterval: TimeInterval = 60
+    private var autoRefreshTask: Task<Void, Never>?
+
+    /// 앱이 앞에 있는 동안 `foregroundInterval`마다 갱신. 앱이 뒤로 가면 `stopAutoRefresh`.
+    func startAutoRefresh() {
+        guard autoRefreshTask == nil else { return }
+        autoRefreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Self.foregroundInterval * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                await self.refresh()
+            }
+        }
+    }
+
+    func stopAutoRefresh() {
+        autoRefreshTask?.cancel()
+        autoRefreshTask = nil
     }
 
     /// - Parameter inBackground: iOS가 뒤에서 깨워 돌리는 갱신. Live Activity는 앱이 앞에 있을 때만 시작할 수 있어,

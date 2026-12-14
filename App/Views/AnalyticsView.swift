@@ -37,7 +37,7 @@ struct AnalyticsView: View {
                 if model.isDemo(provider) {
                     NoticeBanner(text: "개발자 모드: 더미 기록")
                 } else if !model.isConnected(provider) {
-                    NoticeBanner(text: "흐린 화면은 예시 기록. 로그인 시 실제 기록이 15분 간격으로 누적")
+                    NoticeBanner(text: "흐린 화면은 예시 기록. 로그인 시 실제 기록 자동 누적")
                 }
                 content
             }
@@ -98,13 +98,13 @@ struct AnalyticsView: View {
                 CurrentSessionSection(snapshot: snapshot, history: history, now: now)
             }
             // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
-            HistorySection(provider: provider, snapshot: snapshot, history: history, period: $period, now: now, onPro: { isShowingPro = true })
+            HistorySection(provider: provider, snapshot: snapshot, history: UsageAnalytics.filled(history, snapshot: snapshot, now: now), period: $period, now: now, onPro: { isShowingPro = true })
             ActivitySection(provider: provider, history: history, now: now)
                 .proLock(!model.isPro, title: "Pro로 22주 활동 보기") { isShowingPro = true }
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
                 .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
         } else {
-            NoticeBanner(text: "기록 누적 중. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장")
+            NoticeBanner(text: "기록 누적 중. 앱 사용 중 1분마다, 앱을 닫아 둔 동안은 위젯과 백그라운드 갱신 때 저장")
         }
     }
 
@@ -415,6 +415,12 @@ private struct CurrentSessionSection: View {
 
     private var windowStart: Date { windowEnd.addingTimeInterval(-windowLength) }
 
+    /// 서비스가 준 초기화 시각이 있음. 없으면 창 위치가 추정값.
+    private var hasKnownReset: Bool {
+        guard let reset = snapshot.session?.resetsAt else { return false }
+        return reset > now
+    }
+
     private var resetText: String {
         guard let reset = snapshot.session?.resetsAt, reset > now else { return "재설정 시각 미확인" }
         return "재설정 \(reset.formatted(date: .omitted, time: .shortened))"
@@ -442,20 +448,19 @@ private struct CurrentSessionSection: View {
         let plot = PlotArea(size: size)
         plot.drawGrid(&context)
 
-        let samples = history.filter { $0.date >= windowStart && $0.date <= now }
         let nowX = position(now)
         let tint = snapshot.provider.tint
 
-        /// 기록과 지금 값을 이어 초기화 지점에서 끊은 구간.
-        func segments(_ value: (UsageSample) -> Double?, current: Double?) -> [[CGPoint]] {
-            var values = samples.compactMap { sample -> (x: Double, value: Double)? in
-                guard let value = value(sample) else { return nil }
-                return (position(sample.date), value)
-            }
-            if let current { values.append((nowX, current)) }
+        /// 창 시작점, 기록, 지금 값을 이어 초기화 지점에서 끊은 구간.
+        /// 앱을 닫아 둔 동안 기록이 없어도 세션 시작부터 지금까지 선이 보이게 시작점을 넣음.
+        func segments(_ value: (UsageSample) -> Double?, current: Double?, start: UsageAnalytics.WindowStart = .lastBefore) -> [[CGPoint]] {
+            let values = UsageAnalytics.windowPoints(history, from: windowStart, to: now, start: start, current: current, value: value)
+                .map { (x: position($0.date), value: $0.value) }
             return plot.segments(values)
         }
-        let sessionSegments = segments({ $0.session }, current: snapshot.session?.usedFraction)
+        // 세션은 창 시작에 0에서 출발. 초기화 시각을 모르면 창 시작도 추정이라 시작점을 넣지 않음.
+        let sessionStart: UsageAnalytics.WindowStart = hasKnownReset ? .zero : .none
+        let sessionSegments = segments({ $0.session }, current: snapshot.session?.usedFraction, start: sessionStart)
         let weeklySegments = segments({ $0.weekly }, current: snapshot.weekly?.usedFraction)
         let modelSegments = segments({ $0.model }, current: snapshot.model?.usedFraction)
 

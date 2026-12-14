@@ -34,9 +34,12 @@ enum DebugLaunch {
     static let tab = UserDefaults.standard.string(forKey: "debugTab")
     /// 분석 화면 사용 기록의 처음 기간. 예: "12h".
     static let period = UserDefaults.standard.string(forKey: "debugPeriod")
+    /// 더미 기록에서 최근 5시간을 비움. 앱을 닫아 둬 기록이 없는 상황 재현용.
+    static let isSparse = UserDefaults.standard.bool(forKey: "debugSparse")
     #else
     static let isDemo = false
     static let tab: String? = nil
     static let period: String? = nil
+    static let isSparse = false
     #endif
 }

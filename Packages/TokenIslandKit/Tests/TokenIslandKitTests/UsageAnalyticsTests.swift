@@ -37,6 +37,51 @@ final class UsageAnalyticsTests: XCTestCase {
         XCTAssertTrue(UsageAnalytics.segments([Double]()) { $0 }.isEmpty)
     }
 
+    func testWindowPointsStartSessionAtZeroWithoutRecords() {
+        // 앱을 닫아 둔 동안 기록 없음: 창 시작 0%에서 지금 36%까지 선이 이어져야 함.
+        let windowStart = start
+        let now = start.addingTimeInterval(88 * 60)
+        let old = [UsageSample(date: start.addingTimeInterval(-3 * 3600), session: 0.8, weekly: 0.1, model: 0.05)]
+        let session = UsageAnalytics.windowPoints(old, from: windowStart, to: now, start: .zero, current: 0.36) { $0.session }
+        XCTAssertEqual(session.map(\.value), [0, 0.36])
+        XCTAssertEqual(session.first?.date, windowStart)
+        XCTAssertEqual(UsageAnalytics.segments(session) { $0.value }.count, 1)
+        // 주간은 창 시작 전 마지막 값에서 시작.
+        let weekly = UsageAnalytics.windowPoints(old, from: windowStart, to: now, start: .lastBefore, current: 0.12) { $0.weekly }
+        XCTAssertEqual(weekly.map(\.value), [0.1, 0.12])
+        // 시작점이 없으면 지금 값 하나뿐.
+        XCTAssertEqual(UsageAnalytics.windowPoints(old, from: windowStart, to: now, start: .none, current: 0.36) { $0.session }.count, 1)
+    }
+
+    func testWindowPointsKeepRecordsInsideWindow() {
+        let now = start.addingTimeInterval(3 * 3600)
+        let history = [
+            UsageSample(date: start.addingTimeInterval(-600), session: 0.9, weekly: 0.2),
+            UsageSample(date: start, session: 0.02, weekly: 0.2),
+            UsageSample(date: start.addingTimeInterval(3600), session: 0.2, weekly: 0.25),
+            UsageSample(date: now, session: 0.4, weekly: 0.3),
+        ]
+        let session = UsageAnalytics.windowPoints(history, from: start, to: now, start: .zero, current: 0.41) { $0.session }
+        // 시작 시각 기록은 시작점 대신, 지금 시각 기록은 지금 값으로 바뀜. 창 밖(0.9)은 뺌.
+        XCTAssertEqual(session.map(\.value), [0.02, 0.2, 0.41])
+    }
+
+    func testFilledAddsSessionStartAndLatestValue() {
+        // 이전 세션 기록 뒤 앱을 닫아 둠. 새 세션은 4시간 뒤 시작, 지금 36%.
+        let now = start.addingTimeInterval(6 * 3600)
+        let reset = now.addingTimeInterval(3 * 3600)
+        let snapshot = UsageSnapshot(provider: .claude, session: LimitWindow(usedFraction: 0.36, resetsAt: reset), weekly: LimitWindow(usedFraction: 0.12, resetsAt: nil), fetchedAt: now)
+        let history = [UsageSample(date: start, session: 0.8, weekly: 0.1)]
+        let filled = UsageAnalytics.filled(history, snapshot: snapshot, now: now)
+        let sessionStart = reset.addingTimeInterval(-snapshot.length(.session))
+        XCTAssertEqual(filled.map(\.date), [start, sessionStart, now])
+        XCTAssertEqual(filled.map(\.session), [0.8, 0, 0.36])
+        // 이전 세션(0.8)과 새 세션(0 → 0.36)은 따로 그림.
+        XCTAssertEqual(UsageAnalytics.segments(filled) { $0.session }.map(\.count), [1, 2])
+        // 주간은 시작점이 없어 이전 값에서 지금 값으로 이어짐.
+        XCTAssertEqual(UsageAnalytics.segments(filled) { $0.weekly }.map(\.count), [2])
+    }
+
     func testInsightsCountLimitHitsOncePerRun() {
         let samples = [0.5, 1.0, 1.0, 0.1, 1.0].enumerated().map { index, value in
             UsageSample(date: start.addingTimeInterval(Double(index) * 900), session: value, weekly: 0.5)
