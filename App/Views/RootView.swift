@@ -76,6 +76,9 @@ struct RootView: View {
 }
 
 private extension RootView {
+    /// 탭바 높이보다 살짝 크게 잡은 페이지 아래 여백.
+    var pageBottomInset: CGFloat { tabBarHeight + 12 }
+
     /// 처음 열 탭. 시뮬레이터 개발 빌드에서는 실행 인자 `-debugTab island`처럼 바꿀 수 있음.
     static var startTab: RootTab {
         switch DebugLaunch.tab {
