@@ -41,13 +41,29 @@ final class UsageStoreTests: XCTestCase {
     func testHistoryKeepsMinimumInterval() {
         let t0 = Date(timeIntervalSince1970: 1_000_000)
         store.save(snapshot(.claude, session: 0.1, at: t0))
-        store.save(snapshot(.claude, session: 0.2, at: t0.addingTimeInterval(5 * 60)))
-        store.save(snapshot(.claude, session: 0.3, at: t0.addingTimeInterval(16 * 60)))
+        store.save(snapshot(.claude, session: 0.2, at: t0.addingTimeInterval(30)))
+        store.save(snapshot(.claude, session: 0.3, at: t0.addingTimeInterval(90)))
 
         let history = store.history(for: .claude)
         XCTAssertEqual(history.count, 2)
         XCTAssertEqual(history.last?.session ?? 0, 0.3, accuracy: 0.0001)
         XCTAssertTrue(store.history(for: .chatgpt).isEmpty)
+    }
+
+    func testHistoryThinsOldSamplesKeepingPeak() {
+        // 1분마다 30분 기록 뒤 3일 지남: 오래된 기록은 15분 간격으로 솎되 세션 최고치는 남김.
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        for minute in 0..<30 {
+            let session = minute == 7 ? 0.9 : 0.1
+            store.save(snapshot(.claude, session: session, at: t0.addingTimeInterval(Double(minute) * 60)))
+        }
+        XCTAssertEqual(store.history(for: .claude).count, 30)
+        store.save(snapshot(.claude, session: 0.2, at: t0.addingTimeInterval(3 * 86_400)))
+        let history = store.history(for: .claude)
+        XCTAssertEqual(history.count, 3)
+        XCTAssertEqual(history[0].session ?? 0, 0.9, accuracy: 0.0001)
+        XCTAssertEqual(history[0].date, t0)
+        XCTAssertEqual(history[1].date, t0.addingTimeInterval(15 * 60))
     }
 
     func testHistoryDropsOldSamples() {

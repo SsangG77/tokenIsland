@@ -37,7 +37,7 @@ struct AnalyticsView: View {
                 if model.isDemo(provider) {
                     NoticeBanner(text: "개발자 모드: 더미 기록")
                 } else if !model.isConnected(provider) {
-                    NoticeBanner(text: "흐린 화면은 예시 기록. 로그인 시 실제 기록이 15분 간격으로 누적")
+                    NoticeBanner(text: "흐린 화면은 예시 기록. 로그인 시 실제 기록 자동 누적")
                 }
                 content
             }
@@ -104,7 +104,7 @@ struct AnalyticsView: View {
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
                 .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
         } else {
-            NoticeBanner(text: "기록 누적 중. 앱이 사용량을 갱신할 때마다 15분 간격으로 저장")
+            NoticeBanner(text: "기록 누적 중. 앱 사용 중 1분마다, 앱을 닫아 둔 동안은 위젯과 백그라운드 갱신 때 저장")
         }
     }
 

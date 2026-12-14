@@ -372,6 +372,28 @@ final class AppModel: ObservableObject {
         return store.history(account: account.id)
     }
 
+    /// 앱이 앞에 있는 동안 갱신 간격. 갱신마다 사용 기록도 남음(UsageStore.historyInterval과 같음).
+    /// 1분: 비슷한 Claude 사용량 메뉴 막대 앱이 고를 수 있는 30초~10분 중 중간값. 더 짧으면 서비스가 차단할 위험.
+    static let foregroundInterval: TimeInterval = 60
+    private var autoRefreshTask: Task<Void, Never>?
+
+    /// 앱이 앞에 있는 동안 `foregroundInterval`마다 갱신. 앱이 뒤로 가면 `stopAutoRefresh`.
+    func startAutoRefresh() {
+        guard autoRefreshTask == nil else { return }
+        autoRefreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Self.foregroundInterval * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                await self.refresh()
+            }
+        }
+    }
+
+    func stopAutoRefresh() {
+        autoRefreshTask?.cancel()
+        autoRefreshTask = nil
+    }
+
     /// - Parameter inBackground: iOS가 뒤에서 깨워 돌리는 갱신. Live Activity는 앱이 앞에 있을 때만 시작할 수 있어,
     ///   새로 띄우지 않고 값만 갱신함. (뒤에서 다시 띄우려 하면 켜져 있던 것만 꺼짐)
     func refresh(inBackground: Bool = false) async {

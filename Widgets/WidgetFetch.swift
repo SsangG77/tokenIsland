@@ -5,8 +5,9 @@ import TokenIslandKit
 /// - 로그인 값은 앱이 Keychain 공유 그룹에 둔 것을 읽기만 함. 토큰 갱신은 앱에서만 함.
 /// - 여러 위젯이 동시에 새로 고쳐도 한 번만 조회함. 최근에 받은 값이 있으면 조회하지 않음.
 enum WidgetFetch {
-    /// 이보다 최근에 받은 값이 있으면 조회하지 않음. 사용 기록 간격(15분)보다 조금 짧게 둠.
-    static let minimumInterval: TimeInterval = 10 * 60
+    /// 이보다 최근에 받은 값이 있으면 조회하지 않음. 여러 위젯이 거의 동시에 새로 고칠 때 중복 조회를 막음.
+    /// 위젯 새로 고침 요청은 15분 유지: iOS가 위젯마다 하루 새로 고침 횟수(약 40~70회)를 정해 두어 더 짧게 요청하면 낮에 다 써 버림.
+    static let minimumInterval: TimeInterval = 5 * 60
     /// 위젯 새로 고침에 쓸 수 있는 시간이 짧아 전체 조회 시간을 제한함.
     static let timeLimit: TimeInterval = 12
 
