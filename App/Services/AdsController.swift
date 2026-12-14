@@ -10,9 +10,9 @@ enum AdsConfig {
     /// 개발 중에 실제 광고를 누르면 AdMob 계정이 정지될 수 있어서임.
     static var bannerUnitID: String {
         #if DEBUG
-        "ca-app-pub-3940256099942544/2435281174"
+        return "ca-app-pub-3940256099942544/2435281174"
         #else
-        "ca-app-pub-3545555975398754/6712403414" // Token Island, Free Banner
+        return "ca-app-pub-3545555975398754/6712403414" // Token Island, Free Banner
         #endif
     }
 }
