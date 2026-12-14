@@ -111,7 +111,7 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
   - 사용률은 `1 - remaining / total`. 토큰 값이 있으면 그 값을 먼저 씀 (`GrokUsageParser.parseRateLimits`)
   - 창 길이는 `windowSizeSeconds`, 리셋 시각은 `waitTimeSeconds`가 있을 때만
 - 세션 받기: OAuth 로그인이 끝나면 같은 로그인 화면에서 `accounts.x.ai/sign-in?redirect=grok-com`을 열어 grok.com `sso` 쿠키를 기다림 (최대 8초). 받으면 `ProviderCredential.cookie`에 저장함. 못 받아도 토큰 연결은 그대로 됨
-- 조회 순서: 크레딧 응답 → 예전 결제 응답(`/v1/billing`) → grok.com 웹 크레딧(토큰) → 요청 수 한도(토큰) → 요청 수 한도(저장한 쿠키, 웹 화면) → 진행 중인 주기를 0%로 표시
+- 조회 순서 (2026-12-14 변경 전. 무료 계정은 아래 "Grok 무료 계정 실제 응답" 참고): 크레딧 응답 → 예전 결제 응답(`/v1/billing`) → grok.com 웹 크레딧(토큰) → 요청 수 한도(토큰) → 요청 수 한도(저장한 쿠키, 웹 화면) → 진행 중인 주기를 0%로 표시
 - 토큰 직접 전송 (2026-12-09 추가): grok.com은 `Authorization: Bearer <OAuth 접근 토큰>`을 받음. 쿠키와 WKE가 필요 없고 다시 로그인하지 않아도 됨
   - `GET grok.com/rest/grok/credits` (크레딧 응답과 같은 모양), `POST grok.com/rest/rate-limits` (`grok-3`, `grok-4` 순서)
   - 확인: 틀린 토큰을 보내면 응답이 `No credentials presented [WKE...]`에서 `Invalid bearer token`으로 바뀜 (세 주소 모두, URLSession과 같은 방식의 요청). CodexBar도 같은 토큰을 `grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig`에 보냄
@@ -124,6 +124,19 @@ OAuth 경로 (Claude Code 로그인 정보 필요, 데스크톱 전용)
 - 이 기능 전에 연결한 무료 계정은 쿠키가 없어 0%로 보임. 다시 로그인하면 요청 수 한도를 시도함
 - 확인: 로그인 안 한 상태의 401 응답, 세션 없을 때 로그인 화면으로 넘어가는 동작 (시뮬레이터), OAuth 승인 주소가 `accounts.x.ai/sign-in`으로 가는 것
 - 미확인: 로그인한 계정의 실제 응답 모양, OAuth 로그인 뒤 grok.com 세션이 자동으로 생기는지, 화면 안 요청이 WKE 검사를 통과하는지, 앱이 뒤에 있을 때 웹 화면 조회가 되는지
+
+## Grok 무료 계정 실제 응답 (2026-12-14)
+
+맥 내장 브라우저에 로그인된 무료 계정(grok.com 설정의 계획 "무료")으로 직접 확인함. 웹 세션 기준이고 CLI OAuth 토큰 기준은 아님.
+
+- grok.com 설정 메뉴에 사용량 항목이 없음 (계정, 화면 스타일, 행동 유형, 알림, 맞춤 설정, Connect Apps, 스킬, 자동화, 데이터 제어)
+- `GET grok.com/rest/grok/credits` 200: `currentPeriod` 주간(시작 2026-12-09, 끝 2026-12-16), `creditUsagePercent: 0`, `productUsage: []`, `isUnifiedBillingUser: true`
+- `POST grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig` 200: 주기 시작과 끝만 있고 사용률 필드(1.1)는 빠져 있음. 필드 번호 1.8.2.1, 1.8.3.1이 실제 응답과 맞음 (시작은 1.4.1, 끝은 1.5.1에도 있음)
+- `POST grok.com/rest/rate-limits` 200: `grok-3`은 `{"windowSizeSeconds":86400,"remainingQueries":30,"totalQueries":30}`, `grok-4`는 7회. `lowEffortRateLimits`, `highEffortRateLimits`는 null
+- `GET grok.com/rest/plan/profile` 200: `dominantPlan: "free"`
+- 공식 CLI(xai-org/grok-build)는 무료와 X Basic 계정에서 `/usage` 명령을 막고 업그레이드 안내를 띄움 (`app_view.rs`의 `TIER_RESTRICTED_COMMANDS`). 무료 한도를 다 쓰면 429 `subscription:free-usage-exhausted`
+- 그래서 조회 순서를 바꿈: `/v1/settings`가 무료이고 크레딧이 0%면 요청 수 한도를 먼저 보여 줌. 못 읽으면 주간 0%를 그대로 보여 줌
+- 미확인: 무료 계정이 쓰면 `creditUsagePercent`가 오르는지 (확인한 계정은 이번 주 사용 0), CLI OAuth 토큰으로 `cli-chat-proxy.grok.com/v1/billing?format=credits`와 `grok.com/rest/rate-limits`를 불렀을 때의 응답, Limits 앱이 무료 계정에 보여 주는 값
 
 ## 출처
 

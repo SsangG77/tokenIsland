@@ -93,8 +93,32 @@ enum ProviderFetcher {
             // 요금제 이름은 선택 값. 실패해도 사용량은 보여 줌.
             let settings = try? await send("https://cli-chat-proxy.grok.com/v1/settings", headers: grokHeaders(current), timeout: 5)
             let plan = settings.flatMap { GrokUsageParser.planName(settings: $0) }
+            let bearer = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "application/json", "Content-Type": "application/json", "Origin": "https://grok.com"]
+            // 요청 수 한도. 토큰으로 먼저 읽고, 안 되면 로그인 때 받은 grok.com 세션으로 웹 화면에서 읽음.
+            let active = current
+            func grokRateLimits() async -> ProviderResult? {
+                for model in ["grok-3", "grok-4"] {
+                    let body = try? JSONSerialization.data(withJSONObject: ["requestKind": "DEFAULT", "modelName": model])
+                    if let limits = try? await send("https://grok.com/rest/rate-limits", method: "POST", headers: bearer, body: body, timeout: 8),
+                       let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                        return result
+                    }
+                }
+                if let cookie = active.cookie.flatMap(CookieHeader.clean),
+                   let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: active.userAgent),
+                   let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
+                    return result
+                }
+                return nil
+            }
             do {
-                return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }
+                let credits = try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }
+                // 무료 계정은 크레딧 응답이 주간 0%로 옴 (2026-12-14 실제 무료 계정 응답). 실제로 줄어드는 값은 하루 요청 수라서 그 값을 먼저 보여 줌.
+                if credits.snapshot.session?.usedFraction == 0, let settings, GrokUsageParser.isFreeTier(settings: settings),
+                   let limits = await grokRateLimits() {
+                    return limits
+                }
+                return credits
             } catch let failure as FetchFailure where (failure.underlying as? UsageError) == .noQuota {
                 // 크레딧 형식에 사용률이 없으면 예전 결제 응답을 시도함.
                 if let legacy = try? await send("https://cli-chat-proxy.grok.com/v1/billing", headers: grokHeaders(current)),
@@ -102,7 +126,6 @@ enum ProviderFetcher {
                     return result
                 }
                 // grok.com은 같은 토큰을 Bearer로 받음 (쿠키와 브라우저 키 증명 없이). 웹 크레딧, 그다음 요청 수 한도를 읽음.
-                let bearer = ["Authorization": "Bearer \(current.token ?? "")", "Accept": "application/json", "Content-Type": "application/json", "Origin": "https://grok.com"]
                 if let web = try? await send("https://grok.com/rest/grok/credits", headers: bearer, timeout: 8),
                    let result = try? parsed(web, { try GrokUsageParser.parseCredits($0, plan: plan, zeroWhenMissing: false) }) {
                     return result
@@ -113,19 +136,7 @@ enum ProviderFetcher {
                    let result = try? parsed(proto, { try GrokUsageParser.parseCreditsProto($0, plan: plan) }) {
                     return result
                 }
-                for model in ["grok-3", "grok-4"] {
-                    let body = try? JSONSerialization.data(withJSONObject: ["requestKind": "DEFAULT", "modelName": model])
-                    if let limits = try? await send("https://grok.com/rest/rate-limits", method: "POST", headers: bearer, body: body, timeout: 8),
-                       let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
-                        return result
-                    }
-                }
-                // 로그인 때 받은 grok.com 세션이 있으면 웹 화면으로 요청 수 한도를 읽음. 실패해도 아래로 넘어감.
-                if let cookie = current.cookie.flatMap(CookieHeader.clean),
-                   let limits = try? await GrokWebLimits.fetch(cookie: cookie, userAgent: current.userAgent),
-                   let result = try? parsed(limits, { try GrokUsageParser.parseRateLimits($0, plan: plan) }) {
-                    return result
-                }
+                if let limits = await grokRateLimits() { return limits }
                 // 그것도 없으면 진행 중인 주기를 0%로 봄.
                 return try parsed(raw) { try GrokUsageParser.parseCredits($0, plan: plan) }
             }

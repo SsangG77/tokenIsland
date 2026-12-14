@@ -105,6 +105,39 @@ final class ProviderParsersTests: XCTestCase {
         XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data([0x0a, 0x7f, 0x01]), now: at)) { XCTAssertEqual($0 as? UsageError, .unexpectedResponse) }
     }
 
+    /// 무료 계정이 grok.com에서 실제로 받은 응답 (2026-12-14).
+    func testGrokFreeAccountRealResponses() throws {
+        let at = Date(timeIntervalSince1970: 1_797_200_000)
+        let credits = #"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-09T05:24:17.752Z","end":"2026-12-16T05:24:17.752Z"},"creditUsagePercent":0,"onDemandCap":null,"onDemandUsed":null,"productUsage":[],"history":[],"isUnifiedBillingUser":true,"prepaidBalance":{"val":"0"},"topUpMethod":"TOP_UP_METHOD_SAVED_PAYMENT_METHOD","additionalUsageLimit":{"state":"STATE_NONE","limit":null,"spent":{"val":"0"},"resetsAt":"2027-01-01T00:00:00Z"},"additionalUsageLimitUnknown":false,"billingPeriodStart":"2026-12-09T05:24:17.752Z","billingPeriodEnd":"2026-12-16T05:24:17.752Z"}}"#
+        let weekly = try GrokUsageParser.parseCredits(Data(credits.utf8), plan: "Free", now: at, zeroWhenMissing: false)
+        XCTAssertEqual(weekly.session?.usedFraction, 0)
+        XCTAssertEqual(weekly.length(.session), 604_800, accuracy: 1)
+        XCTAssertEqual(weekly.plan, "Free")
+
+        let limits = #"{"windowSizeSeconds":86400,"remainingQueries":30,"totalQueries":30,"lowEffortRateLimits":null,"highEffortRateLimits":null}"#
+        let daily = try GrokUsageParser.parseRateLimits(Data(limits.utf8), now: at)
+        XCTAssertEqual(daily.session?.usedFraction, 0)
+        XCTAssertEqual(daily.length(.session), 86_400)
+        XCTAssertNil(daily.session?.resetsAt)
+        XCTAssertEqual(daily.plan, "Free")
+
+        // gRPC-web 응답. 사용률이 0이면 필드 1.1이 빠져서 옴.
+        let hex = "00000000520a50220c0881cce3d8061080b8cae6022a0c0881c188d9061080b8cae602421e0802120c0881cce3d8061080b8cae6021a0c0881c188d9061080b8cae602580162006801720c08011a0022060880d9dbd906800000000f677270632d7374617475733a300d0a"
+        var bytes: [UInt8] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            bytes.append(UInt8(hex[index..<next], radix: 16)!)
+            index = next
+        }
+        XCTAssertThrowsError(try GrokUsageParser.parseCreditsProto(Data(bytes), now: at)) { XCTAssertEqual($0 as? UsageError, .noQuota) }
+
+        XCTAssertTrue(GrokUsageParser.isFreeTier(settings: Data(#"{"subscription_tier_display":"Free"}"#.utf8)))
+        XCTAssertTrue(GrokUsageParser.isFreeTier(settings: Data(#"{"subscription_tier_display":""}"#.utf8)))
+        XCTAssertFalse(GrokUsageParser.isFreeTier(settings: Data(#"{"subscription_tier_display":"SuperGrok"}"#.utf8)))
+        XCTAssertFalse(GrokUsageParser.isFreeTier(settings: Data("{}".utf8)))
+    }
+
     func testGrokCreditsFallbacks() throws {
         let at = ISO8601DateFormatter().date(from: "2026-08-10T00:00:00Z")!
         // 사용률이 없으면 추가 사용량 비율을 씀.

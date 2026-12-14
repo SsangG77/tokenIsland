@@ -206,7 +206,8 @@ public enum PerplexityUsageParser {
 /// Grok. `GET cli-chat-proxy.grok.com/v1/billing?format=credits` (Grok CLI OAuth 토큰).
 /// 형식: `{"config":{"creditUsagePercent":12.5,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"...","end":"..."},
 /// "billingPeriodEnd":"...","onDemandCap":{"val":1000},"onDemandUsed":{"val":250}},"subscriptionTier":"SuperGrok"}`
-/// 형식 출처는 CodexBar 문서와 테스트. 실제 계정 응답으로는 미확인.
+/// 형식 출처는 CodexBar 문서와 테스트, xai-org/grok-build `extensions/billing.rs`.
+/// 무료 계정의 grok.com 웹 응답(`/rest/grok/credits`)으로 확인함 (2026-12-14). 유료 계정과 CLI 주소 응답은 미확인.
 public enum GrokUsageParser {
     /// `plan`은 `/v1/settings`의 `subscription_tier_display`. 없으면 응답의 `subscriptionTier`를 씀.
     public static func parseCredits(_ data: Data, plan: String? = nil, now: Date = Date(), zeroWhenMissing: Bool = true) throws -> UsageSnapshot {
@@ -295,7 +296,8 @@ public enum GrokUsageParser {
     /// 무료 계정의 요청 수 한도. `POST grok.com/rest/rate-limits` (grok.com 웹 세션).
     /// 형식: `{"windowSizeSeconds":7200,"remainingQueries":8,"totalQueries":10,"waitTimeSeconds":1200}`
     /// 토큰 방식 모델은 `remainingTokens`, `totalTokens`도 줌. 있으면 그 값을 먼저 씀.
-    /// 형식 출처는 공개된 브라우저 확장들. 실제 계정 응답으로는 미확인.
+    /// 무료 계정 실제 응답 (2026-12-14): `{"windowSizeSeconds":86400,"remainingQueries":30,"totalQueries":30,"lowEffortRateLimits":null,"highEffortRateLimits":null}`
+    /// (`grok-3` 하루 30회, `grok-4` 하루 7회).
     public static func parseRateLimits(_ data: Data, plan: String? = nil, now: Date = Date()) throws -> UsageSnapshot {
         guard let root = JSONRead.object(data) else { throw UsageError.unexpectedResponse }
         func used(_ remainingKey: String, _ totalKey: String) -> Double? {
@@ -395,6 +397,14 @@ public enum GrokUsageParser {
     public static func isRateLimits(_ data: Data) -> Bool {
         guard let root = JSONRead.object(data) else { return false }
         return root["totalQueries"] != nil || root["totalTokens"] != nil
+    }
+
+    /// `/v1/settings` 응답이 무료 계정인지. 무료는 `subscription_tier_display`가 "Free"이거나 빈 글자임 (xai-org/grok-build `tier.rs`).
+    /// 키가 없으면 알 수 없으므로 무료로 보지 않음.
+    public static func isFreeTier(settings data: Data) -> Bool {
+        guard let tier = JSONRead.object(data)?["subscription_tier_display"] as? String else { return false }
+        let name = tier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return name.isEmpty || name == "free"
     }
 
     /// `GET cli-chat-proxy.grok.com/v1/settings` 응답에서 요금제 이름을 읽음.
