@@ -67,6 +67,9 @@ final class AppModel: ObservableObject {
     private static let autoStartKey = "island.autoStart.v1"
     private static let keepOnKey = "island.keepOn.v1"
 
+    /// 앱 전체가 쓰는 하나의 모델. 화면과 백그라운드 갱신이 같은 것을 씀.
+    static let shared = AppModel()
+
     private let store = SharedStore.make()
     /// iCloud 동기화. 계정 목록과 설정만 올리고 로그인 값은 올리지 않음.
     private let cloud = CloudSettings()
@@ -364,7 +367,9 @@ final class AppModel: ObservableObject {
         return store.history(account: account.id)
     }
 
-    func refresh() async {
+    /// - Parameter inBackground: iOS가 뒤에서 깨워 돌리는 갱신. Live Activity는 앱이 앞에 있을 때만 시작할 수 있어,
+    ///   새로 띄우지 않고 값만 갱신함. (뒤에서 다시 띄우려 하면 켜져 있던 것만 꺼짐)
+    func refresh(inBackground: Bool = false) async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -372,7 +377,7 @@ final class AppModel: ObservableObject {
         // 앱을 열거나 새로 고칠 때 iCloud 값도 다시 맞춤.
         applyCloud(Set(CloudSettings.Key.allCases))
         // 조회가 끝나기 전에 앱을 나가도 다시 켜지도록 먼저 확인함.
-        await keepIslandRunning()
+        if !inBackground { await keepIslandRunning() }
 
         let targets = accounts
         guard !targets.isEmpty else {
@@ -382,7 +387,7 @@ final class AppModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
                 await updateIsland()
             }
-            await keepIslandRunning()
+            if !inBackground { await keepIslandRunning() }
             return
         }
 
@@ -415,6 +420,7 @@ final class AppModel: ObservableObject {
 
         WidgetCenter.shared.reloadAllTimelines()
         await updateIsland()
+        guard !inBackground else { return }
         await keepIslandRunning()
         await autoStartIfNeeded()
     }
