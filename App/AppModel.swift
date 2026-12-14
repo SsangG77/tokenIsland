@@ -358,7 +358,11 @@ final class AppModel: ObservableObject {
     /// 계정의 사용 기록. 예시, 더미 계정은 예시 기록.
     func history(account: Account) -> [UsageSample] {
         if isShowingSampleData || isDemo(account) {
-            let sample = UsageAnalytics.sampleHistory(account.provider)
+            var sample = UsageAnalytics.sampleHistory(account.provider)
+            if DebugLaunch.isSparse {
+                let cutoff = Date().addingTimeInterval(-5 * 3600)
+                sample.removeAll { $0.date > cutoff }
+            }
             guard account.id == Self.demoSecond.id else { return sample }
             // 두 번째 더미 계정은 값이 달라 보이게 함.
             return sample.map { UsageSample(date: $0.date, session: $0.session.map { $0 * 0.55 }, weekly: $0.weekly.map { min(1, $0 * 1.3) }, model: $0.model.map { $0 * 0.4 }) }

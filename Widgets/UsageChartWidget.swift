@@ -119,6 +119,8 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         if samples.isEmpty, store.isDeveloperMode {
             samples = UsageAnalytics.sampleHistory(provider, now: now, days: 1)
         }
+        // 앱을 닫아 둔 동안 빈 기록을 지금 세션 시작점과 최신 값으로 메움.
+        samples = UsageAnalytics.filled(samples, snapshot: snapshot, now: now)
         return ChartEntry(
             date: now,
             provider: provider,

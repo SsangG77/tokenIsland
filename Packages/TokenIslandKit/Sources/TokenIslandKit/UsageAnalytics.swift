@@ -70,6 +70,75 @@ public enum UsageAnalytics {
         return result
     }
 
+    /// 현재 창 그래프의 시작점을 정하는 방법.
+    public enum WindowStart: Sendable {
+        /// 시작점 없음. 창 안 기록만 그림.
+        case none
+        /// 창 시작 시각에 0. 세션 한도는 창이 시작될 때 0에서 출발하므로 실제 값임.
+        case zero
+        /// 창 시작 전 마지막 기록 값. 주간, 모델처럼 창보다 긴 한도용.
+        case lastBefore
+    }
+
+    /// 현재 창(예: 5시간 세션) 그래프에 그릴 시각과 값. 창 시작점, 창 안 기록, 지금 값 순서.
+    /// 앱을 닫아 둔 동안은 기록이 없어(백그라운드 갱신은 iOS가 드물게 돌림) 창 안 기록만 쓰면
+    /// 지금 값 하나만 남아 선이 안 보임. 창 시작점을 더해 세션 시작부터 지금까지 선이 이어지게 함.
+    public static func windowPoints(
+        _ history: [UsageSample],
+        from start: Date,
+        to now: Date,
+        start origin: WindowStart,
+        current: Double?,
+        value: (UsageSample) -> Double?
+    ) -> [(date: Date, value: Double)] {
+        var result: [(date: Date, value: Double)] = []
+        switch origin {
+        case .none:
+            break
+        case .zero:
+            result.append((start, 0))
+        case .lastBefore:
+            if let before = history.last(where: { $0.date < start && value($0) != nil }), let v = value(before) {
+                result.append((start, v))
+            }
+        }
+        for sample in history where sample.date >= start && sample.date <= now {
+            guard let v = value(sample) else { continue }
+            // 창 시작점과 같은 시각의 기록은 기록 값을 씀.
+            if let last = result.last, last.date == sample.date { result.removeLast() }
+            result.append((sample.date, v))
+        }
+        if let current {
+            if let last = result.last, last.date == now { result.removeLast() }
+            result.append((now, current))
+        }
+        return result
+    }
+
+    /// 기록 그래프(위젯)용 기록. 기록 사이 빈 곳을 아는 값으로 메움.
+    /// - 지금 세션이 시작된 시각에 세션 0%를 넣음(초기화 시각을 알 때만). 앱을 닫아 둔 동안 기록이 없어도 세션 선이 시작부터 이어짐.
+    /// - 마지막 기록보다 새 값(15분 간격 사이에 받은 값)을 끝에 붙임.
+    public static func filled(_ samples: [UsageSample], snapshot: UsageSnapshot?, now: Date) -> [UsageSample] {
+        guard let snapshot else { return samples }
+        var result = samples
+        if let reset = snapshot.session?.resetsAt, reset > now {
+            let start = reset.addingTimeInterval(-snapshot.length(.session))
+            if start <= now, !result.contains(where: { $0.date == start }) {
+                let index = result.firstIndex { $0.date > start } ?? result.endIndex
+                result.insert(UsageSample(date: start, session: 0, weekly: nil), at: index)
+            }
+        }
+        if snapshot.fetchedAt <= now, snapshot.fetchedAt > (result.last?.date ?? .distantPast) {
+            result.append(UsageSample(
+                date: snapshot.fetchedAt,
+                session: snapshot.session?.usedFraction,
+                weekly: snapshot.weekly?.usedFraction,
+                model: snapshot.model?.usedFraction
+            ))
+        }
+        return result
+    }
+
     public static func buckets(_ samples: [UsageSample], from start: Date, to end: Date, count: Int) -> [UsageBucket] {
         guard count > 0, end > start else { return [] }
         let step = end.timeIntervalSince(start) / Double(count)
