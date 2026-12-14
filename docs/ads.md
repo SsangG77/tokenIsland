@@ -4,7 +4,7 @@
 
 | 자리 | 위치 | 붙이는 곳 |
 |---|---|---|
-| 사용량 | AI 카드 목록 중간 (카드 5장이면 2번째 카드 뒤) | `App/Views/HomeView.swift` |
+| 사용량 | 카드 목록 1번째 자리(맨 위)와 4번째 자리(2번째 AI 카드 뒤), 2장 | `App/Views/HomeView.swift` |
 | 아일랜드 | 노란 미리보기 판 바로 아래 | `App/Views/IslandSettingsView.swift` |
 
 코드는 `App/Services/AdsController.swift`(준비, 광고 받기), `App/Views/NativeAdCard.swift`(카드). 카드는 앱 카드와 같은 테두리와 그림자, "광고" 표시, 아이콘, 광고주, 제목, 설명, 행동 버튼으로 구성. 광고를 못 받은 자리는 빈 칸 없이 숨김. 배너(탭바 위 320x50)는 2026-12-10에 뺌.

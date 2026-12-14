@@ -19,10 +19,9 @@ struct HomeView: View {
         Provider.shown.filter { !model.hasData($0) }
     }
 
-    /// 광고를 이 순서의 카드 바로 뒤에 둠 (0부터 셈). 카드 목록의 중간.
-    private var adAfterIndex: Int {
-        max(0, (liveSnapshots.count + lockedProviders.count) / 2 - 1)
-    }
+    /// 두 번째 광고를 이 순서의 카드 바로 뒤에 둠 (0부터 셈).
+    /// 첫 광고가 목록 맨 위(1번째 자리)라 2번째 카드 뒤가 목록의 4번째 자리가 됨 (상진 2026-12-14).
+    private let secondAdAfterIndex = 1
 
     var body: some View {
         NavigationStack {
@@ -38,13 +37,15 @@ struct HomeView: View {
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
                     }
+                    // 광고 1: 카드 목록 1번째 자리.
+                    NativeAdCard(placement: .usage)
                     ForEach(Array(liveSnapshots.enumerated()), id: \.element.account) { index, snapshot in
                         NavigationLink(value: AccountRoute(id: snapshot.account, provider: snapshot.provider)) {
                             ServiceCard(snapshot: snapshot)
                         }
                         .buttonStyle(.plain)
-                        if index == adAfterIndex {
-                            NativeAdCard(placement: .usage)
+                        if index == secondAdAfterIndex {
+                            NativeAdCard(placement: .usageSecond)
                         }
                     }
                     ForEach(Array(lockedProviders.enumerated()), id: \.element) { index, provider in
@@ -58,8 +59,8 @@ struct HomeView: View {
                                 }
                             }
                             .accessibilityLabel("\(provider.displayName) 로그인")
-                        if liveSnapshots.count + index == adAfterIndex {
-                            NativeAdCard(placement: .usage)
+                        if liveSnapshots.count + index == secondAdAfterIndex {
+                            NativeAdCard(placement: .usageSecond)
                         }
                     }
                 }

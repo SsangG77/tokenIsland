@@ -3,14 +3,16 @@ import SwiftUI
 
 /// 네이티브 광고가 들어가는 자리.
 enum AdPlacement: CaseIterable {
-    /// 사용량 화면의 AI 카드 사이.
+    /// 사용량 화면의 카드 목록 1번째 자리.
     case usage
+    /// 사용량 화면의 카드 목록 4번째 자리 (2번째 AI 카드 뒤). 광고 단위는 `usage`와 같고 광고만 따로 받음.
+    case usageSecond
     /// 아일랜드 화면의 미리보기 판 바로 아래.
     case island
 
     var unitID: String {
         switch self {
-        case .usage: AdsConfig.usageNativeUnitID
+        case .usage, .usageSecond: AdsConfig.usageNativeUnitID
         case .island: AdsConfig.islandNativeUnitID
         }
     }
