@@ -14,18 +14,20 @@
 
 동의 정보를 못 받으면 광고를 요청하지 않고 다음 실행 때 다시 시도함.
 
-## 출시 전에 바꿀 것
+## 광고 ID
 
-지금은 Google이 공개한 테스트 ID라 테스트 광고만 나옴. 테스트 ID로는 수익이 없고, 실제 ID로 개발 중에 광고를 누르면 계정이 정지될 수 있음.
+AdMob 계정의 앱 "Token Island" (iOS).
 
-| 값 | 위치 | 지금 값 (테스트) |
+| 값 | 위치 | 값 |
 |---|---|---|
-| AdMob 앱 ID | `project.yml`과 `App/Info.plist`의 `GADApplicationIdentifier` | `ca-app-pub-3940256099942544~1458002511` |
-| 배너 광고 단위 ID | `AdsConfig.bannerUnitID` | `ca-app-pub-3940256099942544/2435281174` |
+| AdMob 앱 ID | `project.yml`과 `App/Info.plist`의 `GADApplicationIdentifier` | `ca-app-pub-3545555975398754~1094787212` |
+| 배너 광고 단위 "Free Banner" | `AdsConfig.bannerUnitID` (Release) | `ca-app-pub-3545555975398754/6712403414` |
 
-- AdMob 계정에서 iOS 앱을 등록하고 배너 광고 단위를 만든 뒤 위 두 값을 바꿈.
-- AdMob > 개인정보 보호 및 메시지에서 유럽 규정(GDPR) 메시지를 만들어야 1번 동의 창이 뜸.
-- 앱이 스토어에 올라간 뒤 AdMob에서 앱을 스토어와 연결하고 `app-ads.txt`를 올림.
+- Debug 빌드는 Google 테스트 단위(`ca-app-pub-3940256099942544/2435281174`)를 씀. 개발 중에 실제 광고를 누르면 계정이 정지될 수 있음.
+- TestFlight, App Store 빌드(Release)는 실제 단위를 씀. TestFlight에서 광고를 누르지 않음.
+- AdMob에서 이 앱은 아직 "검토 필요", 광고 게재 제한 상태임. App Store 출시 뒤 AdMob에서 스토어를 연결해야 제한이 풀림.
+- AdMob > 개인정보 보호 및 메시지에서 유럽 규정(GDPR) 메시지를 만들어야 동의 창이 뜸.
+- 출시 뒤 `app-ads.txt`를 개발자 웹사이트에 올림.
 
 ## App Store Connect 개인정보 라벨
 
