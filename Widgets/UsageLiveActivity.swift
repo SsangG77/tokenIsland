@@ -258,7 +258,16 @@ private struct ExpandedSlot: View {
 
 /// 잠금화면 카드. 시스템이 그리는 바깥 틀 자체를 브루탈 판으로 씀 (안쪽 박스 없음).
 /// 잠금화면 Live Activity는 높이가 160pt를 넘으면 위아래가 잘림.
-/// 경고 줄까지 넣고 글자를 한 단계 키워도 그 안에 들어오게 높이를 잡음 (기본 약 130pt).
+/// 경고 줄까지 넣고 글자를 한 단계 키워도 그 안에 들어오게 높이를 잡음 (기본 약 120pt, 경고 줄 포함 약 147pt).
+private enum LockLayout {
+    /// 바깥 검정 테두리 두께. 테두리가 안쪽으로 그려지므로 여백은 이 안쪽부터 셈.
+    static let border: CGFloat = 3.5
+    /// 좌우 여백. Apple HIG 잠금화면 Live Activity 표준 여백 14pt.
+    static let margin: CGFloat = 14
+    /// 위아래 여백. 160pt 높이 제한 안에 들게 좌우보다 조금 좁힘.
+    static let verticalMargin: CGFloat = 12
+}
+
 private struct LockScreenCard: View {
     let state: UsageActivityAttributes.ContentState
 
@@ -285,14 +294,16 @@ private struct LockScreenCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, LockLayout.margin)
+                    .padding(.vertical, 5)
                     .background(Theme.warnBackground)
             }
         }
+        // 테두리 밑에 내용이 깔리지 않게 테두리 두께만큼 안으로 들임.
+        .padding(LockLayout.border)
         .background(Theme.background)
         // 바깥 틀 모양을 따라 굵은 검정 테두리.
-        .overlay(ContainerRelativeShape().strokeBorder(Theme.ink, lineWidth: 3.5))
+        .overlay(ContainerRelativeShape().strokeBorder(Theme.ink, lineWidth: LockLayout.border))
     }
 
     private var warning: String? {
@@ -306,7 +317,7 @@ private struct LockScreenSlot: View {
     let state: UsageActivityAttributes.SlotState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
                 Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
@@ -317,7 +328,7 @@ private struct LockScreenSlot: View {
             }
             // 사용률을 크게 보여 줌.
             Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
-                .scaledFont(34, .black)
+                .scaledFont(30, .black)
                 .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -329,8 +340,8 @@ private struct LockScreenSlot: View {
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, LockLayout.margin)
+        .padding(.vertical, LockLayout.verticalMargin)
     }
 
     /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".
@@ -359,8 +370,9 @@ private struct LockedLockScreenSlot: View {
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, LockLayout.margin)
+        .padding(.vertical, LockLayout.verticalMargin)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("오른쪽, Pro 필요")
     }
