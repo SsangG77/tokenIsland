@@ -37,6 +37,7 @@
 - `develop`에 먼저 올라간 커밋을 그대로 `testflight`로 옮긴 푸시 2건(6fc2555, 2532981)은 빌드가 자동으로 시작되지 않았음
 - `testflight`에 처음 올라온 커밋(51feb1c, 407d101)은 자동으로 시작됐음
 - 자동 시작이 안 되면 App Store Connect, Xcode Cloud에서 "빌드 시작"을 누름
+- --no-ff 머지 커밋도 자동 시작이 안 된 적 있음 (2026-12-16, 60344ac, 17분 동안 시작 안 됨). 10분 넘게 check-run이 없으면 App Store Connect API로 직접 시작함: `POST /v1/ciBuildRuns` (workflow "Internal TestFlight Build", sourceBranchOrTag = `testflight` 브랜치의 scmGitReference). 클라우드 환경 변수의 ASC API 키로 됨
 
 ## 버전 번호
 
