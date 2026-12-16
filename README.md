@@ -11,6 +11,7 @@ Claude, Gemini, Codex, Grok, Cursor 구독 한도를 다이나믹 아일랜드, 
 | `Shared/` | 앱과 위젯 확장이 같이 쓰는 코드 |
 | `Packages/TokenIslandKit/` | 모델, 한도 도달 예측, 응답 해석, 저장소 |
 | `docs/data-sources.md` | 서비스별 구독 한도 조회 경로 조사 |
+| `docs/ads.md` | 무료 사용자 광고(AdMob), 출시 전에 바꿀 값, 개인정보 라벨 |
 | `project.yml` | XcodeGen 설정 |
 
 ## 빌드

@@ -258,28 +258,15 @@ private struct ExpandedSlot: View {
 
 /// 잠금화면 카드. 시스템이 그리는 바깥 틀 자체를 브루탈 판으로 씀 (안쪽 박스 없음).
 /// 잠금화면 Live Activity는 높이가 160pt를 넘으면 위아래가 잘림.
-/// 경고 줄까지 넣고 글자를 한 단계 키워도 그 안에 들어오게 높이를 잡음 (기본 약 132pt).
+/// 경고 줄까지 넣고 글자를 한 단계 키워도 그 안에 들어오게 높이를 잡음 (기본 약 130pt).
 private struct LockScreenCard: View {
     let state: UsageActivityAttributes.ContentState
 
     private let line: CGFloat = 3
 
     var body: some View {
+        // 위쪽 노란 제목 줄 없이 두 칸만 둠 (상진 2026-12-15, 시안 C).
         VStack(spacing: 0) {
-            HStack {
-                Text("AI 사용량")
-                    .scaledFont(13, .black)
-                    .foregroundStyle(Theme.onAccent)
-                Spacer()
-                (Text(state.updatedAt, style: .time) + Text(" 갱신"))
-                    .scaledFont(10)
-                    .foregroundStyle(Theme.onAccent.opacity(0.7))
-            }
-            .lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(height: 26)
-            .background(Theme.accent)
-            Rectangle().fill(Theme.ink).frame(height: line)
             HStack(spacing: 0) {
                 LockScreenSlot(state: state.leading)
                 Rectangle().fill(Theme.ink).frame(width: line)
@@ -321,33 +308,36 @@ private struct LockScreenSlot: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                ProviderBadge(provider: state.slot.provider, size: 16)
+                ProviderBadge(provider: state.slot.provider, size: 18)
                 Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
-                    .scaledFont(12, .heavy)
+                    .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            // 사용률과 남은 시간을 한 줄에 둬서 높이를 줄임.
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
-                    .scaledFont(22, .black)
-                    .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
-                    .lineLimit(1)
-                    .fixedSize()
-                Spacer(minLength: 0)
-                Text(state.window.map { UsageText.resetLeft($0.resetsAt) } ?? "사용량 미확인")
-                    .scaledFont(11, .bold)
-                    .foregroundStyle(Theme.text3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 8)
+            // 사용률을 크게 보여 줌.
+            Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
+                .scaledFont(34, .black)
+                .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 10)
+            Text(resetText)
+                .scaledFont(11, .bold)
+                .foregroundStyle(Theme.text3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
+        .padding(.vertical, 10)
+    }
+
+    /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".
+    private var resetText: String {
+        guard let window = state.window else { return "사용량 미확인" }
+        guard window.resetsAt != nil else { return UsageText.resetLeft(nil) }
+        return "\(UsageText.resetLeft(window.resetsAt)) 초기화"
     }
 }
 
