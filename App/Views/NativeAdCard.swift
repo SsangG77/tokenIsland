@@ -19,7 +19,8 @@ enum AdPlacement: CaseIterable {
 }
 
 /// 무료 사용자에게 보이는 네이티브 광고 카드. 다른 카드와 같은 테두리, 그림자를 씀.
-/// Pro이거나, 광고 준비가 안 됐거나, 광고를 못 받았으면 아무것도 그리지 않음 (빈 칸 없음).
+/// Pro이거나, 광고 준비가 안 됐거나, 광고를 못 받았으면 App Store 빌드에서는 아무것도 그리지 않음 (빈 칸 없음).
+/// TestFlight, 개발 빌드에서는 광고 대신 자리와 이유를 한 줄로 보여 줌 (위치 확인용).
 /// 광고는 `AdsController`가 받아 둠.
 struct NativeAdCard: View {
     let placement: AdPlacement
@@ -34,7 +35,50 @@ struct NativeAdCard: View {
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
                 .brutalPanel()
+        } else if AdsConfig.usesTestUnits {
+            AdSlotStatus(text: statusText)
         }
+    }
+
+    /// 광고가 없는 이유.
+    private var statusText: String {
+        if model.isPro { return "Pro 상태라 광고 숨김" }
+        switch ads.stage {
+        case .idle: return "광고 준비 전"
+        case .preparing: return "동의, 추적 허용 확인 중"
+        case .consentUnavailable(let reason): return "동의 정보 없음: \(reason)"
+        case .ready:
+            if ads.isLoading(placement) { return "광고 불러오는 중" }
+            if let error = ads.loadErrors[placement] { return "광고 없음: \(error)" }
+            return "광고 없음"
+        }
+    }
+}
+
+/// TestFlight, 개발 빌드 전용. 광고 자리를 점선 칸으로 표시함.
+private struct AdSlotStatus: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text("광고 자리")
+                .scaledFont(11, .heavy)
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 4))
+            Text(text)
+                .scaledFont(12, .medium)
+                .foregroundStyle(Theme.text3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .overlay(
+            RoundedRectangle(cornerRadius: Brutal.radius, style: .continuous)
+                .strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+        )
+        .accessibilityElement(children: .combine)
     }
 }
 

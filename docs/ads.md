@@ -33,6 +33,12 @@ AdMob 계정에 iOS 앱 "Token Island"와 광고 단위를 만듦 (2026-12-10). 
 - 배너 단위 "Free Banner"(`ca-app-pub-3545555975398754/6712403414`)는 AdMob에 남아 있지만 앱에서 쓰지 않음.
 - 개발 빌드는 테스트 광고만 나옴. TestFlight와 App Store 빌드는 실제 광고가 나오므로 직접 누르지 않음 (계정 정지 위험).
 
+## TestFlight에서 확인하기
+
+- TestFlight와 개발 빌드는 Google 테스트 단위를 씀 (`AdsConfig.usesTestUnits`). 스토어에 없는 앱은 실제 단위로 광고가 거의 오지 않아 자리 확인이 안 되기 때문. App Store 빌드만 실제 단위.
+- TestFlight와 개발 빌드는 광고가 없는 자리에 점선 칸 "광고 자리"와 이유를 보여 줌: Pro 상태, 준비 전, 동의 정보 없음, 불러오는 중, 광고 없음(오류와 코드). App Store 빌드는 빈 칸 없이 숨김.
+- 개발자 모드가 켜져 있으면 Pro라 광고가 나오지 않음.
+
 ## 출시 전에 남은 것
 
 - AdMob에서 이 앱은 아직 "검토 필요", 광고 게재 제한 상태임. App Store 출시 뒤 AdMob에서 스토어를 연결해야 제한이 풀림.
