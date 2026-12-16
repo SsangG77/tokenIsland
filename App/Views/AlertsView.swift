@@ -5,6 +5,8 @@ import TokenIslandKit
 struct AlertsView: View {
     @EnvironmentObject private var model: AppModel
 
+    @State private var isShowingPro = false
+
     private let presets = [50, 80, 95]
 
     var body: some View {
@@ -13,7 +15,7 @@ struct AlertsView: View {
                 thresholdSection
                 kindSection
                 providerSection
-                Text("알림은 앱이 사용량을 갱신할 때 확인함. 서버 푸시 연결 전에는 앱을 열어야 갱신됨.")
+                Text("알림은 앱이 사용량을 갱신할 때 확인. 서버 푸시 연결 전에는 앱을 열어야 갱신")
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.text4)
             }
@@ -26,10 +28,13 @@ struct AlertsView: View {
         .navigationTitle("알림")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.background, for: .navigationBar)
-        .alert("알림 권한이 꺼져 있음", isPresented: $model.isNotificationDenied) {
+        .alert("알림 권한 해제 상태", isPresented: $model.isNotificationDenied) {
             Button("확인", role: .cancel) {}
         } message: {
-            Text("iPhone 설정 > 알림 > TokenIsland에서 알림을 허용한 뒤 다시 켬.")
+            Text("iPhone 설정 > 알림 > TokenIsland에서 알림 허용 후 다시 켜기")
+        }
+        .sheet(isPresented: $isShowingPro) {
+            ProView()
         }
     }
 
@@ -75,12 +80,11 @@ struct AlertsView: View {
         VStack(spacing: 8) {
             SectionLabel(text: "알림 종류")
             VStack(spacing: 0) {
-                AlertRow(title: "임계값 도달", detail: "설정한 사용률을 넘으면 알림", isPro: false, isOn: thresholdEnabled)
+                AlertRow(title: "임계값 도달", detail: "설정한 사용률 초과 시 알림", isPro: false, isOn: thresholdEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
-                AlertRow(title: "한도 초기화", detail: "대표 한도가 다시 차면 알림", isPro: false, isOn: resetEnabled)
+                AlertRow(title: "한도 초기화", detail: "대표 한도 초기화 시 알림", isPro: false, isOn: resetEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
-                AlertRow(title: "한도 도달 예측", detail: "준비 중. 지금 속도면 30분 안에 소진될 때", isPro: true, isOn: .constant(false))
-                    .disabled(true)
+                AlertRow(title: "한도 도달 예측", detail: "현재 속도로 30분 내 소진 예상 시 알림", isPro: true, isOn: forecastEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
                 AlertRow(title: "주간 리포트", detail: "준비 중. 매주 월요일 오전 9시", isPro: true, isOn: .constant(false))
                     .disabled(true)
@@ -102,7 +106,7 @@ struct AlertsView: View {
                             Text(provider.displayName)
                                 .foregroundStyle(Theme.text)
                             Spacer()
-                            Text(isOn ? "켜짐" : "꺼짐")
+                            Text(isOn ? "ON" : "OFF")
                                 .foregroundStyle(isOn ? provider.tint : Theme.text4)
                         }
                         .scaledFont(14, .heavy)
@@ -144,6 +148,21 @@ struct AlertsView: View {
             get: { model.alerts.resetEnabled },
             set: { isOn in
                 model.alerts.resetEnabled = isOn
+                if isOn { model.requestNotificationPermission() }
+            }
+        )
+    }
+
+    /// Pro가 아니면 켜지 않고 Pro 안내를 띄움. 구독이 끝나면 꺼진 것으로 보임.
+    private var forecastEnabled: Binding<Bool> {
+        Binding(
+            get: { model.isPro && model.alerts.forecastEnabled },
+            set: { isOn in
+                guard model.isPro else {
+                    isShowingPro = true
+                    return
+                }
+                model.alerts.forecastEnabled = isOn
                 if isOn { model.requestNotificationPermission() }
             }
         )

@@ -33,10 +33,111 @@ public struct UsageInsights: Hashable, Sendable {
     public var activeDays: Int
 }
 
+/// 차트 x축 눈금 간격.
+public enum AxisStep: Hashable, Sendable {
+    case hours(Int)
+    case days(Int)
+}
+
 /// 사용 기록 계산. 분석 화면의 재료.
 public enum UsageAnalytics {
     /// 초기화로 보는 사용률 하락 폭.
     static let resetDrop = 0.2
+
+    /// 앞 값에서 뒤 값으로 갈 때 한도가 초기화됐는지. 기록에 초기화 시각이 없어 값 하락으로 판단함.
+    /// 크게 떨어졌거나(20%p 초과), 낮은 값이어도 절반 아래로 떨어지면(3%p 초과) 초기화로 봄.
+    public static func isReset(from before: Double, to after: Double) -> Bool {
+        let drop = before - after
+        return drop > resetDrop || (drop > 0.03 && after < before * 0.5)
+    }
+
+    /// 시간순 항목을 초기화 지점에서 끊어 구간으로 나눔. 값이 없는 항목은 뺌.
+    /// 꺾은선을 구간마다 따로 그려 초기화 전 마지막 값과 초기화 뒤 값을 잇지 않게 함.
+    public static func segments<Item>(_ items: [Item], value: (Item) -> Double?) -> [[Item]] {
+        var result: [[Item]] = []
+        var current: [Item] = []
+        var last: Double?
+        for item in items {
+            guard let now = value(item) else { continue }
+            if let before = last, isReset(from: before, to: now), !current.isEmpty {
+                result.append(current)
+                current = []
+            }
+            current.append(item)
+            last = now
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    /// 현재 창 그래프의 시작점을 정하는 방법.
+    public enum WindowStart: Sendable {
+        /// 시작점 없음. 창 안 기록만 그림.
+        case none
+        /// 창 시작 시각에 0. 세션 한도는 창이 시작될 때 0에서 출발하므로 실제 값임.
+        case zero
+        /// 창 시작 전 마지막 기록 값. 주간, 모델처럼 창보다 긴 한도용.
+        case lastBefore
+    }
+
+    /// 현재 창(예: 5시간 세션) 그래프에 그릴 시각과 값. 창 시작점, 창 안 기록, 지금 값 순서.
+    /// 앱을 닫아 둔 동안은 기록이 없어(백그라운드 갱신은 iOS가 드물게 돌림) 창 안 기록만 쓰면
+    /// 지금 값 하나만 남아 선이 안 보임. 창 시작점을 더해 세션 시작부터 지금까지 선이 이어지게 함.
+    public static func windowPoints(
+        _ history: [UsageSample],
+        from start: Date,
+        to now: Date,
+        start origin: WindowStart,
+        current: Double?,
+        value: (UsageSample) -> Double?
+    ) -> [(date: Date, value: Double)] {
+        var result: [(date: Date, value: Double)] = []
+        switch origin {
+        case .none:
+            break
+        case .zero:
+            result.append((start, 0))
+        case .lastBefore:
+            if let before = history.last(where: { $0.date < start && value($0) != nil }), let v = value(before) {
+                result.append((start, v))
+            }
+        }
+        for sample in history where sample.date >= start && sample.date <= now {
+            guard let v = value(sample) else { continue }
+            // 창 시작점과 같은 시각의 기록은 기록 값을 씀.
+            if let last = result.last, last.date == sample.date { result.removeLast() }
+            result.append((sample.date, v))
+        }
+        if let current {
+            if let last = result.last, last.date == now { result.removeLast() }
+            result.append((now, current))
+        }
+        return result
+    }
+
+    /// 기록 그래프(위젯)용 기록. 기록 사이 빈 곳을 아는 값으로 메움.
+    /// - 지금 세션이 시작된 시각에 세션 0%를 넣음(초기화 시각을 알 때만). 앱을 닫아 둔 동안 기록이 없어도 세션 선이 시작부터 이어짐.
+    /// - 마지막 기록보다 새 값(15분 간격 사이에 받은 값)을 끝에 붙임.
+    public static func filled(_ samples: [UsageSample], snapshot: UsageSnapshot?, now: Date) -> [UsageSample] {
+        guard let snapshot else { return samples }
+        var result = samples
+        if let reset = snapshot.session?.resetsAt, reset > now {
+            let start = reset.addingTimeInterval(-snapshot.length(.session))
+            if start <= now, !result.contains(where: { $0.date == start }) {
+                let index = result.firstIndex { $0.date > start } ?? result.endIndex
+                result.insert(UsageSample(date: start, session: 0, weekly: nil), at: index)
+            }
+        }
+        if snapshot.fetchedAt <= now, snapshot.fetchedAt > (result.last?.date ?? .distantPast) {
+            result.append(UsageSample(
+                date: snapshot.fetchedAt,
+                session: snapshot.session?.usedFraction,
+                weekly: snapshot.weekly?.usedFraction,
+                model: snapshot.model?.usedFraction
+            ))
+        }
+        return result
+    }
 
     public static func buckets(_ samples: [UsageSample], from start: Date, to end: Date, count: Int) -> [UsageBucket] {
         guard count > 0, end > start else { return [] }
@@ -67,15 +168,44 @@ public enum UsageAnalytics {
                     result[index].extras[name] = value
                 }
                 if let before = previous {
-                    if let a = before.session, let b = sample.session, a - b > resetDrop {
+                    if let a = before.session, let b = sample.session, isReset(from: a, to: b) {
                         result[index].sessionReset = true
                     }
-                    if let a = before.weekly, let b = sample.weekly, a - b > resetDrop {
+                    if let a = before.weekly, let b = sample.weekly, isReset(from: a, to: b) {
                         result[index].weeklyReset = true
                     }
                 }
             }
             previous = sample
+        }
+        return result
+    }
+
+    /// 구간 안의 x축 눈금 시각. 끝 날짜 0시를 기준으로 간격만큼 떨어진 정각만 고름.
+    /// 예: 4시간 간격이면 0, 4, 8, 12, 16, 20시. 1일 간격이면 날마다 0시.
+    public static func ticks(from start: Date, to end: Date, step: AxisStep, calendar: Calendar = .current) -> [Date] {
+        guard end > start else { return [] }
+        let component: Calendar.Component
+        let count: Int
+        switch step {
+        case .hours(let hours):
+            component = .hour
+            count = max(1, hours)
+        case .days(let days):
+            component = .day
+            count = max(1, days)
+        }
+        let anchor = calendar.startOfDay(for: end)
+        var result: [Date] = []
+        var offset = 0
+        while let tick = calendar.date(byAdding: component, value: offset, to: anchor), tick <= end {
+            if tick >= start { result.append(tick) }
+            offset += count
+        }
+        offset = -count
+        while let tick = calendar.date(byAdding: component, value: offset, to: anchor), tick >= start {
+            result.insert(tick, at: 0)
+            offset -= count
         }
         return result
     }

@@ -3,8 +3,22 @@ import Foundation
 import TokenIslandKit
 
 enum LiveActivityController {
+    /// 시작한 지 이 시간이 넘으면 앱을 열 때 새로 띄움.
+    /// iOS는 Live Activity를 시작 8시간 뒤에 끝내므로, 앱을 열 때마다 남은 시간을 넉넉히 되돌려 둠.
+    static let renewAfter: TimeInterval = 4 * 3600
+    private static let startedAtKey = "liveActivityStartedAt"
+
+    /// 지금 살아 있는 Live Activity가 있는지.
+    /// 시스템이 끝낸 것(8시간 경과)은 잠금화면에 한동안 남아 목록에도 있으므로 상태로 구분함.
     static var isRunning: Bool {
-        !Activity<UsageActivityAttributes>.activities.isEmpty
+        Activity<UsageActivityAttributes>.activities.contains { $0.activityState == .active }
+    }
+
+    /// 꺼졌거나, 시스템이 끝냈거나, 시작한 지 오래돼 곧 끝날 상태. 앱이 앞에 있을 때 새로 띄워야 함.
+    static var needsRestart: Bool {
+        guard isRunning else { return true }
+        guard let startedAt = UserDefaults.standard.object(forKey: startedAtKey) as? Date else { return true }
+        return Date().timeIntervalSince(startedAt) >= renewAfter
     }
 
     /// 설정한 구성에 맞는 값이 모두 있을 때만 상태를 만듦. `single`이면 왼쪽만 씀.
@@ -32,12 +46,15 @@ enum LiveActivityController {
             attributes: UsageActivityAttributes(),
             content: .init(state: state, staleDate: nil)
         )
+        if activity != nil {
+            UserDefaults.standard.set(Date(), forKey: startedAtKey)
+        }
         return activity != nil
     }
 
     static func update(snapshots: [UsageSnapshot], accounts: [Account], config: IslandConfig, single: Bool) async {
         let state = contentState(snapshots: snapshots, accounts: accounts, config: config, single: single)
-        for activity in Activity<UsageActivityAttributes>.activities {
+        for activity in Activity<UsageActivityAttributes>.activities where activity.activityState == .active {
             await activity.update(.init(state: state, staleDate: nil))
         }
     }
@@ -46,6 +63,7 @@ enum LiveActivityController {
         for activity in Activity<UsageActivityAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
+        UserDefaults.standard.removeObject(forKey: startedAtKey)
     }
 
     /// 한쪽 값. 계정 지정이 없거나 지워진 계정이면 그 서비스의 첫 계정을 씀.

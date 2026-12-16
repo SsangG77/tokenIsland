@@ -97,7 +97,7 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
         case (_, .model): 7 * 86_400
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): 5 * 3600
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): 7 * 86_400
-        case (.grok, _): 2 * 3600
+        case (.grok, _): 7 * 86_400
         case (.manus, .weekly): 86_400
         case (.t3chat, .session): 4 * 3600
         case (.perplexity, _), (.elevenlabs, _), (.cursor, _), (.copilot, _), (.manus, .session), (.t3chat, .weekly): 30 * 86_400

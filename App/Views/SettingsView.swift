@@ -21,13 +21,15 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     ScreenTitle(
                         title: "AI 서비스 연결",
-                        subtitle: "사용 중인 구독 계정에 로그인하면 남은 한도를 보여 줌."
+                        subtitle: "사용 중인 구독 계정 로그인 시 남은 한도 표시"
                     )
 
                     VStack(spacing: 10) {
                         ForEach(Provider.shown) { provider in
                             let accounts = model.accounts.of(provider)
-                            if accounts.isEmpty {
+                            // 다른 기기에서 연결한 계정. iCloud로 이름만 넘어옴.
+                            let pending = model.pendingAccounts.of(provider)
+                            if accounts.isEmpty && pending.isEmpty {
                                 ServiceRow(
                                     provider: provider,
                                     status: provider.connectHint,
@@ -43,6 +45,7 @@ struct SettingsView: View {
                                 AccountGroup(
                                     provider: provider,
                                     accounts: accounts,
+                                    pending: pending,
                                     showsAdd: !model.isAccountLimitReached(provider),
                                     status: { status($0) },
                                     statusColor: { statusColor($0) },
@@ -52,7 +55,9 @@ struct SettingsView: View {
                                         renameAccount = account
                                     },
                                     onRelogin: { loginTarget = LoginTarget(provider: provider, accountID: $0.id) },
-                                    onDisconnect: { disconnectAccount = $0 }
+                                    onDisconnect: { disconnectAccount = $0 },
+                                    onLogin: { loginPending($0) },
+                                    onDismiss: { model.dismissPending($0) }
                                 )
                             }
                         }
@@ -108,7 +113,7 @@ struct SettingsView: View {
                 }
                 Button("취소", role: .cancel) { renameAccount = nil }
             } message: {
-                Text("\(Account.nameLimit)자까지. 사용량, 분석, 아일랜드에서 이 이름으로 구분함.")
+                Text("\(Account.nameLimit)자 이내. 사용량, 분석, 아일랜드에서 이 이름으로 구분")
             }
             .sheet(isPresented: $isShowingPro) {
                 ProView()
@@ -119,19 +124,19 @@ struct SettingsView: View {
                 Button("확인") { submitCode() }
                 Button("취소", role: .cancel) { code = "" }
             } message: {
-                Text("숫자 비밀번호 입력.")
+                Text("숫자 비밀번호 입력")
             }
-            .alert("비밀번호가 맞지 않음", isPresented: $isCodeWrong) {
+            .alert("비밀번호 불일치", isPresented: $isCodeWrong) {
                 Button("확인", role: .cancel) {}
             }
-            .alert("개발자 모드를 끔", isPresented: $isAskingDeveloperOff) {
+            .alert("개발자 모드 종료", isPresented: $isAskingDeveloperOff) {
                 Button("끄기", role: .destructive) { model.turnOffDeveloperMode() }
                 Button("취소", role: .cancel) {}
             } message: {
-                Text("유료 기능이 다시 잠김.")
+                Text("유료 기능 다시 잠금")
             }
             .confirmationDialog(
-                "\(disconnectAccount.map { model.label($0) } ?? "") 연결을 해제하고 저장된 사용 기록을 지움",
+                "\(disconnectAccount.map { model.label($0) } ?? "") 연결 해제 및 저장된 사용 기록 삭제",
                 isPresented: Binding(
                     get: { disconnectAccount != nil },
                     set: { if !$0 { disconnectAccount = nil } }
@@ -179,20 +184,31 @@ struct SettingsView: View {
         }
     }
 
+    /// 다른 기기에서 넘어온 계정에 로그인함. 무료 계정 수를 넘으면 페이월을 띄움.
+    private func loginPending(_ account: Account) {
+        if model.canAddAccount(account.provider) {
+            loginTarget = LoginTarget(provider: account.provider, accountID: account.id)
+        } else {
+            isShowingPro = true
+        }
+    }
+
     private func status(_ account: Account) -> String {
-        if model.errors[account.id] != nil { return "연결됨, 조회 실패" }
-        if let plan = model.snapshot(account: account)?.plan { return "연결됨, \(plan)" }
-        return "연결됨"
+        if model.errors[account.id] != nil { return "연결 완료, 조회 실패" }
+        if model.noQuotaAccounts.contains(account.id) { return "연결 완료, 무료 계정은 서비스의 사용량 미제공으로 조회 불가" }
+        if let plan = model.snapshot(account: account)?.plan { return "연결 완료, \(plan)" }
+        return "연결 완료"
     }
 
     private func statusColor(_ account: Account) -> Color {
-        model.errors[account.id] == nil ? Theme.good : Theme.warn
+        model.errors[account.id] == nil && !model.noQuotaAccounts.contains(account.id) ? Theme.good : Theme.warn
     }
 
     private var alertSummary: String {
         let alerts = model.alerts
         if alerts.thresholdEnabled { return "\(alerts.threshold)%" }
-        return alerts.resetEnabled ? "초기화 알림" : "꺼짐"
+        if alerts.resetEnabled { return "초기화 알림" }
+        return alerts.forecastEnabled && model.isPro ? "예측 알림" : "OFF"
     }
 
     private var appVersion: String {
@@ -247,6 +263,8 @@ private struct ServiceRow: View {
 private struct AccountGroup: View {
     let provider: Provider
     let accounts: [Account]
+    /// 다른 기기에서 연결한 계정. 이 기기에서는 로그인이 필요함.
+    let pending: [Account]
     /// 계정 수 상한에 닿으면 추가 버튼을 숨김.
     let showsAdd: Bool
     let status: (Account) -> String
@@ -255,6 +273,8 @@ private struct AccountGroup: View {
     let onRename: (Account) -> Void
     let onRelogin: (Account) -> Void
     let onDisconnect: (Account) -> Void
+    let onLogin: (Account) -> Void
+    let onDismiss: (Account) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -264,7 +284,7 @@ private struct AccountGroup: View {
                     Text(provider.displayName)
                         .scaledFont(16, .heavy)
                         .foregroundStyle(Theme.text)
-                    Text("계정 \(accounts.count)개")
+                    Text("계정 \(accounts.count + pending.count)개")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text3)
                 }
@@ -306,6 +326,37 @@ private struct AccountGroup: View {
                 .padding(.vertical, 10)
             }
 
+            ForEach(pending) { account in
+                Rectangle().fill(Theme.ink).frame(height: 2)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.name)
+                            .scaledFont(15, .heavy)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Text("다른 기기에서 연결한 계정, 로그인 필요")
+                            .scaledFont(12, .medium)
+                            .foregroundStyle(Theme.warn)
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        Button("로그인") { onLogin(account) }
+                        Button("목록에서 지우기", role: .destructive) { onDismiss(account) }
+                    } label: {
+                        Text("관리")
+                            .scaledFont(13, .heavy)
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 40)
+                            .brutalPanel(fill: Theme.card, shadow: 0)
+                    }
+                    .accessibilityLabel("\(account.name) 관리")
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 14)
+                .padding(.vertical, 10)
+            }
+
             if showsAdd {
                 Rectangle().fill(Theme.ink).frame(height: 2)
                 Button(action: onAdd) {
@@ -330,9 +381,10 @@ private struct AccountGroup: View {
 
 private struct PrivacyBox: View {
     private let lines = [
-        "비밀번호는 저장하지 않음",
+        "비밀번호는 저장하지 않는 구조",
         "로그인 세션과 API 키는 기기 Keychain에 암호화 저장",
-        "사용량 조회에만 사용. 서버로 보내지 않음",
+        "사용량 조회 전용. 서버 미전송",
+        "계정 이름과 설정만 iCloud 동기화. 로그인은 기기별 개별 진행",
     ]
 
     var body: some View {

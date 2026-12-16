@@ -91,13 +91,13 @@ final class PurchaseStore: ObservableObject {
 
     func purchase(_ plan: ProPlan) async -> PurchaseOutcome {
         guard let product = products[plan] else {
-            return .failed("상품 정보를 불러오지 못함. 잠시 뒤 다시 시도 필요.")
+            return .failed("상품 정보 불러오기 실패. 잠시 후 재시도 필요")
         }
         do {
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification else {
-                    return .failed("구매를 확인하지 못함.")
+                    return .failed("구매 확인 실패")
                 }
                 await transaction.finish()
                 await refreshEntitlement()

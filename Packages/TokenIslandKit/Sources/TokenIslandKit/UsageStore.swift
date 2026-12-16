@@ -55,8 +55,12 @@ public struct UsageSample: Codable, Hashable, Sendable {
 /// 앱과 위젯 확장이 같이 읽는 저장소.
 /// 최신 스냅샷과 설정은 UserDefaults, 사용 기록은 서비스별 JSON 파일에 둠.
 public final class UsageStore: @unchecked Sendable {
-    /// 기록을 남기는 최소 간격.
-    public static let historyInterval: TimeInterval = 15 * 60
+    /// 기록을 남기는 최소 간격. 앱이 켜져 있는 동안 갱신 주기(1분)와 같게 둬 갱신마다 기록함.
+    public static let historyInterval: TimeInterval = 60
+    /// 이 기간보다 오래된 기록은 `thinnedInterval` 간격으로 솎음. 파일이 커져 화면과 위젯이 느려지지 않게 함.
+    public static let detailedSpan: TimeInterval = 2 * 86_400
+    /// 오래된 기록의 간격.
+    public static let thinnedInterval: TimeInterval = 15 * 60
     /// 기록 보관 기간.
     public static let historyRetention: TimeInterval = 90 * 86_400
 
@@ -261,9 +265,36 @@ public final class UsageStore: @unchecked Sendable {
         ))
         let cutoff = snapshot.fetchedAt.addingTimeInterval(-Self.historyRetention)
         samples.removeAll { $0.date < cutoff }
+        samples = Self.thinned(samples, before: snapshot.fetchedAt.addingTimeInterval(-Self.detailedSpan))
         guard let data = try? Self.encoder.encode(samples) else { return }
         try? FileManager.default.createDirectory(at: historyDirectory, withIntermediateDirectories: true)
         try? data.write(to: historyURL(snapshot.account), options: .atomic)
+    }
+
+    /// `limit`보다 오래된 기록을 `thinnedInterval` 간격으로 솎음. 최근 기록은 그대로 둠.
+    /// 솎을 때 구간 안 세션 최고치는 남김(한도 도달 횟수, 최고치 그래프가 바뀌지 않게).
+    static func thinned(_ samples: [UsageSample], before limit: Date) -> [UsageSample] {
+        var result: [UsageSample] = []
+        result.reserveCapacity(samples.count)
+        var keptAt: Date?
+        for sample in samples {
+            guard sample.date < limit else {
+                result.append(sample)
+                continue
+            }
+            if let kept = keptAt, sample.date.timeIntervalSince(kept) < thinnedInterval, var last = result.popLast() {
+                // 같은 칸: 세션 최고치를 유지하고 나머지는 최신 값으로.
+                let peak = max(last.session ?? 0, sample.session ?? 0)
+                last = sample
+                if last.session != nil || peak > 0 { last.session = peak }
+                last.date = kept
+                result.append(last)
+            } else {
+                keptAt = sample.date
+                result.append(sample)
+            }
+        }
+        return result
     }
 
     /// 추가 한도의 사용률. 없으면 nil.

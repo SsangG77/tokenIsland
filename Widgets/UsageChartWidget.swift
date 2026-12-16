@@ -60,7 +60,7 @@ struct AccountChoiceQuery: EntityQuery {
 
 struct ChartWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "AI 선택"
-    static var description = IntentDescription("그래프로 볼 AI를 고름")
+    static var description = IntentDescription("그래프로 볼 AI 선택")
 
     /// 비워 두면 첫 번째로 연결한 AI.
     @Parameter(title: "AI")
@@ -99,7 +99,8 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ChartWidgetIntent, in context: Context) async -> Timeline<ChartEntry> {
-        Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+        await WidgetFetch.runIfNeeded()
+        return Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
     }
 
     private func entry(for configuration: ChartWidgetIntent) -> ChartEntry {
@@ -119,6 +120,8 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         if samples.isEmpty, store.isDeveloperMode {
             samples = UsageAnalytics.sampleHistory(provider, now: now, days: 1)
         }
+        // 앱을 닫아 둔 동안 빈 기록을 지금 세션 시작점과 최신 값으로 메움.
+        samples = UsageAnalytics.filled(samples, snapshot: snapshot, now: now)
         return ChartEntry(
             date: now,
             provider: provider,
@@ -227,24 +230,33 @@ private struct UsageChartView: View {
     }
 
     private func chart(tint: Color, hasWeekly: Bool, hasModel: Bool) -> some View {
-        Chart {
-            ForEach(visibleSamples, id: \.date) { sample in
-                if let session = sample.session {
-                    AreaMark(x: .value("시각", sample.date), y: .value("사용률", session * 100))
+        // 초기화 지점에서 선을 끊어 구간마다 따로 그림. 구간이 다르면 series 값이 달라 서로 이어지지 않음.
+        let samples = visibleSamples
+        let sessions = Array(UsageAnalytics.segments(samples) { $0.session }.enumerated())
+        let weeklies = hasWeekly ? Array(UsageAnalytics.segments(samples) { $0.weekly }.enumerated()) : []
+        let models = hasModel ? Array(UsageAnalytics.segments(samples) { $0.model }.enumerated()) : []
+        return Chart {
+            ForEach(sessions, id: \.offset) { item in
+                ForEach(item.element, id: \.date) { sample in
+                    AreaMark(x: .value("시각", sample.date), y: .value("사용률", (sample.session ?? 0) * 100), series: .value("구간", "session-\(item.offset)"), stacking: .unstacked)
                         .foregroundStyle(tint.opacity(0.35))
                         .interpolationMethod(.stepEnd)
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", session * 100), series: .value("한도", "session"))
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.session ?? 0) * 100), series: .value("한도", "session-\(item.offset)"))
                         .foregroundStyle(tint)
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                         .interpolationMethod(.stepEnd)
                 }
-                if hasWeekly, let weekly = sample.weekly {
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", weekly * 100), series: .value("한도", "weekly"))
+            }
+            ForEach(weeklies, id: \.offset) { item in
+                ForEach(item.element, id: \.date) { sample in
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.weekly ?? 0) * 100), series: .value("한도", "weekly-\(item.offset)"))
                         .foregroundStyle(Theme.ink)
                         .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
                 }
-                if hasModel, let modelValue = sample.model {
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", modelValue * 100), series: .value("한도", "model"))
+            }
+            ForEach(models, id: \.offset) { item in
+                ForEach(item.element, id: \.date) { sample in
+                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.model ?? 0) * 100), series: .value("한도", "model-\(item.offset)"))
                         .foregroundStyle(Theme.modelLine)
                         .lineStyle(StrokeStyle(lineWidth: 2))
                 }
@@ -272,7 +284,7 @@ private struct UsageChartView: View {
         }
         .overlay {
             if visibleSamples.count < 2 && entry.isPro {
-                Text("기록이 쌓이면 그래프가 보여요")
+                Text("기록 누적 시 그래프 표시")
                     .scaledFont(12, .heavy)
                     .foregroundStyle(Theme.text3)
             }

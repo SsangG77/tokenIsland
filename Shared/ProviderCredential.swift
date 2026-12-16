@@ -1,14 +1,18 @@
 import Foundation
 import TokenIslandKit
 
-/// 서비스 연결에 쓰는 값. 기기 Keychain에만 둠.
+/// 서비스 연결에 쓰는 값. 기기 Keychain에만 둠 (앱과 위젯 공유).
 struct ProviderCredential: Codable, Equatable {
     /// 웹 로그인으로 얻은 Cookie 헤더 값.
     var cookie: String?
-    /// 직접 입력한 API 키.
+    /// 직접 입력한 API 키, 또는 OAuth 접근 토큰.
     var token: String?
     /// 로그인할 때 쓴 브라우저 표시. 조회 요청에도 같은 값을 씀.
     var userAgent: String?
+    /// OAuth 갱신 토큰. `token`이 만료되면 새 토큰을 받는 데 씀.
+    var refreshToken: String? = nil
+    /// `token`의 만료 시각.
+    var expiresAt: Date? = nil
 }
 
 enum CredentialStore {
@@ -42,6 +46,11 @@ enum CredentialStore {
     static func delete(account: String) {
         Keychain.delete(key(account))
         if account == Account.primaryID(.claude) { Keychain.delete(legacyClaudeKey) }
+    }
+
+    /// 위젯도 읽을 수 있게 계정 로그인 값을 공유 그룹으로 옮김. 1.0.1까지는 앱 전용으로 저장했음.
+    static func shareWithWidgets(accounts: [String]) {
+        for account in accounts { Keychain.moveToSharedGroup(key(account)) }
     }
 
     /// 0.2.0까지 쓰던 Claude 저장 값을 새 형식으로 옮김.

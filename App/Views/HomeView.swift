@@ -19,27 +19,36 @@ struct HomeView: View {
         Provider.shown.filter { !model.hasData($0) }
     }
 
+    /// 두 번째 광고를 이 순서의 카드 바로 뒤에 둠 (0부터 셈).
+    /// 첫 광고가 목록 맨 위(1번째 자리)라 2번째 카드 뒤가 목록의 4번째 자리가 됨 (상진 2026-12-14).
+    private let secondAdAfterIndex = 1
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     if model.isShowingSampleData {
-                        NoticeBanner(text: "흐린 카드는 예시 값임. 로그인하면 실제 사용량이 나옴.")
+                        NoticeBanner(text: "흐린 카드는 예시 값. 로그인 시 실제 사용량 표시")
                     }
                     if Provider.shown.contains(where: { model.isDemo($0) }) {
-                        NoticeBanner(text: "개발자 모드: 로그인하지 않은 AI는 더미 값임.")
+                        NoticeBanner(text: "개발자 모드: 로그인하지 않은 AI는 더미 값")
                     }
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
                     }
-                    ForEach(liveSnapshots, id: \.account) { snapshot in
+                    // 광고 1: 카드 목록 1번째 자리.
+                    NativeAdCard(placement: .usage)
+                    ForEach(Array(liveSnapshots.enumerated()), id: \.element.account) { index, snapshot in
                         NavigationLink(value: AccountRoute(id: snapshot.account, provider: snapshot.provider)) {
                             ServiceCard(snapshot: snapshot)
                         }
                         .buttonStyle(.plain)
+                        if index == secondAdAfterIndex {
+                            NativeAdCard(placement: .usageSecond)
+                        }
                     }
-                    ForEach(lockedProviders) { provider in
+                    ForEach(Array(lockedProviders.enumerated()), id: \.element) { index, provider in
                         ServiceCard(snapshot: .sample(provider))
                             .loginLock {
                                 // 무료 연결 수를 넘으면 바로 페이월을 띄움.
@@ -50,6 +59,9 @@ struct HomeView: View {
                                 }
                             }
                             .accessibilityLabel("\(provider.displayName) 로그인")
+                        if liveSnapshots.count + index == secondAdAfterIndex {
+                            NativeAdCard(placement: .usageSecond)
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -113,7 +125,7 @@ struct HomeView: View {
     }
 
     private func summary(now: Date) -> String {
-        if model.isShowingSampleData { return "연결된 서비스 없음" }
+        if model.isShowingSampleData { return "연결된 서비스 0개" }
         let services = Set(liveSnapshots.map(\.provider)).count
         let count = services == liveSnapshots.count ? "\(services)개 서비스" : "\(services)개 서비스, 계정 \(liveSnapshots.count)개"
         guard let latest = liveSnapshots.map({ $0.fetchedAt }).max() else { return count }

@@ -247,7 +247,7 @@ private struct ExpandedSlot: View {
                 .foregroundStyle(state.window == nil ? Color.white.opacity(0.5) : Color.white)
             // 다이나믹 아일랜드는 바탕이 검정이라 밝은 색을 씀.
             UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
-            Text(state.window.map { "초기화 \(UsageText.resetShort($0.resetsAt))" } ?? "사용량 없음")
+            Text(state.window.map { "초기화 \(UsageText.resetShort($0.resetsAt))" } ?? "사용량 미확인")
                 .scaledFont(11, .bold)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
@@ -257,26 +257,25 @@ private struct ExpandedSlot: View {
 }
 
 /// 잠금화면 카드. 시스템이 그리는 바깥 틀 자체를 브루탈 판으로 씀 (안쪽 박스 없음).
+/// 잠금화면 Live Activity는 높이가 160pt를 넘으면 위아래가 잘림.
+/// 경고 줄까지 넣고 글자를 한 단계 키워도 그 안에 들어오게 높이를 잡음 (기본 약 120pt, 경고 줄 포함 약 147pt).
+private enum LockLayout {
+    /// 바깥 검정 테두리 두께. 테두리가 안쪽으로 그려지므로 여백은 이 안쪽부터 셈.
+    static let border: CGFloat = 3.5
+    /// 좌우 여백. Apple HIG 잠금화면 Live Activity 표준 여백 14pt.
+    static let margin: CGFloat = 14
+    /// 위아래 여백. 160pt 높이 제한 안에 들게 좌우보다 조금 좁힘.
+    static let verticalMargin: CGFloat = 12
+}
+
 private struct LockScreenCard: View {
     let state: UsageActivityAttributes.ContentState
 
     private let line: CGFloat = 3
 
     var body: some View {
+        // 위쪽 노란 제목 줄 없이 두 칸만 둠 (상진 2026-12-15, 시안 C).
         VStack(spacing: 0) {
-            HStack {
-                Text("AI 사용량")
-                    .scaledFont(14, .black)
-                    .foregroundStyle(Theme.onAccent)
-                Spacer()
-                (Text(state.updatedAt, style: .time) + Text(" 갱신"))
-                    .scaledFont(11)
-                    .foregroundStyle(Theme.onAccent.opacity(0.7))
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 34)
-            .background(Theme.accent)
-            Rectangle().fill(Theme.ink).frame(height: line)
             HStack(spacing: 0) {
                 LockScreenSlot(state: state.leading)
                 Rectangle().fill(Theme.ink).frame(width: line)
@@ -290,18 +289,21 @@ private struct LockScreenCard: View {
             if let warning {
                 Rectangle().fill(Theme.ink).frame(height: line)
                 Text(warning)
-                    .scaledFont(12, .heavy)
+                    .scaledFont(11, .heavy)
                     .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, LockLayout.margin)
+                    .padding(.vertical, 5)
                     .background(Theme.warnBackground)
             }
         }
+        // 테두리 밑에 내용이 깔리지 않게 테두리 두께만큼 안으로 들임.
+        .padding(LockLayout.border)
         .background(Theme.background)
         // 바깥 틀 모양을 따라 굵은 검정 테두리.
-        .overlay(ContainerRelativeShape().strokeBorder(Theme.ink, lineWidth: 3.5))
+        .overlay(ContainerRelativeShape().strokeBorder(Theme.ink, lineWidth: LockLayout.border))
     }
 
     private var warning: String? {
@@ -315,7 +317,7 @@ private struct LockScreenSlot: View {
     let state: UsageActivityAttributes.SlotState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
                 Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
@@ -324,42 +326,53 @@ private struct LockScreenSlot: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
+            // 사용률을 크게 보여 줌.
             Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
-                .scaledFont(26, .black)
+                .scaledFont(30, .black)
                 .foregroundStyle(state.window == nil ? Theme.text4 : Theme.ink)
-            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 9)
-            Text(state.window.map { UsageText.resetLong($0.resetsAt) } ?? "사용량 없음")
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 10)
+            Text(resetText)
                 .scaledFont(11, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.horizontal, LockLayout.margin)
+        .padding(.vertical, LockLayout.verticalMargin)
+    }
+
+    /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".
+    private var resetText: String {
+        guard let window = state.window else { return "사용량 미확인" }
+        guard window.resetsAt != nil else { return UsageText.resetLeft(nil) }
+        return "\(UsageText.resetLeft(window.resetsAt)) 초기화"
     }
 }
 
 /// 무료 잠금화면 카드의 오른쪽. 값 대신 자물쇠와 Pro 표시.
 private struct LockedLockScreenSlot: View {
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             Image(systemName: "lock.fill")
-                .scaledFont(22, .black)
+                .scaledFont(18, .black)
                 .foregroundStyle(Theme.ink)
             Text("Pro")
-                .scaledFont(11, .black)
+                .scaledFont(10, .black)
                 .foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 1)
                 .brutalPanel(fill: Theme.accent, radius: 4, shadow: 0, border: 2)
             Text("오른쪽 표시")
-                .scaledFont(11, .bold)
+                .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, LockLayout.margin)
+        .padding(.vertical, LockLayout.verticalMargin)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("오른쪽, Pro 필요")
     }

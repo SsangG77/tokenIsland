@@ -23,3 +23,23 @@ enum DeveloperGate {
         return hash.map { String(format: "%02x", $0) }.joined() == digest
     }
 }
+
+/// 시뮬레이터 화면 확인용 실행 인자. 디버그 시뮬레이터 빌드에서만 동작하고 그 밖의 빌드에서는 항상 꺼짐.
+/// 예: `-debugDemo YES -debugTab analytics -debugPeriod 12h`
+enum DebugLaunch {
+    #if DEBUG && targetEnvironment(simulator)
+    /// 더미 값으로 전체 화면을 채움.
+    static let isDemo = UserDefaults.standard.bool(forKey: "debugDemo")
+    /// 처음 열 탭. "analytics", "island", "settings".
+    static let tab = UserDefaults.standard.string(forKey: "debugTab")
+    /// 분석 화면 사용 기록의 처음 기간. 예: "12h".
+    static let period = UserDefaults.standard.string(forKey: "debugPeriod")
+    /// 더미 기록에서 최근 5시간을 비움. 앱을 닫아 둬 기록이 없는 상황 재현용.
+    static let isSparse = UserDefaults.standard.bool(forKey: "debugSparse")
+    #else
+    static let isDemo = false
+    static let tab: String? = nil
+    static let period: String? = nil
+    static let isSparse = false
+    #endif
+}
