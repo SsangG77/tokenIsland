@@ -19,8 +19,9 @@ enum AdPlacement: CaseIterable {
 }
 
 /// 무료 사용자에게 보이는 네이티브 광고 카드. 다른 카드와 같은 테두리, 그림자를 씀.
-/// Pro이거나, 광고 준비가 안 됐거나, 광고를 못 받았으면 App Store 빌드에서는 아무것도 그리지 않음 (빈 칸 없음).
-/// TestFlight, 개발 빌드에서는 광고 대신 자리와 이유를 한 줄로 보여 줌 (위치 확인용).
+/// 칸 높이는 불러오는 중, 광고 도착, 광고 없음 표시 모두 같음 (화면이 밀리지 않음).
+/// App Store 빌드: 받는 동안은 같은 높이의 빈 카드, Pro이거나 못 받았으면 아무것도 그리지 않음.
+/// TestFlight, 개발 빌드에서는 광고 대신 같은 크기의 점선 칸에 자리와 이유를 보여 줌 (위치 확인용).
 /// 광고는 `AdsController`가 받아 둠.
 struct NativeAdCard: View {
     let placement: AdPlacement
@@ -30,13 +31,46 @@ struct NativeAdCard: View {
 
     var body: some View {
         if !model.isPro, let ad = ads.nativeAds[placement] {
-            NativeAdContainer(ad: ad, category: dynamicTypeSize.contentSizeCategory)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .brutalPanel()
+            slot {
+                NativeAdContainer(ad: ad, category: category)
+            }
+            .brutalPanel()
         } else if AdsConfig.usesTestUnits {
-            AdSlotStatus(text: statusText)
+            slot {
+                AdSlotStatus(text: statusText)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: Brutal.radius, style: .continuous)
+                    .strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            )
+        } else if isWaitingForAd {
+            // 광고를 받는 동안 같은 높이의 빈 칸을 미리 잡아 둠. 광고가 와도 화면이 밀리지 않음.
+            slot { Color.clear }
+                .brutalPanel()
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var category: UIContentSizeCategory { dynamicTypeSize.contentSizeCategory }
+
+    /// 광고 칸의 높이는 광고 내용과 상관없이 항상 같음: 제목 2줄, 설명 2줄, 버튼이 다 있는 광고의 높이.
+    /// 불러오는 중, 광고 없음 표시, 실제 광고 모두 이 틀 안에 그려서 높이가 바뀌지 않음.
+    private func slot(@ViewBuilder _ content: () -> some View) -> some View {
+        NativeAdSizer(category: category)
+            .hidden()
+            .overlay(content())
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+    }
+
+    /// 무료 사용자이고 광고를 받는 중이면 참. 못 받으면 거짓이 되어 칸이 사라짐.
+    private var isWaitingForAd: Bool {
+        guard !model.isPro else { return false }
+        switch ads.stage {
+        case .preparing: return true
+        case .ready: return ads.isLoading(placement)
+        case .idle, .consentUnavailable: return false
         }
     }
 
@@ -55,7 +89,7 @@ struct NativeAdCard: View {
     }
 }
 
-/// TestFlight, 개발 빌드 전용. 광고 자리를 점선 칸으로 표시함.
+/// TestFlight, 개발 빌드 전용. 광고 자리에 이유를 적음 (점선 테두리는 바깥에서 그림).
 private struct AdSlotStatus: View {
     let text: String
 
@@ -72,12 +106,7 @@ private struct AdSlotStatus: View {
                 .foregroundStyle(Theme.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .overlay(
-            RoundedRectangle(cornerRadius: Brutal.radius, style: .continuous)
-                .strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -96,12 +125,30 @@ private struct NativeAdContainer: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: NativeAdCardView, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
-        let size = uiView.systemLayoutSizeFitting(
-            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
-        return CGSize(width: width, height: size.height)
+        // 틀(NativeAdSizer)이 정한 높이를 그대로 씀. 내용이 짧으면 버튼이 아래에 붙고 사이가 벌어짐.
+        if let height = proposal.height, height > 0, height.isFinite {
+            return CGSize(width: width, height: height)
+        }
+        return CGSize(width: width, height: uiView.fittingHeight(width: width))
+    }
+}
+
+/// 광고 칸 높이를 정하는 보이지 않는 틀. 가장 긴 광고(제목 2줄, 설명 2줄, 버튼)를 넣고 잰 높이를 씀.
+private struct NativeAdSizer: UIViewRepresentable {
+    let category: UIContentSizeCategory
+
+    func makeUIView(context: Context) -> NativeAdCardView {
+        NativeAdCardView()
+    }
+
+    func updateUIView(_ view: NativeAdCardView, context: Context) {
+        view.showLongestSample(category: category)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: NativeAdCardView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0, width.isFinite else { return nil }
+        uiView.showLongestSample(category: category)
+        return CGSize(width: width, height: uiView.fittingHeight(width: width))
     }
 }
 
@@ -189,10 +236,20 @@ final class NativeAdCardView: NativeAdView {
         main.alignment = .top
         main.spacing = 12
 
-        let root = UIStackView(arrangedSubviews: [main, actionLabel])
+        // 틀 높이보다 내용이 짧을 때 벌어지는 사이. 버튼은 항상 맨 아래.
+        let gap = UIView()
+        gap.translatesAutoresizingMaskIntoConstraints = false
+        gap.setContentHuggingPriority(.defaultLow - 1, for: .vertical)
+        gap.setContentCompressionResistancePriority(.defaultLow - 1, for: .vertical)
+        let gapHeight = gap.heightAnchor.constraint(equalToConstant: 0)
+        gapHeight.priority = .fittingSizeLevel
+        gapHeight.isActive = true
+
+        let root = UIStackView(arrangedSubviews: [main, gap, actionLabel])
         root.axis = .vertical
         root.alignment = .fill
         root.spacing = 10
+        root.setCustomSpacing(0, after: main)
         root.translatesAutoresizingMaskIntoConstraints = false
         addSubview(root)
         NSLayoutConstraint.activate([
@@ -222,7 +279,7 @@ final class NativeAdCardView: NativeAdView {
         actionLabel.layer.borderColor = color
     }
 
-    func show(_ ad: NativeAd, category: UIContentSizeCategory) {
+    private func applyFonts(_ category: UIContentSizeCategory) {
         let traits = UITraitCollection(preferredContentSizeCategory: category)
         func font(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
             UIFontMetrics.default.scaledFont(for: .systemFont(ofSize: size, weight: weight), compatibleWith: traits)
@@ -232,6 +289,32 @@ final class NativeAdCardView: NativeAdView {
         headlineLabel.font = font(15, .bold)
         bodyLabel.font = font(12, .medium)
         actionLabel.font = font(14, .bold)
+    }
+
+    /// 높이 재기용. 모든 칸을 채우고 제목, 설명을 2줄 넘게 넣음 (2줄에서 잘림).
+    func showLongestSample(category: UIContentSizeCategory) {
+        applyFonts(category)
+        let long = String(repeating: "광고 문구 길이 재기 ", count: 12)
+        headlineLabel.text = long
+        bodyLabel.text = long
+        advertiserLabel.text = "광고주"
+        actionLabel.text = "설치"
+        for view in [headlineLabel, bodyLabel, advertiserLabel, actionLabel, iconImage] as [UIView] {
+            view.isHidden = false
+        }
+    }
+
+    /// 주어진 너비에서 내용에 맞는 높이.
+    func fittingHeight(width: CGFloat) -> CGFloat {
+        systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+    }
+
+    func show(_ ad: NativeAd, category: UIContentSizeCategory) {
+        applyFonts(category)
 
         headlineLabel.text = ad.headline
         bodyLabel.text = ad.body
