@@ -101,7 +101,7 @@ final class AppModel: ObservableObject {
     }
 
     /// 유료 기능을 쓸 수 있는지. 구매했거나 개발자 모드일 때.
-    var isPro: Bool { hasPurchase || isDeveloperMode }
+    var isPro: Bool { (hasPurchase || isDeveloperMode) && !DebugLaunch.isFree }
 
     private func purchaseChanged(_ isEntitled: Bool) {
         hasPurchase = isEntitled
@@ -530,6 +530,10 @@ final class AppModel: ObservableObject {
         var config = islandConfig
         if config.leading.accountID == account.id { config.leading.accountID = nil }
         if config.trailing.accountID == account.id { config.trailing.accountID = nil }
+        if var expanded = config.expanded {
+            for index in expanded.indices where expanded[index].accountID == account.id { expanded[index].accountID = nil }
+            config.expanded = expanded
+        }
         islandConfig = config
         rebuildSnapshots()
         WidgetCenter.shared.reloadAllTimelines()

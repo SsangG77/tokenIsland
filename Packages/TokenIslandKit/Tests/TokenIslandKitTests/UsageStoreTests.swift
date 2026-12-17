@@ -167,4 +167,36 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertNil(config.leading.accountID)
         XCTAssertEqual(config.trailing.provider, .gemini)
     }
+
+    // MARK: 펼친 화면 3칸
+
+    func testExpandedSlotsDefaultFromCollapsedSides() throws {
+        let json = #"{"leading":{"provider":"claude","kind":"session"},"trailing":{"provider":"gemini","kind":"weekly"}}"#
+        let config = try JSONDecoder().decode(IslandConfig.self, from: Data(json.utf8))
+        XCTAssertNil(config.expanded)
+        let slots = config.expandedSlots
+        XCTAssertEqual(slots.count, 3)
+        XCTAssertEqual(slots[0], config.leading)
+        XCTAssertEqual(slots[1], config.trailing)
+        XCTAssertEqual(slots[2].provider, .chatgpt)
+    }
+
+    func testExpandedSlotsSameProviderUsesAnotherAI() {
+        let config = IslandConfig.default
+        XCTAssertEqual(config.expandedSlots[2].provider, .gemini)
+        // 양쪽이 같은 AI여도 세 번째 칸은 다른 AI로 채움.
+        XCTAssertNotEqual(config.expandedSlots[2].provider, .claude)
+    }
+
+    func testSetExpandedKeepsOtherSlotsAndPersists() {
+        var config = IslandConfig.default
+        config.setExpanded(IslandSlot(provider: .grok, kind: .session), at: 1)
+        XCTAssertEqual(config.expandedSlots[0], config.leading)
+        XCTAssertEqual(config.expandedSlots[1].provider, .grok)
+        XCTAssertEqual(config.expanded?.count, 3)
+        config.setExpanded(IslandSlot(provider: .grok, kind: .session), at: 5)
+        XCTAssertEqual(config.expanded?.count, 3)
+        store.islandConfig = config
+        XCTAssertEqual(store.islandConfig.expandedSlots, config.expandedSlots)
+    }
 }

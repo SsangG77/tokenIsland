@@ -14,11 +14,43 @@ public struct IslandConfig: Codable, Hashable, Sendable {
     public var trailing: IslandSlot
     /// 표시 값. 예전 저장 값에는 없어서 nil일 수 있음.
     public var mode: IslandValueMode?
+    /// 꾹 눌러 펼쳤을 때 보일 3칸(왼쪽, 가운데, 오른쪽). 예전 저장 값에는 없어서 nil일 수 있음.
+    /// 읽을 때는 `expandedSlots`를 씀.
+    public var expanded: [IslandSlot]?
 
-    public init(leading: IslandSlot, trailing: IslandSlot, mode: IslandValueMode? = nil) {
+    /// 펼친 화면의 칸 수.
+    public static let expandedCount = 3
+
+    public init(leading: IslandSlot, trailing: IslandSlot, mode: IslandValueMode? = nil, expanded: [IslandSlot]? = nil) {
         self.leading = leading
         self.trailing = trailing
         self.mode = mode
+        self.expanded = expanded
+    }
+
+    /// 펼친 화면 3칸. 저장된 값이 없거나 모자라면 접힌 양쪽과 아직 안 쓴 AI로 채움.
+    public var expandedSlots: [IslandSlot] {
+        var slots = Array((expanded ?? []).prefix(Self.expandedCount))
+        let fallback = defaultExpanded
+        while slots.count < Self.expandedCount { slots.append(fallback[slots.count]) }
+        return slots
+    }
+
+    /// 펼친 화면 한 칸을 바꿈. 나머지 칸은 지금 보이는 값으로 고정함.
+    public mutating func setExpanded(_ slot: IslandSlot, at index: Int) {
+        guard (0..<Self.expandedCount).contains(index) else { return }
+        var slots = expandedSlots
+        slots[index] = slot
+        expanded = slots
+    }
+
+    /// 저장 값이 없을 때의 3칸: 접힌 왼쪽, 접힌 오른쪽, 양쪽에 없는 첫 AI의 대표 한도.
+    private var defaultExpanded: [IslandSlot] {
+        let used: Set<Provider> = [leading.provider, trailing.provider]
+        let third = Provider.shown.first { !used.contains($0) }
+            .map { IslandSlot(provider: $0, kind: .session) }
+            ?? IslandSlot(provider: leading.provider, kind: leading.provider.kinds.first { $0 != leading.kind } ?? leading.kind)
+        return [leading, trailing, third]
     }
 
     public var valueMode: IslandValueMode { mode ?? .percent }

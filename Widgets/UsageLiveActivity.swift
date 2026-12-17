@@ -13,21 +13,11 @@ struct UsageLiveActivity: Widget {
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    ExpandedSlot(state: context.state.leading)
+                // 꾹 눌러 펼친 화면: AI 3칸을 원형 그래프로 (상진 2026-12-17).
+                // 무료는 왼쪽 칸만 값, 가운데와 오른쪽은 자물쇠.
+                DynamicIslandExpandedRegion(.bottom) {
+                    ExpandedRings(state: context.state)
                         .dynamicTypeSize(.large)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    if context.state.single == true {
-                        // 무료는 오른쪽을 잠금으로 보여 줌. 누르면 Pro 화면.
-                        Link(destination: WidgetLink.pro) {
-                            LockedExpandedSlot()
-                        }
-                        .dynamicTypeSize(.large)
-                    } else {
-                        ExpandedSlot(state: context.state.trailing)
-                            .dynamicTypeSize(.large)
-                    }
                 }
             } compactLeading: {
                 CompactSlot(state: context.state.leading, fallback: context.state.mode ?? .percent, badgeFirst: true)
@@ -198,26 +188,6 @@ private struct LockedCompactSlot: View {
     }
 }
 
-/// 무료 다이나믹 아일랜드를 펼쳤을 때의 오른쪽.
-private struct LockedExpandedSlot: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("오른쪽 표시")
-                .scaledFont(12, .bold)
-                .foregroundStyle(Color.white.opacity(0.7))
-                .lineLimit(1)
-            Image(systemName: "lock.fill")
-                .scaledFont(26, .black)
-                .foregroundStyle(Theme.accent)
-            Text("Pro에서 사용")
-                .scaledFont(11, .bold)
-                .foregroundStyle(Color.white.opacity(0.7))
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 6)
-    }
-}
-
 private struct MinimalSlot: View {
     let state: UsageActivityAttributes.SlotState
 
@@ -232,27 +202,35 @@ private struct MinimalSlot: View {
     }
 }
 
-private struct ExpandedSlot: View {
-    let state: UsageActivityAttributes.SlotState
+/// 펼친 화면 3칸. 예전 상태(3칸 정보 없음)는 접힌 양쪽으로 채움.
+private struct ExpandedRings: View {
+    let state: UsageActivityAttributes.ContentState
+
+    private var slots: [UsageActivityAttributes.SlotState] {
+        state.expanded ?? [state.leading, state.trailing]
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
-                .scaledFont(12, .bold)
-                .foregroundStyle(state.slot.provider.tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
-                .scaledFont(28, .heavy)
-                .foregroundStyle(state.window == nil ? Color.white.opacity(0.5) : Color.white)
-            // 다이나믹 아일랜드는 바탕이 검정이라 밝은 색을 씀.
-            UsageBar(fraction: state.usedFraction, tint: state.slot.provider.tint, height: 8, track: Color.white.opacity(0.25))
-            Text(state.window.map { "초기화 \(UsageText.resetShort($0.resetsAt))" } ?? "사용량 미확인")
-                .scaledFont(11, .bold)
-                .foregroundStyle(Color.white.opacity(0.7))
-                .lineLimit(1)
+        IslandRingRow(count: slots.count) { index in
+            let slot = slots[index]
+            if state.single == true, index > 0 {
+                // 무료의 잠긴 칸. 누르면 Pro 화면.
+                Link(destination: WidgetLink.pro) {
+                    IslandRingCell(provider: slot.slot.provider, tag: "", fraction: nil, isLocked: true)
+                }
+            } else {
+                IslandRingCell(provider: slot.slot.provider, tag: tag(slot), fraction: slot.window?.usedFraction)
+            }
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+    }
+
+    /// 한도 이름. 같은 AI 계정이 여럿이면 계정 이름도 붙임.
+    private func tag(_ slot: UsageActivityAttributes.SlotState) -> String {
+        let kind = slot.slot.provider.tag(slot.slot.kind)
+        guard let name = slot.accountName, !name.isEmpty else { return kind }
+        return "\(name) \(kind)"
     }
 }
 
