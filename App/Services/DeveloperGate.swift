@@ -36,10 +36,13 @@ enum DebugLaunch {
     static let period = UserDefaults.standard.string(forKey: "debugPeriod")
     /// 더미 기록에서 최근 5시간을 비움. 앱을 닫아 둬 기록이 없는 상황 재현용.
     static let isSparse = UserDefaults.standard.bool(forKey: "debugSparse")
+    /// 더미 값은 두고 무료 화면으로 봄. 잠금 표시 확인용.
+    static let isFree = UserDefaults.standard.bool(forKey: "debugFree")
     #else
     static let isDemo = false
     static let tab: String? = nil
     static let period: String? = nil
     static let isSparse = false
+    static let isFree = false
     #endif
 }

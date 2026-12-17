@@ -5,11 +5,15 @@ import TokenIslandKit
 struct IslandSettingsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var isShowingPro = false
+    /// 꾹 눌렀을 때 화면에서 고르고 있는 칸 (0 왼쪽, 1 가운데, 2 오른쪽).
+    @State private var expandedIndex = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값 개별 선택")
+
+                SectionHeading(title: "접혀 있을 때 표시 항목")
 
                 VStack(spacing: 10) {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots, accounts: model.displayAccounts, isRightLocked: !model.isPro)
@@ -50,6 +54,8 @@ struct IslandSettingsView: View {
                     }
                 }
 
+                expandedSection
+
                 Toggle(isOn: $model.autoStartIsland) {
                     Text("한도 70% 초과 시 자동 시작")
                         .scaledFont(14, .medium)
@@ -87,6 +93,69 @@ struct IslandSettingsView: View {
         }
     }
 
+    // MARK: 꾹 눌렀을 때 보일 항목
+
+    /// 꾹 눌러 펼쳤을 때 보일 3칸 설정. 무료는 왼쪽 칸만 고를 수 있음.
+    private var expandedSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: "꾹 눌렀을 때 보일 항목")
+                .padding(.top, 10)
+
+            VStack(spacing: 10) {
+                ExpandedIslandPreview(
+                    slots: model.islandConfig.expandedSlots, snapshots: model.snapshots, accounts: model.displayAccounts,
+                    isLocked: !model.isPro, selected: expandedIndex
+                ) { index in
+                    select(index)
+                }
+                Text(model.isPro ? "AI 3개를 원형 그래프로 표시" : "가운데, 오른쪽은 Pro 전용. 무료는 왼쪽만 표시")
+                    .scaledFont(12, .medium)
+                    .foregroundStyle(Theme.onAccent)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 16)
+            .padding(.bottom, 14)
+            .brutalPanel(fill: Theme.accent)
+
+            // 칸 고르기: 왼쪽, 가운데, 오른쪽. 무료는 가운데, 오른쪽에 잠금.
+            HStack(spacing: 8) {
+                ForEach(0..<IslandConfig.expandedCount, id: \.self) { index in
+                    ExpandedTab(
+                        title: Self.expandedTitles[index],
+                        isOn: expandedIndex == index,
+                        isLocked: !model.isPro && index > 0
+                    ) {
+                        select(index)
+                    }
+                }
+            }
+
+            SlotPicker(
+                title: "\(Self.expandedTitles[expandedIndex]) 칸", providers: Provider.shown, connected: model.available,
+                accounts: model.displayAccounts, fallback: model.islandConfig.valueMode, slot: expandedBinding(expandedIndex),
+                showsMode: false
+            )
+        }
+    }
+
+    static let expandedTitles = ["왼쪽", "가운데", "오른쪽"]
+
+    /// 무료가 잠긴 칸을 누르면 페이월.
+    private func select(_ index: Int) {
+        if !model.isPro && index > 0 {
+            isShowingPro = true
+        } else {
+            expandedIndex = index
+        }
+    }
+
+    private func expandedBinding(_ index: Int) -> Binding<IslandSlot> {
+        Binding(
+            get: { model.islandConfig.expandedSlots[index] },
+            set: { model.islandConfig.setExpanded($0, at: index) }
+        )
+    }
+
     private var summary: String {
         let config = model.islandConfig
         if !model.isPro { return "오른쪽은 Pro 전용. 무료는 왼쪽만 표시" }
@@ -113,6 +182,8 @@ private struct SlotPicker: View {
     @Binding var slot: IslandSlot
     /// 유료에서만 실제로 표시되는 쪽. 제목 옆에 PRO 표시를 붙임.
     var isProOnly = false
+    /// 표시 값(사용률, 남은 시간) 선택을 보여 줌. 원형 그래프 칸은 사용률만 써서 숨김.
+    var showsMode = true
 
     private var mode: IslandValueMode { slot.mode ?? fallback }
 
@@ -175,14 +246,16 @@ private struct SlotPicker: View {
                     }
                 }
             }
-            heading("표시 값")
-            PickList {
-                PickRow(title: "사용률 %", isOn: mode == .percent) {
-                    slot.mode = .percent
-                }
-                PickDivider()
-                PickRow(title: "남은 시간", isOn: mode == .remaining) {
-                    slot.mode = .remaining
+            if showsMode {
+                heading("표시 값")
+                PickList {
+                    PickRow(title: "사용률 %", isOn: mode == .percent) {
+                        slot.mode = .percent
+                    }
+                    PickDivider()
+                    PickRow(title: "남은 시간", isOn: mode == .remaining) {
+                        slot.mode = .remaining
+                    }
                 }
             }
         }
@@ -357,5 +430,115 @@ private struct IslandPreview: View {
         case .percent: return "\(window.usedPercent)%"
         case .remaining: return UsageText.resetShort(window.resetsAt)
         }
+    }
+}
+
+/// 설정 화면 구역 제목.
+private struct SectionHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .scaledFont(17, .black)
+            .foregroundStyle(Theme.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 꾹 눌렀을 때 칸 고르기 버튼. 잠긴 칸은 자물쇠와 "프로 전용".
+private struct ExpandedTab: View {
+    let title: String
+    let isOn: Bool
+    let isLocked: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Text(title)
+                    .scaledFont(14, .black)
+                    .foregroundStyle(isOn ? Theme.onAccent : (isLocked ? Theme.text4 : Theme.ink))
+                if isLocked {
+                    HStack(spacing: 3) {
+                        Image(systemName: "lock.fill")
+                            .scaledFont(9, .heavy)
+                        Text("프로 전용")
+                            .scaledFont(10, .heavy)
+                    }
+                    .foregroundStyle(Theme.text3)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 46)
+            .background(isOn ? Theme.accent : Theme.card)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .brutalPanel(shadow: 0)
+        .accessibilityLabel(isLocked ? "\(title) 칸, 프로 전용" : "\(title) 칸")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// 꾹 눌러 펼친 다이나믹 아일랜드 미리보기. 실제 아일랜드와 같은 원형 그래프 칸.
+/// 칸을 누르면 그 칸을 고름.
+private struct ExpandedIslandPreview: View {
+    let slots: [IslandSlot]
+    let snapshots: [UsageSnapshot]
+    let accounts: [Account]
+    /// 무료. 가운데, 오른쪽 칸을 자물쇠로 그림.
+    let isLocked: Bool
+    let selected: Int
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            // 카메라 자리
+            Capsule()
+                .fill(Color.white.opacity(0.08))
+                .frame(width: 90, height: 22)
+            IslandRingRow(count: slots.count) { index in
+                let slot = slots[index]
+                let locked = isLocked && index > 0
+                Button {
+                    onSelect(index)
+                } label: {
+                    IslandRingCell(provider: slot.provider, tag: tag(slot), fraction: locked ? nil : fraction(slot), isLocked: locked)
+                        .padding(.vertical, 6)
+                        .background {
+                            if index == selected {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(Theme.accent, lineWidth: 2)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 10)
+        }
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .frame(width: 300)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 42, style: .continuous))
+        // 실제 다이나믹 아일랜드처럼 글자 크기를 고정함.
+        .dynamicTypeSize(.large)
+        .accessibilityLabel("꾹 눌렀을 때 미리보기")
+    }
+
+    private func snapshot(_ slot: IslandSlot) -> UsageSnapshot? {
+        let account = accounts.resolve(slot)
+        return account.flatMap { item in snapshots.first { $0.account == item.id } } ?? snapshots.first { $0.provider == slot.provider }
+    }
+
+    private func fraction(_ slot: IslandSlot) -> Double? {
+        snapshot(slot)?.window(slot.kind)?.usedFraction
+    }
+
+    /// 한도 이름. 같은 AI 계정이 여럿이면 계정 이름도 붙임 (실제 아일랜드와 같음).
+    private func tag(_ slot: IslandSlot) -> String {
+        let kind = slot.provider.tag(slot.kind)
+        guard let name = accounts.resolve(slot).flatMap({ accounts.shortName($0) }), !name.isEmpty else { return kind }
+        return "\(name) \(kind)"
     }
 }

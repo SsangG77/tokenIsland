@@ -36,5 +36,8 @@ struct UsageActivityAttributes: ActivityAttributes {
         var mode: IslandValueMode?
         /// true면 왼쪽만 값을 보여 주고 오른쪽은 잠금 표시 (무료). 없으면 양쪽.
         var single: Bool?
+        /// 꾹 눌러 펼쳤을 때 보일 3칸(왼쪽, 가운데, 오른쪽). 무료는 첫 칸만 값이 있음.
+        /// 예전 상태에는 없음. 없으면 접힌 양쪽으로 펼친 화면을 그림.
+        var expanded: [SlotState]?
     }
 }

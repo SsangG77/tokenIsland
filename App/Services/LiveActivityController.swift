@@ -33,7 +33,11 @@ enum LiveActivityController {
             leading.accountNumber = number(of: left, provider: leading.slot.provider, in: accounts)
             trailing.accountNumber = number(of: right, provider: trailing.slot.provider, in: accounts)
         }
-        return .init(leading: leading, trailing: trailing, updatedAt: Date(), mode: config.valueMode, single: single)
+        // 펼친 화면 3칸. 무료는 첫 칸만 값을 넣고 나머지는 잠금으로 그림.
+        let expanded = config.expandedSlots.enumerated().map { index, slot in
+            single && index > 0 ? .init(slot: slot, window: nil) : slotState(slot, in: snapshots, accounts: accounts)
+        }
+        return .init(leading: leading, trailing: trailing, updatedAt: Date(), mode: config.valueMode, single: single, expanded: expanded)
     }
 
     @discardableResult
