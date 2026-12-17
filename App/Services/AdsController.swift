@@ -31,7 +31,7 @@ enum AdsConfig {
     }
 }
 
-/// 광고 준비 단계. TestFlight 빌드에서 광고 자리에 이유를 보여 줄 때 씀.
+/// 광고 준비 단계. 광고 칸을 미리 잡아 둘지 정할 때 씀.
 enum AdsStage: Equatable {
     /// 아직 준비를 시작하지 않음 (Pro이거나 앱이 앞에 오기 전).
     case idle

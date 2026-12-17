@@ -19,9 +19,9 @@ enum AdPlacement: CaseIterable {
 }
 
 /// 무료 사용자에게 보이는 네이티브 광고 카드. 다른 카드와 같은 테두리, 그림자를 씀.
-/// 칸 높이는 불러오는 중, 광고 도착, 광고 없음 표시 모두 같음 (화면이 밀리지 않음).
-/// App Store 빌드: 받는 동안은 같은 높이의 빈 카드, Pro이거나 못 받았으면 아무것도 그리지 않음.
-/// TestFlight, 개발 빌드에서는 광고 대신 같은 크기의 점선 칸에 자리와 이유를 보여 줌 (위치 확인용).
+/// 칸 높이는 불러오는 중, 광고 도착 모두 같음 (화면이 밀리지 않음).
+/// 받는 동안은 같은 높이의 빈 카드, Pro이거나 못 받았으면 아무것도 그리지 않음.
+/// App Store, TestFlight, 개발 빌드 모두 화면이 같음 (TestFlight, 개발 빌드는 Google 테스트 광고 단위만 다름).
 /// 광고는 `AdsController`가 받아 둠.
 struct NativeAdCard: View {
     let placement: AdPlacement
@@ -35,14 +35,6 @@ struct NativeAdCard: View {
                 NativeAdContainer(ad: ad, category: category)
             }
             .brutalPanel()
-        } else if AdsConfig.usesTestUnits {
-            slot {
-                AdSlotStatus(text: statusText)
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: Brutal.radius, style: .continuous)
-                    .strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            )
         } else if isWaitingForAd {
             // 광고를 받는 동안 같은 높이의 빈 칸을 미리 잡아 둠. 광고가 와도 화면이 밀리지 않음.
             slot { Color.clear }
@@ -54,7 +46,7 @@ struct NativeAdCard: View {
     private var category: UIContentSizeCategory { dynamicTypeSize.contentSizeCategory }
 
     /// 광고 칸의 높이는 광고 내용과 상관없이 항상 같음: 제목 2줄, 설명 2줄, 버튼이 다 있는 광고의 높이.
-    /// 불러오는 중, 광고 없음 표시, 실제 광고 모두 이 틀 안에 그려서 높이가 바뀌지 않음.
+    /// 불러오는 중 빈 카드, 실제 광고 모두 이 틀 안에 그려서 높이가 바뀌지 않음.
     private func slot(@ViewBuilder _ content: () -> some View) -> some View {
         NativeAdSizer(category: category)
             .hidden()
@@ -72,42 +64,6 @@ struct NativeAdCard: View {
         case .ready: return ads.isLoading(placement)
         case .idle, .consentUnavailable: return false
         }
-    }
-
-    /// 광고가 없는 이유.
-    private var statusText: String {
-        if model.isPro { return "Pro 상태라 광고 숨김" }
-        switch ads.stage {
-        case .idle: return "광고 준비 전"
-        case .preparing: return "동의, 추적 허용 확인 중"
-        case .consentUnavailable(let reason): return "동의 정보 없음: \(reason)"
-        case .ready:
-            if ads.isLoading(placement) { return "광고 불러오는 중" }
-            if let error = ads.loadErrors[placement] { return "광고 없음: \(error)" }
-            return "광고 없음"
-        }
-    }
-}
-
-/// TestFlight, 개발 빌드 전용. 광고 자리에 이유를 적음 (점선 테두리는 바깥에서 그림).
-private struct AdSlotStatus: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text("광고 자리")
-                .scaledFont(11, .heavy)
-                .foregroundStyle(Theme.onAccent)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
-                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 4))
-            Text(text)
-                .scaledFont(12, .medium)
-                .foregroundStyle(Theme.text3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
     }
 }
 
