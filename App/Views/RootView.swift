@@ -37,6 +37,14 @@ struct RootView: View {
     @State private var tabBarHeight: CGFloat = 70
 
     var body: some View {
+        if DebugLaunch.isLockCard {
+            DebugLockCardGallery()
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: $selection) {
             HomeView()
                 .tabPage(bottomInset: pageBottomInset)
