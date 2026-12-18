@@ -38,11 +38,14 @@ enum DebugLaunch {
     static let isSparse = UserDefaults.standard.bool(forKey: "debugSparse")
     /// 더미 값은 두고 무료 화면으로 봄. 잠금 표시 확인용.
     static let isFree = UserDefaults.standard.bool(forKey: "debugFree")
+    /// 앱 대신 잠금화면 Live Activity 카드 모음을 띄움. 기기를 잠그지 않고 카드 확인용.
+    static let isLockCard = UserDefaults.standard.bool(forKey: "debugLockCard")
     #else
     static let isDemo = false
     static let tab: String? = nil
     static let period: String? = nil
     static let isSparse = false
     static let isFree = false
+    static let isLockCard = false
     #endif
 }
