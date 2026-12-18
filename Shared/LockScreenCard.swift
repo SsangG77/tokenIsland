@@ -57,6 +57,9 @@ struct LockScreenCard: View {
                     .background(Theme.warnBackground)
             }
         }
+        // 안쪽 내용(경고 줄 배경 포함)을 바깥 틀과 같은 중심의 둥근 모양으로 자름 (HIG 동심 모서리).
+        .background(Theme.background)
+        .clipShape(ContainerRelativeShape())
         // 테두리 밑에 내용이 깔리지 않게 테두리 두께만큼 안으로 들임.
         .padding(LockLayout.border)
         .background(Theme.background)
