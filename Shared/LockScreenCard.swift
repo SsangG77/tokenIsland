@@ -54,7 +54,8 @@ struct LockScreenCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, LockLayout.margin)
                     .padding(.vertical, 5)
-                    .background(Theme.warnBackground)
+                    // 모양을 직접 정해 둠. 안 정하면 위쪽 모서리까지 둥글게 깎여 양 끝에 바탕색이 보임.
+                    .background { Rectangle().fill(Theme.warnBackground) }
             }
         }
         // 안쪽 내용(경고 줄 배경 포함)을 바깥 틀과 같은 중심의 둥근 모양으로 자름 (HIG 동심 모서리).
