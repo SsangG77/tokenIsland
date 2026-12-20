@@ -48,7 +48,7 @@ enum LiveActivityController {
         // pushType: .token 은 서버 푸시 갱신을 붙일 때 켬.
         let activity = try? Activity<UsageActivityAttributes>.request(
             attributes: UsageActivityAttributes(),
-            content: .init(state: state, staleDate: nil)
+            content: .init(state: state, staleDate: staleDate(for: state))
         )
         if activity != nil {
             UserDefaults.standard.set(Date(), forKey: startedAtKey)
@@ -59,8 +59,19 @@ enum LiveActivityController {
     static func update(snapshots: [UsageSnapshot], accounts: [Account], config: IslandConfig, single: Bool) async {
         let state = contentState(snapshots: snapshots, accounts: accounts, config: config, single: single)
         for activity in Activity<UsageActivityAttributes>.activities where activity.activityState == .active {
-            await activity.update(.init(state: state, staleDate: nil))
+            await activity.update(.init(state: state, staleDate: staleDate(for: state)))
         }
+    }
+
+    /// 가장 가까운 5시간 세션 초기화 시각. 이때 시스템이 아일랜드를 다시 그려 남은 시간을 "0:00"으로 멈춤.
+    /// (시:분 카운트다운은 초기화 시각이 지나면 숫자가 다시 올라감)
+    static func staleDate(for state: UsageActivityAttributes.ContentState) -> Date? {
+        let now = Date()
+        return ([state.leading, state.trailing] + (state.expanded ?? []))
+            .filter { $0.slot.kind == .session }
+            .compactMap { $0.window?.resetsAt }
+            .filter { $0 > now }
+            .min()
     }
 
     static func end() async {
