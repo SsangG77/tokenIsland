@@ -130,7 +130,7 @@ private struct SessionCard: View {
     private var countdown: some View {
         let now = Date()
         if let reset = snapshot.session?.resetsAt, reset > now {
-            Text(timerInterval: now...reset, countsDown: true)
+            HourMinuteCountdown(reset: reset, now: now)
                 .monospacedDigit()
         } else {
             Text("-")

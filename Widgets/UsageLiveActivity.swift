@@ -151,12 +151,12 @@ private struct SlotValue: View {
         if mode == .remaining, let reset = window.resetsAt {
             if state.slot.kind == .session, reset > now {
                 // 카운트다운은 너비가 정해지지 않아 잘리거나 넓게 퍼짐.
-                // 같은 자릿수 자리표시 글자로 너비를 맞춤 (예: 4:59:59 → "0:00:00").
+                // 같은 자릿수 자리표시 글자로 너비를 맞춤 (예: 4:59 → "0:00"). 초는 표시하지 않음.
                 Text(Self.placeholder(until: reset, now: now))
                     .monospacedDigit()
                     .hidden()
                     .overlay(alignment: .center) {
-                        Text(timerInterval: now...reset, countsDown: true)
+                        HourMinuteCountdown(reset: reset, now: now)
                             .monospacedDigit()
                             .multilineTextAlignment(.center)
                     }
@@ -171,9 +171,7 @@ private struct SlotValue: View {
     /// 카운트다운 최대 자릿수와 같은 자리표시 글자.
     static func placeholder(until reset: Date, now: Date) -> String {
         let seconds = reset.timeIntervalSince(now)
-        if seconds >= 36_000 { return "00:00:00" }
-        if seconds >= 3_600 { return "0:00:00" }
-        if seconds >= 600 { return "00:00" }
+        if seconds >= 36_000 { return "00:00" }
         return "0:00"
     }
 }
