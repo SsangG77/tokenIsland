@@ -11,7 +11,12 @@ enum LiveActivityController {
     /// 지금 살아 있는 Live Activity가 있는지.
     /// 시스템이 끝낸 것(8시간 경과)은 잠금화면에 한동안 남아 목록에도 있으므로 상태로 구분함.
     static var isRunning: Bool {
-        Activity<UsageActivityAttributes>.activities.contains { $0.activityState == .active }
+        Activity<UsageActivityAttributes>.activities.contains(where: isAlive)
+    }
+
+    /// 화면에 떠 있는 상태. staleDate(세션 초기화 시각)가 지나면 .stale이 되지만 계속 떠 있으므로 갱신 대상에 넣음.
+    private static func isAlive(_ activity: Activity<UsageActivityAttributes>) -> Bool {
+        activity.activityState == .active || activity.activityState == .stale
     }
 
     /// 꺼졌거나, 시스템이 끝냈거나, 시작한 지 오래돼 곧 끝날 상태. 앱이 앞에 있을 때 새로 띄워야 함.
@@ -58,7 +63,7 @@ enum LiveActivityController {
 
     static func update(snapshots: [UsageSnapshot], accounts: [Account], config: IslandConfig, single: Bool) async {
         let state = contentState(snapshots: snapshots, accounts: accounts, config: config, single: single)
-        for activity in Activity<UsageActivityAttributes>.activities where activity.activityState == .active {
+        for activity in Activity<UsageActivityAttributes>.activities where isAlive(activity) {
             await activity.update(.init(state: state, staleDate: staleDate(for: state)))
         }
     }
