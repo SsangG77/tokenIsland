@@ -7,7 +7,7 @@
 | 사용량 | 카드 목록 1번째 자리(맨 위)와 4번째 자리(2번째 AI 카드 뒤), 2장 | `App/Views/HomeView.swift` |
 | 아일랜드 | 노란 미리보기 판 바로 아래 | `App/Views/IslandSettingsView.swift` |
 
-코드는 `App/Services/AdsController.swift`(준비, 광고 받기), `App/Views/NativeAdCard.swift`(카드). 카드는 앱 카드와 같은 테두리와 그림자, "광고" 표시, 아이콘, 광고주, 제목, 설명, 행동 버튼으로 구성. 광고를 못 받은 자리는 빈 칸 없이 숨김. 배너(탭바 위 320x50)는 2026-12-10에 뺌.
+코드는 `App/Services/AdsController.swift`(준비, 광고 받기), `App/Views/NativeAdCard.swift`(카드). 카드는 앱 카드와 같은 테두리와 그림자, "광고" 표시, 아이콘, 광고주, 제목, 설명, 행동 버튼으로 구성. 무료 사용자는 앱을 켠 순간부터 광고 칸 높이만큼 빈 카드를 잡아 두고, 광고가 오면 그 자리에 채움. 못 받아도 빈 카드를 유지해 화면이 밀리지 않음 (앱이 다시 앞으로 올 때 다시 요청). Pro는 칸 없음. 배너(탭바 위 320x50)는 2026-12-10에 뺌.
 
 ## 동작 순서
 
