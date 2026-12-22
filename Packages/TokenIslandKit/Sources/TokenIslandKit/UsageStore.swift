@@ -251,7 +251,7 @@ public final class UsageStore: @unchecked Sendable {
         var seen = Set<String>()
         return sorted(loadSnapshots().filter { Provider.shown.contains($0.provider) }).compactMap { snapshot in
             guard seen.insert(snapshot.account).inserted else { return nil }
-            return Account(id: snapshot.account, provider: snapshot.provider, name: "계정 \(seen.count)")
+            return Account(id: snapshot.account, provider: snapshot.provider, name: L("계정 \(seen.count)"))
         }
     }
 

@@ -46,7 +46,7 @@ extension Provider {
                 host: "github.com", sessionCookies: ["user_session"]
             ))
         case .elevenlabs:
-            .apiKey(help: "elevenlabs.io 로그인 후 Developers, API Keys에서 키 생성. 권한은 User의 Read만 활성화")
+            .apiKey(help: String(localized: "elevenlabs.io 로그인 후 Developers, API Keys에서 키 생성. 권한은 User의 Read만 활성화"))
         case .manus:
             .web(WebLogin(start: "https://manus.im/login", host: "manus.im", sessionCookies: ["session_id"]))
         case .cursor:
@@ -59,14 +59,14 @@ extension Provider {
     /// 연결 전 설정 화면에 보여 줄 안내.
     var connectHint: String {
         switch self {
-        case .claude: "Pro, Max · 듀엣 사용량 포함"
-        case .chatgpt: "ChatGPT Plus, Pro 계정"
+        case .claude: String(localized: "Pro, Max · 듀엣 사용량 포함")
+        case .chatgpt: String(localized: "ChatGPT Plus, Pro 계정")
         case .gemini: "Google AI Pro, Ultra"
-        case .perplexity: "Pro, Max 크레딧"
+        case .perplexity: String(localized: "Pro, Max 크레딧")
         case .grok: "SuperGrok, X Premium+"
-        case .copilot: "GitHub 로그인"
-        case .elevenlabs: "API 키 입력"
-        case .manus: "크레딧"
+        case .copilot: String(localized: "GitHub 로그인")
+        case .elevenlabs: String(localized: "API 키 입력")
+        case .manus: String(localized: "크레딧")
         case .cursor: "Pro, Ultra"
         case .t3chat: "Pro"
         }

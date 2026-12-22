@@ -20,8 +20,8 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     ScreenTitle(
-                        title: "AI 서비스 연결",
-                        subtitle: "사용 중인 구독 계정 로그인 시 남은 한도 표시"
+                        title: String(localized: "AI 서비스 연결"),
+                        subtitle: String(localized: "사용 중인 구독 계정 로그인 시 남은 한도 표시")
                     )
 
                     VStack(spacing: 10) {
@@ -34,7 +34,7 @@ struct SettingsView: View {
                                     provider: provider,
                                     status: provider.connectHint,
                                     statusColor: Theme.text3,
-                                    buttonTitle: "연결",
+                                    buttonTitle: String(localized: "연결"),
                                     isPrimary: true,
                                     isEnabled: true
                                 ) {
@@ -66,25 +66,25 @@ struct SettingsView: View {
                     PrivacyBox()
 
                     VStack(spacing: 8) {
-                        SectionLabel(text: "앱")
+                        SectionLabel(text: String(localized: "앱"))
                         VStack(spacing: 0) {
                             NavigationLink {
                                 AlertsView()
                             } label: {
-                                MenuRow(icon: "bell", title: "알림", detail: alertSummary)
+                                MenuRow(icon: "bell", title: String(localized: "알림"), detail: alertSummary)
                             }
                             Rectangle().fill(Theme.ink).frame(height: 2)
                             Button {
                                 isShowingPro = true
                             } label: {
-                                MenuRow(icon: "sparkles", title: "Pro", detail: model.isPro ? "사용 중" : "무료 사용 중")
+                                MenuRow(icon: "sparkles", title: "Pro", detail: model.isPro ? String(localized: "사용 중") : String(localized: "무료 사용 중"))
                             }
                         }
                         .buttonStyle(.plain)
                         .brutalPanel()
                     }
 
-                    Text(model.isDeveloperMode ? "TokenIsland \(appVersion), 개발자 모드" : "TokenIsland \(appVersion)")
+                    Text(model.isDeveloperMode ? String(localized: "TokenIsland \(appVersion), 개발자 모드") : "TokenIsland \(appVersion)")
                         .scaledFont(12, .medium)
                         .foregroundStyle(Theme.text4)
                         .frame(maxWidth: .infinity)
@@ -194,10 +194,10 @@ struct SettingsView: View {
     }
 
     private func status(_ account: Account) -> String {
-        if model.errors[account.id] != nil { return "연결 완료, 조회 실패" }
-        if model.noQuotaAccounts.contains(account.id) { return "연결 완료, 무료 계정은 서비스의 사용량 미제공으로 조회 불가" }
-        if let plan = model.snapshot(account: account)?.plan { return "연결 완료, \(plan)" }
-        return "연결 완료"
+        if model.errors[account.id] != nil { return String(localized: "연결 완료, 조회 실패") }
+        if model.noQuotaAccounts.contains(account.id) { return String(localized: "연결 완료, 무료 계정은 서비스의 사용량 미제공으로 조회 불가") }
+        if let plan = model.snapshot(account: account)?.plan { return String(localized: "연결 완료, \(plan)") }
+        return String(localized: "연결 완료")
     }
 
     private func statusColor(_ account: Account) -> Color {
@@ -207,8 +207,8 @@ struct SettingsView: View {
     private var alertSummary: String {
         let alerts = model.alerts
         if alerts.thresholdEnabled { return "\(alerts.threshold)%" }
-        if alerts.resetEnabled { return "초기화 알림" }
-        return alerts.forecastEnabled && model.isPro ? "예측 알림" : "OFF"
+        if alerts.resetEnabled { return String(localized: "초기화 알림") }
+        return alerts.forecastEnabled && model.isPro ? String(localized: "예측 알림") : "OFF"
     }
 
     private var appVersion: String {
@@ -381,10 +381,10 @@ private struct AccountGroup: View {
 
 private struct PrivacyBox: View {
     private let lines = [
-        "비밀번호는 저장하지 않는 구조",
-        "로그인 세션과 API 키는 기기 Keychain에 암호화 저장",
-        "사용량 조회 전용. 서버 미전송",
-        "계정 이름과 설정만 iCloud 동기화. 로그인은 기기별 개별 진행",
+        String(localized: "비밀번호는 저장하지 않는 구조"),
+        String(localized: "로그인 세션과 API 키는 기기 Keychain에 암호화 저장"),
+        String(localized: "사용량 조회 전용. 서버 미전송"),
+        String(localized: "계정 이름과 설정만 iCloud 동기화. 로그인은 기기별 개별 진행"),
     ]
 
     var body: some View {

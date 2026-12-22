@@ -168,7 +168,7 @@ private struct UsageChartView: View {
                 if let provider = entry.provider {
                     ProviderBadge(provider: provider, size: 28)
                 }
-                Text(entry.provider.map { "앱에서 \($0.displayName) 연결" } ?? "앱에서 서비스 연결")
+                Text(entry.provider.map { String(localized: "앱에서 \($0.displayName) 연결") } ?? String(localized: "앱에서 서비스 연결"))
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text3)
             }
@@ -215,7 +215,7 @@ private struct UsageChartView: View {
                     Legend(color: Theme.modelLine, text: snapshot.tag(.model))
                 }
                 Spacer()
-                Text(entry.isPro ? "최근 24시간" : "최근 6시간")
+                Text(entry.isPro ? String(localized: "최근 24시간") : String(localized: "최근 6시간"))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
             }
@@ -238,10 +238,10 @@ private struct UsageChartView: View {
         return Chart {
             ForEach(sessions, id: \.offset) { item in
                 ForEach(item.element, id: \.date) { sample in
-                    AreaMark(x: .value("시각", sample.date), y: .value("사용률", (sample.session ?? 0) * 100), series: .value("구간", "session-\(item.offset)"), stacking: .unstacked)
+                    AreaMark(x: .value(String(localized: "시각"), sample.date), y: .value(String(localized: "사용률"), (sample.session ?? 0) * 100), series: .value(String(localized: "구간"), "session-\(item.offset)"), stacking: .unstacked)
                         .foregroundStyle(tint.opacity(0.35))
                         .interpolationMethod(.stepEnd)
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.session ?? 0) * 100), series: .value("한도", "session-\(item.offset)"))
+                    LineMark(x: .value(String(localized: "시각"), sample.date), y: .value(String(localized: "사용률"), (sample.session ?? 0) * 100), series: .value(String(localized: "한도"), "session-\(item.offset)"))
                         .foregroundStyle(tint)
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                         .interpolationMethod(.stepEnd)
@@ -249,14 +249,14 @@ private struct UsageChartView: View {
             }
             ForEach(weeklies, id: \.offset) { item in
                 ForEach(item.element, id: \.date) { sample in
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.weekly ?? 0) * 100), series: .value("한도", "weekly-\(item.offset)"))
+                    LineMark(x: .value(String(localized: "시각"), sample.date), y: .value(String(localized: "사용률"), (sample.weekly ?? 0) * 100), series: .value(String(localized: "한도"), "weekly-\(item.offset)"))
                         .foregroundStyle(Theme.ink)
                         .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
                 }
             }
             ForEach(models, id: \.offset) { item in
                 ForEach(item.element, id: \.date) { sample in
-                    LineMark(x: .value("시각", sample.date), y: .value("사용률", (sample.model ?? 0) * 100), series: .value("한도", "model-\(item.offset)"))
+                    LineMark(x: .value(String(localized: "시각"), sample.date), y: .value(String(localized: "사용률"), (sample.model ?? 0) * 100), series: .value(String(localized: "한도"), "model-\(item.offset)"))
                         .foregroundStyle(Theme.modelLine)
                         .lineStyle(StrokeStyle(lineWidth: 2))
                 }

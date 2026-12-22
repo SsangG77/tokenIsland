@@ -11,9 +11,9 @@ struct IslandSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ScreenTitle(title: "다이나믹 아일랜드", subtitle: "쪽마다 AI, 한도 종류, 표시 값 개별 선택")
+                ScreenTitle(title: String(localized: "다이나믹 아일랜드"), subtitle: String(localized: "쪽마다 AI, 한도 종류, 표시 값 개별 선택"))
 
-                SectionHeading(title: "접혀 있을 때 표시 항목")
+                SectionHeading(title: String(localized: "접혀 있을 때 표시 항목"))
 
                 VStack(spacing: 10) {
                     IslandPreview(config: model.islandConfig, snapshots: model.snapshots, accounts: model.displayAccounts, isRightLocked: !model.isPro)
@@ -32,13 +32,13 @@ struct IslandSettingsView: View {
                 // 왼쪽, 오른쪽 설정을 두 열로 나란히 둠.
                 HStack(alignment: .top, spacing: 12) {
                     SlotPicker(
-                        title: "왼쪽", providers: Provider.shown, connected: model.available, accounts: model.displayAccounts,
+                        title: String(localized: "왼쪽"), providers: Provider.shown, connected: model.available, accounts: model.displayAccounts,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.leading
                     )
                     .frame(maxWidth: .infinity, alignment: .top)
                     // 무료도 오른쪽 목록이 그대로 보임. 누르는 순간 페이월을 띄움.
                     SlotPicker(
-                        title: "오른쪽", providers: Provider.shown, connected: model.available, accounts: model.displayAccounts,
+                        title: String(localized: "오른쪽"), providers: Provider.shown, connected: model.available, accounts: model.displayAccounts,
                         fallback: model.islandConfig.valueMode, slot: $model.islandConfig.trailing,
                         isProOnly: !model.isPro
                     )
@@ -67,7 +67,7 @@ struct IslandSettingsView: View {
                 .brutalPanel()
                 .padding(.top, 6)
 
-                Button(model.isLiveActivityRunning ? "Live Activity 종료" : "Live Activity 시작") {
+                Button(model.isLiveActivityRunning ? String(localized: "Live Activity 종료") : String(localized: "Live Activity 시작")) {
                     Task { await model.toggleLiveActivity() }
                 }
                 .buttonStyle(PrimaryButtonStyle())
@@ -98,7 +98,7 @@ struct IslandSettingsView: View {
     /// 꾹 눌러 펼쳤을 때 보일 3칸 설정. 무료는 왼쪽 칸만 고를 수 있음.
     private var expandedSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeading(title: "꾹 눌렀을 때 보일 항목")
+            SectionHeading(title: String(localized: "꾹 눌렀을 때 보일 항목"))
                 .padding(.top, 10)
 
             VStack(spacing: 10) {
@@ -108,7 +108,7 @@ struct IslandSettingsView: View {
                 ) { index in
                     select(index)
                 }
-                Text(model.isPro ? "AI 3개를 원형 그래프로 표시" : "가운데, 오른쪽은 Pro 전용. 무료는 왼쪽만 표시")
+                Text(model.isPro ? String(localized: "AI 3개를 원형 그래프로 표시") : String(localized: "가운데, 오른쪽은 Pro 전용. 무료는 왼쪽만 표시"))
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.onAccent)
             }
@@ -131,14 +131,14 @@ struct IslandSettingsView: View {
             }
 
             SlotPicker(
-                title: "\(Self.expandedTitles[expandedIndex]) 칸", providers: Provider.shown, connected: model.available,
+                title: String(localized: "\(Self.expandedTitles[expandedIndex]) 칸"), providers: Provider.shown, connected: model.available,
                 accounts: model.displayAccounts, fallback: model.islandConfig.valueMode, slot: expandedBinding(expandedIndex),
                 showsMode: false
             )
         }
     }
 
-    static let expandedTitles = ["왼쪽", "가운데", "오른쪽"]
+    static let expandedTitles = [String(localized: "왼쪽"), String(localized: "가운데"), String(localized: "오른쪽")]
 
     /// 무료가 잠긴 칸을 누르면 페이월.
     private func select(_ index: Int) {
@@ -158,14 +158,14 @@ struct IslandSettingsView: View {
 
     private var summary: String {
         let config = model.islandConfig
-        if !model.isPro { return "오른쪽은 Pro 전용. 무료는 왼쪽만 표시" }
+        if !model.isPro { return String(localized: "오른쪽은 Pro 전용. 무료는 왼쪽만 표시") }
         let accounts = model.displayAccounts
         let left = accounts.resolve(config.leading)?.id, right = accounts.resolve(config.trailing)?.id
-        if config.leading.provider == config.trailing.provider, left != right { return "같은 AI의 두 계정을 나란히 표시" }
+        if config.leading.provider == config.trailing.provider, left != right { return String(localized: "같은 AI의 두 계정을 나란히 표시") }
         if config.leading.provider == config.trailing.provider, config.leading.kind == config.trailing.kind,
-           config.valueMode(for: config.leading) == config.valueMode(for: config.trailing) { return "양쪽 같은 값. 한쪽 변경 권장" }
-        if config.leading.provider == config.trailing.provider { return "같은 AI의 두 한도를 나란히 표시" }
-        return "서로 다른 AI를 나란히 표시"
+           config.valueMode(for: config.leading) == config.valueMode(for: config.trailing) { return String(localized: "양쪽 같은 값. 한쪽 변경 권장") }
+        if config.leading.provider == config.trailing.provider { return String(localized: "같은 AI의 두 한도를 나란히 표시") }
+        return String(localized: "서로 다른 AI를 나란히 표시")
     }
 }
 
@@ -237,7 +237,7 @@ private struct SlotPicker: View {
                     }
                 }
             }
-            heading("한도")
+            heading(String(localized: "한도"))
             PickList {
                 ForEach(Array(slot.provider.kinds.enumerated()), id: \.element) { index, kind in
                     if index > 0 { PickDivider() }
@@ -247,13 +247,13 @@ private struct SlotPicker: View {
                 }
             }
             if showsMode {
-                heading("표시 값")
+                heading(String(localized: "표시 값"))
                 PickList {
-                    PickRow(title: "사용률 %", isOn: mode == .percent) {
+                    PickRow(title: String(localized: "사용률 %"), isOn: mode == .percent) {
                         slot.mode = .percent
                     }
                     PickDivider()
-                    PickRow(title: "남은 시간", isOn: mode == .remaining) {
+                    PickRow(title: String(localized: "남은 시간"), isOn: mode == .remaining) {
                         slot.mode = .remaining
                     }
                 }
@@ -335,7 +335,7 @@ private struct PickRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(needsLogin ? "\(title), 로그인 필요" : title)
+        .accessibilityLabel(needsLogin ? String(localized: "\(title), 로그인 필요") : title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -476,7 +476,7 @@ private struct ExpandedTab: View {
         .buttonStyle(.plain)
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .brutalPanel(shadow: 0)
-        .accessibilityLabel(isLocked ? "\(title) 칸, 프로 전용" : "\(title) 칸")
+        .accessibilityLabel(isLocked ? String(localized: "\(title) 칸, 프로 전용") : String(localized: "\(title) 칸"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

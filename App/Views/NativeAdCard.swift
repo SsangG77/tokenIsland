@@ -135,7 +135,7 @@ final class NativeAdCardView: NativeAdView {
             iconImage.heightAnchor.constraint(equalToConstant: 44),
         ])
 
-        badge.text = "광고"
+        badge.text = String(localized: "광고")
         badge.textColor = UIColor(Theme.onAccent)
         badge.backgroundColor = UIColor(Theme.accent)
         badge.layer.borderWidth = 2
@@ -248,8 +248,8 @@ final class NativeAdCardView: NativeAdView {
         let long = String(repeating: "광고 문구 길이 재기 ", count: 12)
         headlineLabel.text = long
         bodyLabel.text = long
-        advertiserLabel.text = "광고주"
-        actionLabel.text = "설치"
+        advertiserLabel.text = String(localized: "광고주")
+        actionLabel.text = String(localized: "설치")
         for view in [headlineLabel, bodyLabel, advertiserLabel, actionLabel, iconImage] as [UIView] {
             view.isHidden = false
         }

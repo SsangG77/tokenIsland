@@ -71,7 +71,7 @@ struct LockScreenCard: View {
     private var warning: String? {
         let slot = lockUrgentSlot(state)
         guard let window = slot.window, window.usedFraction >= lockWarningLevel else { return nil }
-        return "\(slot.title) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(window.usedPercent)%)"
+        return String(localized: "\(slot.title) \(slot.slot.provider.tag(slot.slot.kind)): 한도 임박 (\(window.usedPercent)%)")
     }
 }
 
@@ -108,9 +108,9 @@ private struct LockScreenSlot: View {
 
     /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".
     private var resetText: String {
-        guard let window = state.window else { return "사용량 미확인" }
+        guard let window = state.window else { return String(localized: "사용량 미확인") }
         guard window.resetsAt != nil else { return UsageText.resetLeft(nil) }
-        return "\(UsageText.resetLeft(window.resetsAt)) 초기화"
+        return String(localized: "\(UsageText.resetLeft(window.resetsAt)) 초기화")
     }
 }
 

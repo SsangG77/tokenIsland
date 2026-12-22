@@ -54,8 +54,8 @@ enum GrokOAuth {
         if let error = value("error") {
             return .failed(value("error_description") ?? error)
         }
-        guard let code = value("code") else { return .failed("승인 코드 미수신") }
-        guard value("state") == state else { return .failed("로그인 요청 불일치. 재시도") }
+        guard let code = value("code") else { return .failed(String(localized: "승인 코드 미수신")) }
+        guard value("state") == state else { return .failed(String(localized: "로그인 요청 불일치. 재시도")) }
         return .code(code)
     }
 

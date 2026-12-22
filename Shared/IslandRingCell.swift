@@ -66,8 +66,8 @@ struct IslandRingCell: View {
     }
 
     private var accessibilityText: String {
-        if isLocked { return "프로 전용" }
-        let value = fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "사용량 미확인"
+        if isLocked { return String(localized: "프로 전용") }
+        let value = fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? String(localized: "사용량 미확인")
         return "\(provider.displayName) \(tag) \(value)"
     }
 }
