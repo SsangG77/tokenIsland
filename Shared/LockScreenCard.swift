@@ -109,8 +109,7 @@ private struct LockScreenSlot: View {
     /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".
     private var resetText: String {
         guard let window = state.window else { return String(localized: "사용량 미확인") }
-        guard window.resetsAt != nil else { return UsageText.resetLeft(nil) }
-        return String(localized: "\(UsageText.resetLeft(window.resetsAt)) 초기화")
+        return UsageText.resetLong(window.resetsAt)
     }
 }
 

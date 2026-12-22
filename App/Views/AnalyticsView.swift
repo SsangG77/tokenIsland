@@ -811,7 +811,7 @@ private struct InsightsSection: View {
     var body: some View {
         let insights = UsageAnalytics.insights(monthSamples)
         SectionCard {
-            SectionHeading(title: String(localized: "인사이트 (\(Calendar.current.component(.month, from: now))월)"))
+            SectionHeading(title: String(localized: "인사이트 (\(now.formatted(.dateTime.month(.wide))))"))
 
             InsightRow(
                 icon: "bolt.circle",

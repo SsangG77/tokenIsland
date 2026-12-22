@@ -57,7 +57,7 @@ struct IslandSettingsView: View {
                 expandedSection
 
                 Toggle(isOn: $model.autoStartIsland) {
-                    Text("한도 70% 초과 시 자동 시작")
+                    Text(String(localized: "한도 70% 초과 시 자동 시작"))
                         .scaledFont(14, .medium)
                         .foregroundStyle(Theme.text)
                 }
