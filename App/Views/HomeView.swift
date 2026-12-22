@@ -129,7 +129,8 @@ struct HomeView: View {
         let services = Set(liveSnapshots.map(\.provider)).count
         let count = services == liveSnapshots.count ? String(localized: "\(services)개 서비스") : String(localized: "\(services)개 서비스, 계정 \(liveSnapshots.count)개")
         guard let latest = liveSnapshots.map({ $0.fetchedAt }).max() else { return count }
-        return "\(count), \(UsageText.updated(latest, now: now))"
+        let updated = UsageText.updated(latest, now: now)
+        return String(localized: "\(count), \(updated)")
     }
 }
 

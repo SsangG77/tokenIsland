@@ -194,6 +194,7 @@ private struct BrutalTabButton: View {
                     .scaledFont(11, isOn ? .black : .heavy)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
             }
             .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
             .frame(maxWidth: .infinity)

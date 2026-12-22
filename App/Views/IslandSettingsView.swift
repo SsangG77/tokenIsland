@@ -219,7 +219,7 @@ private struct SlotPicker: View {
                     .foregroundStyle(Theme.text)
                 if isProOnly { ProTag() }
             }
-            heading("AI")
+            heading(String(localized: "AI"))
             PickList {
                 ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                     let provider = choice.provider
