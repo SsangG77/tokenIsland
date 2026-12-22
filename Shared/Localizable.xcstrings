@@ -545,6 +545,23 @@
         }
       }
     },
+    "%@자 이내. 사용량, 분석, 아일랜드에서 이 이름으로 구분": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %@ characters. Used to tell accounts apart in Usage, Analytics and Island."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@자 이내. 사용량, 분석, 아일랜드에서 이 이름으로 구분"
+          }
+        }
+      }
+    },
     "%lld개 서비스": {
       "extractionState": "manual",
       "localizations": {
@@ -1548,6 +1565,23 @@
         }
       }
     },
+    "계정 %@개": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ accounts"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 %@개"
+          }
+        }
+      }
+    },
     "계정 %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -1731,6 +1765,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "구간"
+          }
+        }
+      }
+    },
+    "구독 %@개 비교": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparing %@ subscriptions"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구독 %@개 비교"
           }
         }
       }
@@ -2411,6 +2462,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "무료 사용 중"
+          }
+        }
+      }
+    },
+    "무료는 계정 %@개까지 연결 가능. Pro는 %@도 즉시 연결 가능": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free connects up to %1$@ accounts. With Pro, connect %2$@ right away."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료는 계정 %@개까지 연결 가능. Pro는 %@도 즉시 연결 가능"
           }
         }
       }
