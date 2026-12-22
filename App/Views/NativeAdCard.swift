@@ -20,7 +20,7 @@ enum AdPlacement: CaseIterable {
 
 /// 무료 사용자에게 보이는 네이티브 광고 카드. 다른 카드와 같은 테두리, 그림자를 씀.
 /// 칸 높이는 불러오는 중, 광고 도착 모두 같음 (화면이 밀리지 않음).
-/// 받는 동안은 같은 높이의 빈 카드, Pro이거나 못 받았으면 아무것도 그리지 않음.
+/// 광고가 오기 전과 못 받았을 때는 같은 높이의 빈 카드를 미리 잡아 둠. Pro만 아무것도 그리지 않음.
 /// App Store, TestFlight, 개발 빌드 모두 화면이 같음 (TestFlight, 개발 빌드는 Google 테스트 광고 단위만 다름).
 /// 광고는 `AdsController`가 받아 둠.
 struct NativeAdCard: View {
@@ -36,7 +36,7 @@ struct NativeAdCard: View {
             }
             .brutalPanel()
         } else if isWaitingForAd {
-            // 광고를 받는 동안 같은 높이의 빈 칸을 미리 잡아 둠. 광고가 와도 화면이 밀리지 않음.
+            // 광고가 오기 전부터 같은 높이의 빈 칸을 잡아 둠. 광고가 와도, 못 받아도 화면이 밀리지 않음.
             slot { Color.clear }
                 .brutalPanel()
                 .accessibilityHidden(true)
@@ -56,15 +56,10 @@ struct NativeAdCard: View {
             .frame(maxWidth: .infinity)
     }
 
-    /// 무료 사용자이고 광고를 받는 중이면 참. 못 받으면 거짓이 되어 칸이 사라짐.
-    private var isWaitingForAd: Bool {
-        guard !model.isPro else { return false }
-        switch ads.stage {
-        case .preparing: return true
-        case .ready: return ads.isLoading(placement)
-        case .idle, .consentUnavailable: return false
-        }
-    }
+    /// 무료 사용자면 항상 참. 앱을 켠 순간부터 칸을 잡아 두고, 광고 준비 전, 받는 중, 못 받았을 때도 유지함.
+    /// 칸이 나중에 생기거나 사라지면 아래 카드가 밀리기 때문 (상진 요청, 2026-12-20).
+    /// 못 받은 자리는 앱이 다시 앞으로 올 때 다시 요청함.
+    private var isWaitingForAd: Bool { !model.isPro }
 }
 
 private struct NativeAdContainer: UIViewRepresentable {

@@ -11,7 +11,12 @@ enum LiveActivityController {
     /// 지금 살아 있는 Live Activity가 있는지.
     /// 시스템이 끝낸 것(8시간 경과)은 잠금화면에 한동안 남아 목록에도 있으므로 상태로 구분함.
     static var isRunning: Bool {
-        Activity<UsageActivityAttributes>.activities.contains { $0.activityState == .active }
+        Activity<UsageActivityAttributes>.activities.contains(where: isAlive)
+    }
+
+    /// 화면에 떠 있는 상태. staleDate(세션 초기화 시각)가 지나면 .stale이 되지만 계속 떠 있으므로 갱신 대상에 넣음.
+    private static func isAlive(_ activity: Activity<UsageActivityAttributes>) -> Bool {
+        activity.activityState == .active || activity.activityState == .stale
     }
 
     /// 꺼졌거나, 시스템이 끝냈거나, 시작한 지 오래돼 곧 끝날 상태. 앱이 앞에 있을 때 새로 띄워야 함.
@@ -48,7 +53,7 @@ enum LiveActivityController {
         // pushType: .token 은 서버 푸시 갱신을 붙일 때 켬.
         let activity = try? Activity<UsageActivityAttributes>.request(
             attributes: UsageActivityAttributes(),
-            content: .init(state: state, staleDate: nil)
+            content: .init(state: state, staleDate: staleDate(for: state))
         )
         if activity != nil {
             UserDefaults.standard.set(Date(), forKey: startedAtKey)
@@ -58,9 +63,20 @@ enum LiveActivityController {
 
     static func update(snapshots: [UsageSnapshot], accounts: [Account], config: IslandConfig, single: Bool) async {
         let state = contentState(snapshots: snapshots, accounts: accounts, config: config, single: single)
-        for activity in Activity<UsageActivityAttributes>.activities where activity.activityState == .active {
-            await activity.update(.init(state: state, staleDate: nil))
+        for activity in Activity<UsageActivityAttributes>.activities where isAlive(activity) {
+            await activity.update(.init(state: state, staleDate: staleDate(for: state)))
         }
+    }
+
+    /// 가장 가까운 5시간 세션 초기화 시각. 이때 시스템이 아일랜드를 다시 그려 남은 시간을 "0:00"으로 멈춤.
+    /// (시:분 카운트다운은 초기화 시각이 지나면 숫자가 다시 올라감)
+    static func staleDate(for state: UsageActivityAttributes.ContentState) -> Date? {
+        let now = Date()
+        return ([state.leading, state.trailing] + (state.expanded ?? []))
+            .filter { $0.slot.kind == .session }
+            .compactMap { $0.window?.resetsAt }
+            .filter { $0 > now }
+            .min()
     }
 
     static func end() async {
