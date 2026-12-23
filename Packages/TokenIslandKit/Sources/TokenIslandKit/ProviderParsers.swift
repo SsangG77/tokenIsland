@@ -91,16 +91,16 @@ public enum ChatGPTUsageParser {
         var extras: [ExtraWindow] = []
         for entry in root["additional_rate_limits"] as? [Any] ?? [] {
             guard let item = JSONRead.dict(entry), let rate = JSONRead.dict(item["rate_limit"]) else { continue }
-            let name = JSONRead.string(item["limit_name"]) ?? JSONRead.string(item["metered_feature"]) ?? "추가 한도"
+            let name = JSONRead.string(item["limit_name"]) ?? JSONRead.string(item["metered_feature"]) ?? L("추가 한도")
             for key in ["primary_window", "secondary_window"] {
                 guard let extra = window(rate[key], now: now) else { continue }
-                let span = extra.length.flatMap { LimitSpan.title($0) } ?? (key == "primary_window" ? "한도" : "두 번째 한도")
+                let span = extra.length.flatMap { LimitSpan.title($0) } ?? (key == "primary_window" ? L("한도") : L("두 번째 한도"))
                 extras.append(ExtraWindow(name: "\(name) \(span)", window: extra))
             }
         }
         if let review = JSONRead.dict(root["code_review_rate_limit"]),
            let extra = window(review["primary_window"], now: now) {
-            extras.append(ExtraWindow(name: "코드 리뷰", window: extra))
+            extras.append(ExtraWindow(name: L("코드 리뷰"), window: extra))
         }
         return UsageSnapshot(
             provider: .chatgpt, plan: JSONRead.planName(root["plan_type"]),
@@ -168,9 +168,9 @@ public enum GeminiUsageParser {
     static func poolName(_ type: String) -> String {
         let key = type.hasPrefix("GXU_") ? String(type.dropFirst(4)) : type
         switch key {
-        case "HOURLY": return "시간 한도"
-        case "DAILY": return "일일 한도"
-        case "MONTHLY": return "월 한도"
+        case "HOURLY": return L("시간 한도")
+        case "DAILY": return L("일일 한도")
+        case "MONTHLY": return L("월 한도")
         default: return key.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }

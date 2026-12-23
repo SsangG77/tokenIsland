@@ -62,7 +62,7 @@ final class AppModel: ObservableObject {
     /// 한 서비스에 둘 수 있는 계정 수.
     static let accountsPerProvider = 5
     /// 개발자 모드에서 여러 계정 화면을 확인하는 더미 두 번째 계정.
-    private static let demoSecond = Account(id: "claude-demo2", provider: .claude, name: "회사")
+    private static let demoSecond = Account(id: "claude-demo2", provider: .claude, name: String(localized: "회사"))
     private static let developerKey = "developer.mode.v1"
     private static let autoStartKey = "island.autoStart.v1"
     private static let keepOnKey = "island.keepOn.v1"
@@ -206,7 +206,7 @@ final class AppModel: ObservableObject {
     }
 
     private static func demoAccounts(_ provider: Provider) -> [Account] {
-        provider == .claude ? [Account(id: Account.primaryID(.claude), provider: .claude, name: "개인"), demoSecond] : [Account.primary(provider)]
+        provider == .claude ? [Account(id: Account.primaryID(.claude), provider: .claude, name: String(localized: "개인")), demoSecond] : [Account.primary(provider)]
     }
 
     /// 화면에 보여 줄 이 서비스의 계정.
@@ -479,7 +479,7 @@ final class AppModel: ObservableObject {
                 var text = Self.message(for: failure.underlying, name: label)
                 // 응답 형식 문제는 응답의 키 이름을 붙여서 원인을 좁힐 수 있게 함. 값은 넣지 않음.
                 if reason == .unexpectedResponse {
-                    text += " (응답: \(ClaudeUsageParser.shape(failure.raw)))"
+                    text += String(localized: " (응답: \(ClaudeUsageParser.shape(failure.raw)))")
                 }
                 errors[account.id] = text
             } else {
@@ -634,15 +634,15 @@ final class AppModel: ObservableObject {
     private static func message(for error: Error, name: String) -> String {
         switch error {
         case UsageError.notSignedIn:
-            return "\(name) 로그인 만료. 설정에서 재연결 필요"
+            return String(localized: "\(name) 로그인 만료. 설정에서 재연결 필요")
         case UsageError.http(let status):
-            return "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 측 차단 가능성"
+            return String(localized: "\(name) 조회 실패 (HTTP \(status)). 403이면 서비스 측 차단 가능성")
         case UsageError.unexpectedResponse:
-            return "\(name) 응답 형식 불일치"
+            return String(localized: "\(name) 응답 형식 불일치")
         case UsageError.noQuota:
-            return "\(name) 계정에 표시 가능한 한도 미제공"
+            return String(localized: "\(name) 계정에 표시 가능한 한도 미제공")
         default:
-            return "\(name) 네트워크 오류: \(error.localizedDescription)"
+            return String(localized: "\(name) 네트워크 오류: \(error.localizedDescription)")
         }
     }
 }

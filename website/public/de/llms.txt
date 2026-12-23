@@ -1,0 +1,42 @@
+# Token Island
+
+> Token Island ist eine iPhone-App, die zeigt, wie viel von deinem KI-Abo noch übrig ist. Sie zeigt die Nutzungslimits und Reset-Zeiten von Claude, Gemini, Codex, Grok und Cursor auf der Dynamic Island, dem Sperrbildschirm und in Home-Bildschirm-Widgets.
+
+## Was die App macht
+
+Token Island liest die Nutzungslimits der KI-Abos, die du verbindest, und zeigt für jedes Limit den verbrauchten Anteil in Prozent und die Zeit bis zum Reset. Du siehst das auf der Dynamic Island, in einer Live-Aktivität auf dem Sperrbildschirm und in Widgets auf dem Home- und Sperrbildschirm, damit du weißt, wie viel übrig ist, bevor du an ein Limit stößt.
+
+Kein Konto und kein Server: Anmeldedaten bleiben verschlüsselt im iPhone-Schlüsselbund, und Abfragen gehen direkt von deinem Telefon an jeden Dienst.
+
+## Wer sie wann nutzt
+
+- Wer für Claude, Gemini, ChatGPT Codex, Grok oder Cursor zahlt und oft an das 5-Stunden- oder Wochenlimit stößt.
+- Vor einem langen Chat oder einer Coding-Session, um zu sehen, wie viel vom aktuellen Limit übrig ist.
+- Nach Erreichen eines Limits, um zu sehen, wann es zurückgesetzt wird, ohne jeden Dienst zu öffnen.
+- Wer zwei KI-Dienste nutzt und beide Limits nebeneinander vergleichen will.
+
+## Wichtige Funktionen
+
+- Verbrauch und Reset-Zeit: Für jedes Limit (5 Stunden, wöchentlich oder monatliche Credits) mit der Zeit bis zum Reset.
+- Sitzungsprognose: Eine Schätzung, wann die aktuelle Sitzung ihr Limit erreicht.
+- Dynamic Island und Live-Aktivität: Wähle für jede Seite der Insel einen Dienst und ein Limit. Zeige Verbrauch in Prozent oder verbleibende Zeit. Die Live-Aktivität startet von selbst, wenn ein Limit 70 % überschreitet.
+- Widgets: Kleine, kleine Vergleichs-, mittlere und große Home-Bildschirm-Widgets. Runde und rechteckige Sperrbildschirm-Widgets.
+- Hinweise: Eine Mitteilung, wenn ein Limit deine Schwelle überschreitet oder zurückgesetzt wird, geprüft bei jeder Aktualisierung der App.
+- Verlauf: Nutzungsverlauf von 12 Stunden bis 90 Tagen, eine Aktivitäts-Heatmap und Monatsauswertungen.
+- Unterstützte Dienste: Claude, Gemini, Codex, Grok und Cursor. Du meldest dich in der App auf der Anmeldeseite des jeweiligen Dienstes an oder fügst ein Sitzungs-Cookie ein.
+- Kostenloser Download. Die kostenlose Version verbindet bis zu 2 Konten, nutzt eine Seite der Dynamic Island, zeigt die letzten 3 Tage Verlauf und zeigt Werbung.
+- Pro nutzt beide Seiten der Dynamic Island, verbindet alle 5 Dienste, zeigt 90 Tage Verlauf und hat keine Werbung.
+- Pro gibt es als Monatsabo (USA 2,99 $), Jahresabo (USA 26,99 $) oder als einmaligen Kauf auf Lebenszeit.
+
+## Anleitungen
+
+- [Sieh auf deinem iPhone, wie viel von deinem KI-Limit übrig ist](https://tokenisland.vercel.app/de/): Token Island ist eine iPhone-App, die zeigt, wie viel von deinem KI-Abo noch übrig ist. Sie zeigt die Nutzungslimits und Reset-Zeiten von Claude, Gemini, Codex, Grok und Cursor auf der Dynamic Island, dem Sperrbildschirm und in Home-Bildschirm-Widgets.
+- [So bringst du dein KI-Nutzungslimit auf die Dynamic Island](https://tokenisland.vercel.app/de/guide/): Dienst verbinden und Limit auf Dynamic Island, Sperrbildschirm und Widgets anzeigen.
+- [Häufige Fragen](https://tokenisland.vercel.app/de/faq/): Unterstützte Dienste, Datenschutz, Preis, Live-Aktivität und Hinweise.
+- [Datenschutz](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
+
+## Download
+
+- [App Store](https://apps.apple.com/app/id6841005211)
+
+Token Island ist eine unabhängige App und mit keinem der unterstützten KI-Dienste verbunden.

@@ -136,7 +136,7 @@ struct GrokOAuthLoginView: UIViewRepresentable {
                         }
                         deliver(.success(credential))
                     } catch {
-                        deliver(.failure(GrokOAuthLoginError(message: "토큰 수신 실패. 재시도 (\(error.localizedDescription))")))
+                        deliver(.failure(GrokOAuthLoginError(message: String(localized: "토큰 수신 실패. 재시도 (\(error.localizedDescription))"))))
                     }
                 }
             }

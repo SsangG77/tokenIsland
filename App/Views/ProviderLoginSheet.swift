@@ -71,9 +71,9 @@ struct ProviderLoginSheet: View {
     private var title: String {
         if let accountID {
             // 다른 기기에서 넘어온 계정은 이 기기에서 처음 로그인함.
-            return model.pendingAccounts.find(accountID) != nil ? "\(provider.displayName) 로그인" : "\(provider.displayName) 다시 로그인"
+            return model.pendingAccounts.find(accountID) != nil ? String(localized: "\(provider.displayName) 로그인") : String(localized: "\(provider.displayName) 다시 로그인")
         }
-        return isAdding ? "\(provider.displayName) 계정 추가" : "\(provider.displayName) 연결"
+        return isAdding ? String(localized: "\(provider.displayName) 계정 추가") : String(localized: "\(provider.displayName) 연결")
     }
 
     /// 로그인 화면을 열 수 있는지. 다시 로그인은 항상 되고, 새 계정은 무료 계정 수 안에서만.
@@ -87,8 +87,8 @@ struct ProviderLoginSheet: View {
 
     private var manualHelp: String {
         provider == .claude
-            ? "앱 안 로그인이 막힌 경우에만 사용. 브라우저에서 claude.ai 쿠키의 sessionKey 값 붙여넣기"
-            : "앱 안 로그인이 막힌 경우에만 사용. 브라우저에서 이 서비스로 가는 요청의 Cookie 헤더 값 붙여넣기"
+            ? String(localized: "앱 안 로그인이 막힌 경우에만 사용. 브라우저에서 claude.ai 쿠키의 sessionKey 값 붙여넣기")
+            : String(localized: "앱 안 로그인이 막힌 경우에만 사용. 브라우저에서 이 서비스로 가는 요청의 Cookie 헤더 값 붙여넣기")
     }
 
     @ViewBuilder
@@ -130,8 +130,8 @@ struct ProviderLoginSheet: View {
         case .web(let login):
             VStack(spacing: 0) {
                 Text(isAdding
-                    ? "추가할 계정으로 로그인. 이미 연결한 계정은 그대로 유지. 연결이 안 되면 로그인 뒤 오른쪽 위 완료 버튼 선택. 패스키는 앱 안에서 사용 불가"
-                    : "로그인 시 자동 연결. 연결이 안 되면 로그인 뒤 오른쪽 위 완료 버튼 선택. 패스키는 앱 안에서 사용 불가. 2단계 인증은 \"다른 방법 시도\" 선택")
+                    ? String(localized: "추가할 계정으로 로그인. 이미 연결한 계정은 그대로 유지. 연결이 안 되면 로그인 뒤 오른쪽 위 완료 버튼 선택. 패스키는 앱 안에서 사용 불가")
+                    : String(localized: "로그인 시 자동 연결. 연결이 안 되면 로그인 뒤 오른쪽 위 완료 버튼 선택. 패스키는 앱 안에서 사용 불가. 2단계 인증은 \"다른 방법 시도\" 선택"))
                     .scaledFont(12, .medium)
                     .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -142,7 +142,7 @@ struct ProviderLoginSheet: View {
                     if let credential {
                         connect(credential)
                     } else {
-                        failureMessage = "로그인 쿠키 미확인. 로그인 완료 후 다시 완료 버튼 선택"
+                        failureMessage = String(localized: "로그인 쿠키 미확인. 로그인 완료 후 다시 완료 버튼 선택")
                     }
                 }
             }
@@ -181,7 +181,7 @@ struct ProviderLoginSheet: View {
         // Claude는 sessionKey 값만 붙여 넣어도 됨.
         let header = provider == .claude && !text.contains("=") ? "sessionKey=\(text)" : text
         guard let cookie = CookieHeader.clean(header) else {
-            failureMessage = "쿠키 값 사용 불가. 값 재확인"
+            failureMessage = String(localized: "쿠키 값 사용 불가. 값 재확인")
             return
         }
         connect(ProviderCredential(cookie: cookie, token: nil, userAgent: nil))
@@ -196,7 +196,7 @@ struct ProviderLoginSheet: View {
             if saved {
                 dismiss()
             } else {
-                failureMessage = "연결 값 저장 실패. 재시도"
+                failureMessage = String(localized: "연결 값 저장 실패. 재시도")
             }
         }
     }

@@ -33,13 +33,13 @@ struct DetailView: View {
                         Task { await model.toggleLiveActivity() }
                     } label: {
                         Label(
-                            model.isLiveActivityRunning ? "Live Activity 종료" : "Live Activity 시작",
+                            model.isLiveActivityRunning ? String(localized: "Live Activity 종료") : String(localized: "Live Activity 시작"),
                             systemImage: "capsule"
                         )
                     }
                     .buttonStyle(PrimaryButtonStyle())
                 } else {
-                    NoticeBanner(text: "사용량 미수신. 설정 탭에서 서비스 연결")
+                    NoticeBanner(text: String(localized: "사용량 미수신. 설정 탭에서 서비스 연결"))
                 }
             }
             .padding(.horizontal, 20)
@@ -54,11 +54,12 @@ struct DetailView: View {
     }
 
     private func subtitle(_ snapshot: UsageSnapshot) -> String {
-        let plan = snapshot.plan ?? "플랜 정보 미확인"
-        if model.isShowingSampleData { return "\(plan), 예시 값" }
-        if let account, model.isDemo(account) { return "\(plan), 더미 값" }
+        let plan = snapshot.plan ?? String(localized: "플랜 정보 미확인")
+        if model.isShowingSampleData { return String(localized: "\(plan), 예시 값") }
+        if let account, model.isDemo(account) { return String(localized: "\(plan), 더미 값") }
         let count = model.accounts(for: provider).count
-        return count > 1 ? "\(plan), 계정 \(count)개 중 \(account?.name ?? "")" : "\(plan), 계정 1개"
+        let name = account?.name ?? ""
+        return count > 1 ? String(localized: "\(plan), 계정 \(count)개 중 \(name)") : String(localized: "\(plan), 계정 1개")
     }
 
     /// 오늘까지 7일의 날짜와 대표 한도 최고치.
@@ -224,8 +225,9 @@ private struct RecentDaysCard: View {
     }
 
     private func label(_ item: DayPeak) -> String {
-        if item.isToday { return "오늘" }
-        let symbols = ["일", "월", "화", "수", "목", "금", "토"]
+        if item.isToday { return String(localized: "오늘") }
+        // 기기 언어의 짧은 요일 이름. 한국어 "월", 영어 "Mon".
+        let symbols = Calendar.current.shortStandaloneWeekdaySymbols
         let weekday = Calendar.current.component(.weekday, from: item.day)
         return symbols[(weekday - 1) % 7]
     }

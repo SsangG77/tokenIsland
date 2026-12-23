@@ -73,7 +73,7 @@ final class AdsController: NSObject, ObservableObject, NativeAdLoaderDelegate {
         }
         // 동의 정보를 못 받았으면 (네트워크 오류 등) 광고를 요청하지 않음. 다음 실행 때 다시 시도함.
         guard ConsentInformation.shared.canRequestAds else {
-            stage = .consentUnavailable(consentError ?? "동의 상태 미확정")
+            stage = .consentUnavailable(consentError ?? String(localized: "동의 상태 미확정"))
             return
         }
         _ = await MobileAds.shared.start()
@@ -106,7 +106,7 @@ final class AdsController: NSObject, ObservableObject, NativeAdLoaderDelegate {
             guard let placement = self.loaders.first(where: { $0.value === adLoader })?.key else { return }
             self.loaders[placement] = nil
             let code = (error as NSError).code
-            self.loadErrors[placement] = "\(error.localizedDescription) (코드 \(code))"
+            self.loadErrors[placement] = String(localized: "\(error.localizedDescription) (코드 \(code))")
         }
     }
 

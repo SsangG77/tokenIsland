@@ -35,9 +35,9 @@ struct AnalyticsView: View {
                     }
                 }
                 if model.isDemo(provider) {
-                    NoticeBanner(text: "개발자 모드: 더미 기록")
+                    NoticeBanner(text: String(localized: "개발자 모드: 더미 기록"))
                 } else if !model.isConnected(provider) {
-                    NoticeBanner(text: "흐린 화면은 예시 기록. 로그인 시 실제 기록 자동 누적")
+                    NoticeBanner(text: String(localized: "흐린 화면은 예시 기록. 로그인 시 실제 기록 자동 누적"))
                 }
                 content
             }
@@ -100,11 +100,11 @@ struct AnalyticsView: View {
             // 무료는 3일 넘는 기록을 흐리게 보여 주고 Pro 버튼을 겹침.
             HistorySection(provider: provider, snapshot: snapshot, history: UsageAnalytics.filled(history, snapshot: snapshot, now: now), period: $period, now: now, onPro: { isShowingPro = true })
             ActivitySection(provider: provider, history: history, now: now)
-                .proLock(!model.isPro, title: "Pro로 22주 활동 보기") { isShowingPro = true }
+                .proLock(!model.isPro, title: String(localized: "Pro로 22주 활동 보기")) { isShowingPro = true }
             InsightsSection(provider: provider, history: history, now: now, compare: compareRows)
-                .proLock(!model.isPro, title: "Pro로 월 인사이트 보기") { isShowingPro = true }
+                .proLock(!model.isPro, title: String(localized: "Pro로 월 인사이트 보기")) { isShowingPro = true }
         } else {
-            NoticeBanner(text: "기록 누적 중. 앱 사용 중 1분마다, 앱을 닫아 둔 동안은 위젯과 백그라운드 갱신 때 저장")
+            NoticeBanner(text: String(localized: "기록 누적 중. 앱 사용 중 1분마다, 앱을 닫아 둔 동안은 위젯과 백그라운드 갱신 때 저장"))
         }
     }
 
@@ -393,7 +393,7 @@ private struct CurrentSessionSection: View {
                 if snapshot.model != nil {
                     LegendItem(color: Theme.modelLine, text: snapshot.tag(.model))
                 }
-                LegendItem(color: Theme.text4, text: "점선은 예측")
+                LegendItem(color: Theme.text4, text: String(localized: "점선은 예측"))
             }
             ExtraLegend(names: extraNames)
             WarnBanner(text: forecastText)
@@ -422,8 +422,8 @@ private struct CurrentSessionSection: View {
     }
 
     private var resetText: String {
-        guard let reset = snapshot.session?.resetsAt, reset > now else { return "재설정 시각 미확인" }
-        return "재설정 \(reset.formatted(date: .omitted, time: .shortened))"
+        guard let reset = snapshot.session?.resetsAt, reset > now else { return String(localized: "재설정 시각 미확인") }
+        return String(localized: "재설정 \(reset.formatted(date: .omitted, time: .shortened))")
     }
 
     private var projectedSession: Double? {
@@ -432,12 +432,12 @@ private struct CurrentSessionSection: View {
     }
 
     private var forecastText: String {
-        guard let projected = projectedSession else { return "예측에 필요한 초기화 시각 미확인" }
+        guard let projected = projectedSession else { return String(localized: "예측에 필요한 초기화 시각 미확인") }
         let percent = Int((projected * 100).rounded())
         if projected >= 1 {
-            return UsageText.forecastWarning(snapshot, now: now) ?? "현재 속도 기준 재설정 전 한도 도달 예상"
+            return UsageText.forecastWarning(snapshot, now: now) ?? String(localized: "현재 속도 기준 재설정 전 한도 도달 예상")
         }
-        return "현재 속도 기준 재설정 전 \(percent)% 예상, 한도 여유 충분"
+        return String(localized: "현재 속도 기준 재설정 전 \(percent)% 예상, 한도 여유 충분")
     }
 
     private func position(_ date: Date) -> Double {
@@ -558,7 +558,7 @@ private struct HistorySection: View {
         let buckets = UsageAnalytics.buckets(history, from: start, to: now, count: bucketCount)
         let ticks = UsageAnalytics.ticks(from: start, to: now, step: period.axisStep)
         SectionCard {
-            SectionHeading(title: "사용 기록")
+            SectionHeading(title: String(localized: "사용 기록"))
             periodTabs
             if !model.isPro {
                 Text("무료는 최근 3일까지 표시. 7d부터는 Pro에서 전체 확인")
@@ -572,13 +572,13 @@ private struct HistorySection: View {
             .overlay(alignment: .bottom) {
                 resetMarks(buckets)
             }
-            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 \(metric == .weekly ? "주간" : "세션") 사용률, 선은 추가 한도, 아래 표시는 초기화 시점")
-            .proLock(!model.isPro && !period.isFree, title: "Pro로 \(period.rawValue) 기록 보기", action: onPro)
+            .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 \(metric == .weekly ? String(localized: "주간") : String(localized: "세션")) 사용률, 선은 추가 한도, 아래 표시는 초기화 시점")
+            .proLock(!model.isPro && !period.isFree, title: String(localized: "Pro로 \(period.rawValue) 기록 보기"), action: onPro)
             HStack(spacing: 14) {
                 if metric == .weekly {
                     LegendItem(color: provider.tint, text: provider.tag(.weekly))
                 } else {
-                    LegendItem(color: provider.tint, text: "\(provider.tag(.session)) 최고치")
+                    LegendItem(color: provider.tint, text: String(localized: "\(provider.tag(.session)) 최고치"))
                 }
                 if metric == .weekly, history.contains(where: { $0.model != nil }) {
                     LegendItem(color: Theme.modelLine, text: provider.tag(.model))
@@ -732,7 +732,7 @@ private struct ActivitySection: View {
     var body: some View {
         let columns = heatmapColumns
         SectionCard {
-            SectionHeading(title: "활동", detail: "최근 \(weeks)주")
+            SectionHeading(title: String(localized: "활동"), detail: String(localized: "최근 \(weeks)주"))
             HStack(spacing: 3) {
                 ForEach(columns.indices, id: \.self) { column in
                     VStack(spacing: 3) {
@@ -811,23 +811,23 @@ private struct InsightsSection: View {
     var body: some View {
         let insights = UsageAnalytics.insights(monthSamples)
         SectionCard {
-            SectionHeading(title: "인사이트 (\(Calendar.current.component(.month, from: now))월)")
+            SectionHeading(title: String(localized: "인사이트 (\(now.formatted(.dateTime.month(.wide))))"))
 
             InsightRow(
                 icon: "bolt.circle",
                 iconColor: Theme.danger,
-                title: "한도 도달",
-                line: "한도에 \(insights.limitHits)번 도달",
+                title: String(localized: "한도 도달"),
+                line: String(localized: "한도에 \(insights.limitHits)번 도달"),
                 lineColor: Theme.danger,
-                detail: "기록이 있는 날 \(insights.activeDays)일"
+                detail: String(localized: "기록이 있는 날 \(insights.activeDays)일")
             )
             InsightRow(
                 icon: "gauge.medium",
                 iconColor: provider.tint,
-                title: "구독 가치",
+                title: String(localized: "구독 가치"),
                 line: valueText(insights),
                 lineColor: Theme.text2,
-                detail: "주간 평균 \(percent(insights.averageWeekly)), 한도 도달 \(insights.limitHits)회"
+                detail: String(localized: "주간 평균 \(percent(insights.averageWeekly)), 한도 도달 \(insights.limitHits)회")
             )
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
@@ -894,21 +894,21 @@ private struct InsightsSection: View {
     }
 
     private func valueText(_ insights: UsageInsights) -> String {
-        guard let average = insights.averageWeekly else { return "기록 추가 필요" }
-        if average >= 0.4 { return "요금제 충분히 활용 중" }
-        if average >= 0.15 { return "적정 활용" }
-        return "낮은 활용도. 하위 요금제로도 충분할 가능성"
+        guard let average = insights.averageWeekly else { return String(localized: "기록 추가 필요") }
+        if average >= 0.4 { return String(localized: "요금제 충분히 활용 중") }
+        if average >= 0.15 { return String(localized: "적정 활용") }
+        return String(localized: "낮은 활용도. 하위 요금제로도 충분할 가능성")
     }
 
     private func stats(_ insights: UsageInsights) -> [StatItem] {
         var items = [
-            StatItem(label: "많이 쓴 날", value: "\(insights.heavyDays)", detail: "90% 이상인 날", color: Theme.danger),
-            StatItem(label: "적게 쓴 날", value: "\(insights.lightDays)", detail: "25% 미만인 날", color: Theme.good),
-            StatItem(label: "평균 \(provider.tag(.session))", value: percent(insights.averageSession), detail: provider.title(.session), color: provider.tint),
-            StatItem(label: "평균 \(provider.tag(.weekly))", value: percent(insights.averageWeekly), detail: provider.title(.weekly), color: provider.tint),
+            StatItem(label: String(localized: "많이 쓴 날"), value: "\(insights.heavyDays)", detail: String(localized: "90% 이상인 날"), color: Theme.danger),
+            StatItem(label: String(localized: "적게 쓴 날"), value: "\(insights.lightDays)", detail: String(localized: "25% 미만인 날"), color: Theme.good),
+            StatItem(label: String(localized: "평균 \(provider.tag(.session))"), value: percent(insights.averageSession), detail: provider.title(.session), color: provider.tint),
+            StatItem(label: String(localized: "평균 \(provider.tag(.weekly))"), value: percent(insights.averageWeekly), detail: provider.title(.weekly), color: provider.tint),
         ]
         if insights.averageModel != nil {
-            items.append(StatItem(label: "평균 \(provider.tag(.model))", value: percent(insights.averageModel), detail: provider.title(.model), color: Theme.modelLine))
+            items.append(StatItem(label: String(localized: "평균 \(provider.tag(.model))"), value: percent(insights.averageModel), detail: provider.title(.model), color: Theme.modelLine))
         }
         return items
     }

@@ -29,7 +29,7 @@ public enum ClaudeUsageParser {
         let prefix = "seven_day_"
         let modelKeys = ["fable", "overage_included"]
         let known = ["opus", "sonnet", "routines", "cowork"]
-        let names = ["opus": "주간 Opus", "sonnet": "주간 Sonnet", "routines": "주간 루틴", "cowork": "주간 Cowork"]
+        let names = ["opus": L("주간 Opus"), "sonnet": L("주간 Sonnet"), "routines": L("주간 루틴"), "cowork": L("주간 Cowork")]
         let scoped = root.keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
         // 주간 한도와 같은 값을 쓰는 항목은 뺌.
         let others = scoped.filter { key in
@@ -38,11 +38,11 @@ public enum ClaudeUsageParser {
         var extras: [ExtraWindow] = []
         for key in known.filter({ scoped.contains($0) }) + others {
             guard let item = window(root[prefix + key]) else { continue }
-            let name = names[key] ?? "주간 " + key.replacingOccurrences(of: "_", with: " ").capitalized
+            let name = names[key] ?? L("주간 \(key.replacingOccurrences(of: "_", with: " ").capitalized)")
             extras.append(ExtraWindow(name: name, window: item))
         }
         if let extra = window(root["extra_usage"]) {
-            extras.append(ExtraWindow(name: "추가 사용량 (월)", window: extra))
+            extras.append(ExtraWindow(name: L("추가 사용량 (월)"), window: extra))
         }
         return UsageSnapshot(
             provider: .claude, plan: nil, session: session, weekly: weekly, fetchedAt: now,
@@ -67,10 +67,10 @@ public enum ClaudeUsageParser {
     /// 응답의 최상위 키 이름. 값은 빼서 개인 정보가 없음. 형식 오류를 알릴 때 씀.
     public static func shape(_ data: Data) -> String {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            return String(decoding: data.prefix(1), as: UTF8.self) == "<" ? "웹 화면" : "비JSON 응답"
+            return String(decoding: data.prefix(1), as: UTF8.self) == "<" ? L("웹 화면") : L("비JSON 응답")
         }
         let keys = root.keys.sorted().prefix(12).joined(separator: ", ")
-        return keys.isEmpty ? "빈 응답" : keys
+        return keys.isEmpty ? L("빈 응답") : keys
     }
 
     /// 모델별 주간 한도. `limits[]`의 weekly_scoped 줄이 먼저, 없으면 예전 키.

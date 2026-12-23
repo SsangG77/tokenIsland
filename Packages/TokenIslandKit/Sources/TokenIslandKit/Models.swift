@@ -56,20 +56,20 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     /// 한도 창의 화면 이름. 예: "5시간 세션".
     public func title(_ kind: LimitKind) -> String {
         switch (self, kind) {
-        case (.claude, .model): "주간 Fable"
-        case (_, .model): "모델별 한도"
-        case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5시간 세션"
-        case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "주간 한도"
-        case (.perplexity, _): "월 크레딧"
-        case (.grok, _): "사용 한도"
-        case (.copilot, .session): "프리미엄 요청"
-        case (.copilot, .weekly): "채팅"
-        case (.elevenlabs, _): "월 글자 수"
-        case (.manus, .session): "월 크레딧"
-        case (.manus, .weekly): "일일 충전"
-        case (.cursor, _): "월 플랜 사용량"
-        case (.t3chat, .session): "4시간 한도"
-        case (.t3chat, .weekly): "월 한도"
+        case (.claude, .model): L("주간 Fable")
+        case (_, .model): L("모델별 한도")
+        case (.claude, .session), (.chatgpt, .session), (.gemini, .session): L("5시간 세션")
+        case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): L("주간 한도")
+        case (.perplexity, _): L("월 크레딧")
+        case (.grok, _): L("사용 한도")
+        case (.copilot, .session): L("프리미엄 요청")
+        case (.copilot, .weekly): L("채팅")
+        case (.elevenlabs, _): L("월 글자 수")
+        case (.manus, .session): L("월 크레딧")
+        case (.manus, .weekly): L("일일 충전")
+        case (.cursor, _): L("월 플랜 사용량")
+        case (.t3chat, .session): L("4시간 한도")
+        case (.t3chat, .weekly): L("월 한도")
         }
     }
 
@@ -77,17 +77,17 @@ public enum Provider: String, Codable, CaseIterable, Sendable, Identifiable {
     public func tag(_ kind: LimitKind) -> String {
         switch (self, kind) {
         case (.claude, .model): "Fable"
-        case (_, .model): "모델"
+        case (_, .model): L("모델")
         case (.claude, .session), (.chatgpt, .session), (.gemini, .session): "5h"
         case (.claude, .weekly), (.chatgpt, .weekly), (.gemini, .weekly): "7d"
-        case (.perplexity, _), (.elevenlabs, _), (.cursor, _): "월"
-        case (.grok, _): "한도"
-        case (.copilot, .session): "월"
-        case (.copilot, .weekly): "채팅"
-        case (.manus, .session): "월"
-        case (.manus, .weekly): "일"
+        case (.perplexity, _), (.elevenlabs, _), (.cursor, _): L("월")
+        case (.grok, _): L("한도")
+        case (.copilot, .session): L("월")
+        case (.copilot, .weekly): L("채팅")
+        case (.manus, .session): L("월")
+        case (.manus, .weekly): L("일")
         case (.t3chat, .session): "4h"
-        case (.t3chat, .weekly): "월"
+        case (.t3chat, .weekly): L("월")
         }
     }
 
@@ -163,13 +163,20 @@ public struct Account: Codable, Hashable, Sendable, Identifiable {
 
     /// 서비스의 첫 계정. 예전 저장 값과 더미 값에 씀.
     public static func primary(_ provider: Provider) -> Account {
-        Account(id: primaryID(provider), provider: provider, name: "계정 1")
+        Account(id: primaryID(provider), provider: provider, name: L("계정 1"))
     }
 
-    /// 아일랜드에 쓰는 한 글자 표시. 이름 첫 글자.
+    /// 언어별 기본 계정 이름의 앞부분. 기기 언어를 바꿔도 "계정 2"를 "2"로 표시하기 위함.
+    /// 언어를 추가하면 여기에도 추가.
+    private static let defaultNamePrefixes = ["계정 ", "Account ", "アカウント ", "账号 ", "帳號 ", "Cuenta ", "Konto ", "Compte "]
+
+    /// 아일랜드에 쓰는 한 글자 표시. 이름 첫 글자. 기본 이름은 번호.
     public var initial: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        if trimmed.hasPrefix("계정 "), let last = trimmed.last { return String(last) }
+        for prefix in Self.defaultNamePrefixes where trimmed.hasPrefix(prefix) {
+            let number = trimmed.dropFirst(prefix.count)
+            if let last = number.last, number.allSatisfy(\.isNumber) { return String(last) }
+        }
         return trimmed.first.map { String($0) } ?? "1"
     }
 
@@ -201,8 +208,8 @@ extension Array where Element == Account {
     public func nextName(_ provider: Provider) -> String {
         let used = Set(of(provider).map(\.name))
         var number = of(provider).count + 1
-        while used.contains("계정 \(number)") { number += 1 }
-        return "계정 \(number)"
+        while used.contains(L("계정 \(number)")) { number += 1 }
+        return L("계정 \(number)")
     }
 
     /// 아일랜드 한쪽이 가리키는 계정. 지정이 없거나 지워졌으면 그 서비스의 첫 계정.
@@ -274,7 +281,7 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
 
     /// 한도 창의 화면 이름. 응답에 창 길이가 있으면 그 길이로 만듦. 예: "5시간 한도".
     public func title(_ kind: LimitKind) -> String {
-        if kind == .model, let name = modelName, !name.isEmpty { return "주간 \(name)" }
+        if kind == .model, let name = modelName, !name.isEmpty { return L("주간 \(name)") }
         if namesByLength, let length = window(kind)?.length, let name = LimitSpan.title(length) { return name }
         return provider.title(kind)
     }
@@ -291,13 +298,13 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
 public enum LimitSpan {
     public static func title(_ length: TimeInterval) -> String? {
         guard length.isFinite, length >= 60 else { return nil }
-        if length < 3600 { return "\(Int((length / 60).rounded()))분 한도" }
-        if length < 86_400 { return "\(Int((length / 3600).rounded()))시간 한도" }
+        if length < 3600 { return L("\(Int((length / 60).rounded()))분 한도") }
+        if length < 86_400 { return L("\(Int((length / 3600).rounded()))시간 한도") }
         let days = Int((length / 86_400).rounded())
-        if days == 1 { return "일일 한도" }
-        if days == 7 { return "주간 한도" }
-        if days >= 28 && days <= 31 { return "월 한도" }
-        return "\(days)일 한도"
+        if days == 1 { return L("일일 한도") }
+        if days == 7 { return L("주간 한도") }
+        if days >= 28 && days <= 31 { return L("월 한도") }
+        return L("\(days)일 한도")
     }
 
     public static func tag(_ length: TimeInterval) -> String? {
@@ -305,7 +312,7 @@ public enum LimitSpan {
         if length < 3600 { return "\(Int((length / 60).rounded()))m" }
         if length < 86_400 { return "\(Int((length / 3600).rounded()))h" }
         let days = Int((length / 86_400).rounded())
-        if days >= 28 && days <= 31 { return "월" }
+        if days >= 28 && days <= 31 { return L("월") }
         return "\(days)d"
     }
 }

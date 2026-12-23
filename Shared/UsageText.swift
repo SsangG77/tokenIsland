@@ -18,45 +18,34 @@ enum UsageText {
     static func resetShort(_ date: Date?, now: Date = Date()) -> String {
         guard let date else { return "-" }
         let seconds = max(0, Int(date.timeIntervalSince(now)))
-        if seconds >= 86_400 { return "\(seconds / 86_400)일" }
+        if seconds >= 86_400 { return String(localized: "\(seconds / 86_400)일") }
         let minutes = (seconds % 3600) / 60
         return "\(seconds / 3600):" + (minutes < 10 ? "0\(minutes)" : "\(minutes)")
     }
 
     /// 긴 남은 시간. 예: "1시간 12분 후 초기화".
     static func resetLong(_ date: Date?, now: Date = Date()) -> String {
-        guard let date else { return "초기화 시각 미확인" }
+        guard let date else { return String(localized: "초기화 시각 미확인") }
         let seconds = max(0, Int(date.timeIntervalSince(now)))
-        if seconds >= 86_400 { return "\(seconds / 86_400)일 후 초기화" }
+        if seconds >= 86_400 { return String(localized: "\(seconds / 86_400)일 후 초기화") }
         let hours = seconds / 3600
         let minutes = (seconds % 3600) / 60
-        if hours > 0 { return "\(hours)시간 \(minutes)분 후 초기화" }
-        return "\(minutes)분 후 초기화"
-    }
-
-    /// 좁은 자리용 남은 시간. 예: "1시간 12분 후", "2일 후".
-    static func resetLeft(_ date: Date?, now: Date = Date()) -> String {
-        guard let date else { return "초기화 시각 미확인" }
-        let seconds = max(0, Int(date.timeIntervalSince(now)))
-        if seconds >= 86_400 { return "\(seconds / 86_400)일 후" }
-        let hours = seconds / 3600
-        let minutes = (seconds % 3600) / 60
-        if hours > 0 { return "\(hours)시간 \(minutes)분 후" }
-        return "\(minutes)분 후"
+        if hours > 0 { return String(localized: "\(hours)시간 \(minutes)분 후 초기화") }
+        return String(localized: "\(minutes)분 후 초기화")
     }
 
     /// 예: "방금 갱신", "3분 전 갱신".
     static func updated(_ date: Date, now: Date = Date()) -> String {
         let minutes = Int(now.timeIntervalSince(date) / 60)
-        if minutes < 1 { return "방금 갱신" }
-        if minutes < 60 { return "\(minutes)분 전 갱신" }
-        if minutes < 1_440 { return "\(minutes / 60)시간 전 갱신" }
-        return "\(minutes / 1_440)일 전 갱신"
+        if minutes < 1 { return String(localized: "방금 갱신") }
+        if minutes < 60 { return String(localized: "\(minutes)분 전 갱신") }
+        if minutes < 1_440 { return String(localized: "\(minutes / 60)시간 전 갱신") }
+        return String(localized: "\(minutes / 1_440)일 전 갱신")
     }
 
     static func duration(minutes: Int) -> String {
-        if minutes >= 2_880 { return "\(minutes / 1_440)일" }
-        return minutes >= 60 ? "\(minutes / 60)시간 \(minutes % 60)분" : "\(minutes)분"
+        if minutes >= 2_880 { return String(localized: "\(minutes / 1_440)일") }
+        return minutes >= 60 ? String(localized: "\(minutes / 60)시간 \(minutes % 60)분") : String(localized: "\(minutes)분")
     }
 
     /// 지금 속도면 세션 한도에 도달하는 시각. 초기화 전에 도달하지 않으면 nil.
@@ -69,7 +58,7 @@ enum UsageText {
     static func forecastWarning(_ snapshot: UsageSnapshot, now: Date = Date()) -> String? {
         guard let hit = limitHitDate(snapshot, now: now) else { return nil }
         let minutes = max(1, Int(hit.timeIntervalSince(now) / 60))
-        return "현재 속도 기준 \(duration(minutes: minutes)) 후 한도 도달 예상"
+        return String(localized: "현재 속도 기준 \(duration(minutes: minutes)) 후 한도 도달 예상")
     }
 }
 

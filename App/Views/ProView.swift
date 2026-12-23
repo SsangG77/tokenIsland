@@ -45,13 +45,13 @@ private struct Paywall: View {
                     .accessibilityLabel("닫기")
                 }
 
-                BenefitCard(value: "양쪽", title: "아일랜드 표시") {
+                BenefitCard(value: String(localized: "양쪽"), title: String(localized: "아일랜드 표시")) {
                     IslandArt()
                 }
-                BenefitCard(value: "전부", title: "AI \(Provider.shown.count)개 모두 연결") {
+                BenefitCard(value: String(localized: "전부"), title: String(localized: "AI \(Provider.shown.count)개 모두 연결")) {
                     BadgesArt()
                 }
-                BenefitCard(value: "90일", title: "사용 기록 보기") {
+                BenefitCard(value: String(localized: "90일"), title: String(localized: "사용 기록 보기")) {
                     BarsArt()
                 }
 
@@ -117,12 +117,12 @@ private struct Paywall: View {
     }
 
     private var buttonTitle: String {
-        if isPro { return "Pro 사용 중" }
-        if isWorking { return "처리 중" }
+        if isPro { return String(localized: "Pro 사용 중") }
+        if isWorking { return String(localized: "처리 중") }
         if store.products[selectedPlan] == nil {
-            return store.didFailLoading ? "가격 불러오기 실패" : "가격 불러오는 중"
+            return store.didFailLoading ? String(localized: "가격 불러오기 실패") : String(localized: "가격 불러오는 중")
         }
-        return "Pro 시작"
+        return String(localized: "Pro 시작")
     }
 
     private func buy() async {
@@ -132,7 +132,7 @@ private struct Paywall: View {
         case .success:
             dismiss()
         case .pending:
-            message = "승인 대기 중. 승인 후 Pro 활성화"
+            message = String(localized: "승인 대기 중. 승인 후 Pro 활성화")
         case .cancelled:
             break
         case .failed(let reason):
@@ -146,7 +146,7 @@ private struct Paywall: View {
         if await store.restore() {
             dismiss()
         } else {
-            message = "복원할 구매 내역 0건"
+            message = String(localized: "복원할 구매 내역 0건")
         }
     }
 }

@@ -8,10 +8,10 @@ enum RootTab: Hashable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .usage: "사용량"
-        case .analytics: "분석"
-        case .island: "아일랜드"
-        case .settings: "설정"
+        case .usage: String(localized: "사용량")
+        case .analytics: String(localized: "분석")
+        case .island: String(localized: "아일랜드")
+        case .settings: String(localized: "설정")
         }
     }
 
@@ -194,6 +194,7 @@ private struct BrutalTabButton: View {
                     .scaledFont(11, isOn ? .black : .heavy)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
             }
             .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
             .frame(maxWidth: .infinity)

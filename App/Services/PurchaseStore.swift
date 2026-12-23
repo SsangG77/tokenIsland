@@ -11,17 +11,17 @@ enum ProPlan: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .yearly: return "연간"
-        case .monthly: return "월간"
-        case .lifetime: return "평생 이용"
+        case .yearly: return String(localized: "연간")
+        case .monthly: return String(localized: "월간")
+        case .lifetime: return String(localized: "평생 이용")
         }
     }
 
     /// 가격 뒤에 붙는 기간 표기.
     var unit: String {
         switch self {
-        case .yearly: return " / 년"
-        case .monthly: return " / 월"
+        case .yearly: return String(localized: " / 년")
+        case .monthly: return String(localized: " / 월")
         case .lifetime: return ""
         }
     }
@@ -91,13 +91,13 @@ final class PurchaseStore: ObservableObject {
 
     func purchase(_ plan: ProPlan) async -> PurchaseOutcome {
         guard let product = products[plan] else {
-            return .failed("상품 정보 불러오기 실패. 잠시 후 재시도 필요")
+            return .failed(String(localized: "상품 정보 불러오기 실패. 잠시 후 재시도 필요"))
         }
         do {
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification else {
-                    return .failed("구매 확인 실패")
+                    return .failed(String(localized: "구매 확인 실패"))
                 }
                 await transaction.finish()
                 await refreshEntitlement()

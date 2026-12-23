@@ -445,7 +445,7 @@ private struct CompareWidgetView: View {
             EmptyWidgetView()
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(isSameAccount ? entry.slots[0].snapshot.displayName : "두 AI 비교")
+                Text(isSameAccount ? entry.slots[0].snapshot.displayName : String(localized: "두 AI 비교"))
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -478,7 +478,7 @@ private struct CompareWidgetView: View {
                     .opacity(slot.isLocked ? 0.55 : 1)
                 }
                 Spacer(minLength: 0)
-                Text(hasLocked ? "Pro에서 모든 한도 보기" : UsageText.updated(entry.updatedAt ?? entry.date, now: entry.date))
+                Text(hasLocked ? String(localized: "Pro에서 모든 한도 보기") : UsageText.updated(entry.updatedAt ?? entry.date, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
                     .lineLimit(1)

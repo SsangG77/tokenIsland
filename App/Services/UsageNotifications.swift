@@ -67,7 +67,7 @@ enum UsageNotifications {
     static func notifyThreshold(account: Account, label: String, percent: Int, threshold: Int) {
         let content = UNMutableNotificationContent()
         content.title = "\(label) \(account.provider.title(.session)) \(percent)%"
-        content.body = "설정 기준 \(threshold)% 초과"
+        content.body = String(localized: "설정 기준 \(threshold)% 초과")
         content.sound = .default
         let request = UNNotificationRequest(identifier: "threshold.\(account.id)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
@@ -77,8 +77,8 @@ enum UsageNotifications {
     static func notifyForecast(account: Account, label: String, percent: Int, hit: Date, now: Date = Date()) {
         let minutes = max(1, Int((hit.timeIntervalSince(now) / 60).rounded()))
         let content = UNMutableNotificationContent()
-        content.title = "\(label) \(account.provider.title(.session)) 곧 소진"
-        content.body = "현재 \(percent)%. 이 속도면 약 \(minutes)분 후 한도 도달 예상"
+        content.title = String(localized: "\(label) \(account.provider.title(.session)) 곧 소진")
+        content.body = String(localized: "현재 \(percent)%. 이 속도면 약 \(minutes)분 후 한도 도달 예상")
         content.sound = .default
         let request = UNNotificationRequest(identifier: "forecast.\(account.id)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
@@ -108,8 +108,8 @@ enum UsageNotifications {
         let interval = date.timeIntervalSinceNow
         guard interval > 5 else { return }
         let content = UNMutableNotificationContent()
-        content.title = "\(label) \(account.provider.title(.session)) 초기화"
-        content.body = "한도 재충전 완료"
+        content.title = String(localized: "\(label) \(account.provider.title(.session)) 초기화")
+        content.body = String(localized: "한도 재충전 완료")
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         let request = UNNotificationRequest(identifier: resetIdentifier(account.id), content: content, trigger: trigger)

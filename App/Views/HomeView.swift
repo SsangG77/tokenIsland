@@ -29,10 +29,10 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     if model.isShowingSampleData {
-                        NoticeBanner(text: "흐린 카드는 예시 값. 로그인 시 실제 사용량 표시")
+                        NoticeBanner(text: String(localized: "흐린 카드는 예시 값. 로그인 시 실제 사용량 표시"))
                     }
                     if Provider.shown.contains(where: { model.isDemo($0) }) {
-                        NoticeBanner(text: "개발자 모드: 로그인하지 않은 AI는 더미 값")
+                        NoticeBanner(text: String(localized: "개발자 모드: 로그인하지 않은 AI는 더미 값"))
                     }
                     ForEach(model.errorMessages, id: \.self) { message in
                         WarnBanner(text: message)
@@ -125,11 +125,12 @@ struct HomeView: View {
     }
 
     private func summary(now: Date) -> String {
-        if model.isShowingSampleData { return "연결된 서비스 0개" }
+        if model.isShowingSampleData { return String(localized: "연결된 서비스 0개") }
         let services = Set(liveSnapshots.map(\.provider)).count
-        let count = services == liveSnapshots.count ? "\(services)개 서비스" : "\(services)개 서비스, 계정 \(liveSnapshots.count)개"
+        let count = services == liveSnapshots.count ? String(localized: "\(services)개 서비스") : String(localized: "\(services)개 서비스, 계정 \(liveSnapshots.count)개")
         guard let latest = liveSnapshots.map({ $0.fetchedAt }).max() else { return count }
-        return "\(count), \(UsageText.updated(latest, now: now))"
+        let updated = UsageText.updated(latest, now: now)
+        return String(localized: "\(count), \(updated)")
     }
 }
 

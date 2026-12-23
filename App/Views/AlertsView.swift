@@ -40,7 +40,7 @@ struct AlertsView: View {
 
     private var thresholdSection: some View {
         VStack(spacing: 8) {
-            SectionLabel(text: "한도 임계값")
+            SectionLabel(text: String(localized: "한도 임계값"))
             Card(radius: 18) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -78,15 +78,15 @@ struct AlertsView: View {
 
     private var kindSection: some View {
         VStack(spacing: 8) {
-            SectionLabel(text: "알림 종류")
+            SectionLabel(text: String(localized: "알림 종류"))
             VStack(spacing: 0) {
-                AlertRow(title: "임계값 도달", detail: "설정한 사용률 초과 시 알림", isPro: false, isOn: thresholdEnabled)
+                AlertRow(title: String(localized: "임계값 도달"), detail: String(localized: "설정한 사용률 초과 시 알림"), isPro: false, isOn: thresholdEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
-                AlertRow(title: "한도 초기화", detail: "대표 한도 초기화 시 알림", isPro: false, isOn: resetEnabled)
+                AlertRow(title: String(localized: "한도 초기화"), detail: String(localized: "대표 한도 초기화 시 알림"), isPro: false, isOn: resetEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
-                AlertRow(title: "한도 도달 예측", detail: "현재 속도로 30분 내 소진 예상 시 알림", isPro: true, isOn: forecastEnabled)
+                AlertRow(title: String(localized: "한도 도달 예측"), detail: String(localized: "현재 속도로 30분 내 소진 예상 시 알림"), isPro: true, isOn: forecastEnabled)
                 Rectangle().fill(Theme.ink).frame(height: 2)
-                AlertRow(title: "주간 리포트", detail: "준비 중. 매주 월요일 오전 9시", isPro: true, isOn: .constant(false))
+                AlertRow(title: String(localized: "주간 리포트"), detail: String(localized: "준비 중. 매주 월요일 오전 9시"), isPro: true, isOn: .constant(false))
                     .disabled(true)
             }
             .brutalPanel()
@@ -95,7 +95,7 @@ struct AlertsView: View {
 
     private var providerSection: some View {
         VStack(spacing: 8) {
-            SectionLabel(text: "서비스별")
+            SectionLabel(text: String(localized: "서비스별"))
             VStack(spacing: 0) {
                 ForEach(model.visibleProviders) { provider in
                     let isOn = model.alerts.isEnabled(provider)

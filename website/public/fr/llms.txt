@@ -1,0 +1,42 @@
+# Token Island
+
+> Token Island est une app iPhone qui montre ce qu'il reste de ton forfait IA. Elle affiche les limites d'utilisation et les heures de réinitialisation de Claude, Gemini, Codex, Grok et Cursor sur la Dynamic Island, l'écran verrouillé et les widgets de l'écran d'accueil.
+
+## Ce que fait l'app
+
+Token Island lit les limites d'utilisation des abonnements IA que tu connectes et affiche, pour chaque limite, le pourcentage utilisé et le temps restant avant la réinitialisation. Tu le vois sur la Dynamic Island, dans une activité en direct sur l'écran verrouillé et dans des widgets de l'écran d'accueil et de l'écran verrouillé, pour savoir ce qu'il reste avant d'atteindre la limite.
+
+Pas de compte ni de serveur : les identifiants restent chiffrés dans le trousseau de l'iPhone et les requêtes vont directement de ton téléphone à chaque service.
+
+## Qui l'utilise et quand
+
+- Les personnes qui paient Claude, Gemini, ChatGPT Codex, Grok ou Cursor et atteignent souvent la limite de 5 heures ou la limite hebdomadaire.
+- Avant une longue conversation ou une session de code, pour voir ce qu'il reste de la limite actuelle.
+- Après avoir atteint une limite, pour savoir quand elle se réinitialise sans ouvrir chaque service.
+- Les personnes qui utilisent deux services d'IA et veulent comparer les deux limites côte à côte.
+
+## Fonctions principales
+
+- Pourcentage utilisé et réinitialisation: Pour chaque limite (5 heures, hebdomadaire ou crédits mensuels), avec le temps avant la réinitialisation.
+- Prévision de session: Une estimation du moment où la session en cours atteindra sa limite.
+- Dynamic Island et activité en direct: Choisis un service et une limite pour chaque côté de l'île. Affiche le pourcentage utilisé ou le temps restant. L'activité en direct démarre seule quand une limite dépasse 70 %.
+- Widgets: Widgets d'écran d'accueil petit, petit comparatif, moyen et grand. Widgets d'écran verrouillé circulaires et rectangulaires.
+- Alertes: Une notification quand une limite dépasse ton seuil ou se réinitialise, vérifiée à chaque actualisation de l'app.
+- Historique: Historique d'utilisation de 12 heures à 90 jours, une carte d'activité et des bilans mensuels.
+- Services pris en charge: Claude, Gemini, Codex, Grok et Cursor. Tu te connectes sur la page de connexion de chaque service dans l'app, ou tu colles un cookie de session.
+- Téléchargement gratuit. La version gratuite connecte jusqu'à 2 comptes, utilise un côté de la Dynamic Island, affiche les 3 derniers jours d'historique et affiche des publicités.
+- Pro utilise les deux côtés de la Dynamic Island, connecte les 5 services, affiche 90 jours d'historique et n'a pas de publicité.
+- Pro existe en abonnement mensuel (États-Unis 2,99 $), annuel (États-Unis 26,99 $) ou en achat unique à vie.
+
+## Guides
+
+- [Vois ce qu'il reste de ta limite IA, directement sur ton iPhone](https://tokenisland.vercel.app/fr/): Token Island est une app iPhone qui montre ce qu'il reste de ton forfait IA. Elle affiche les limites d'utilisation et les heures de réinitialisation de Claude, Gemini, Codex, Grok et Cursor sur la Dynamic Island, l'écran verrouillé et les widgets de l'écran d'accueil.
+- [Comment mettre ta limite d'utilisation IA sur la Dynamic Island](https://tokenisland.vercel.app/fr/guide/): Connecter un service et afficher sa limite sur la Dynamic Island, l'écran verrouillé et les widgets.
+- [Questions fréquentes](https://tokenisland.vercel.app/fr/faq/): Services pris en charge, confidentialité, prix, activité en direct et alertes.
+- [Confidentialité](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
+
+## Téléchargement
+
+- [App Store](https://apps.apple.com/app/id6841005211)
+
+Token Island est une app indépendante, sans lien avec les services d'IA qu'elle prend en charge.
