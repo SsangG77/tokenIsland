@@ -622,7 +622,8 @@ faq=dict(
 ]
 
 # Screenshot captions (alt text). Images: website/src/img, made from the
-# 2026-12-22/23 simulator captures in project files (developer banner cut out).
+# 2026-12-22/23 simulator captures (developer banner cut out); ko connect/island/lock
+# and en lock re-captured from develop 144d497 on 2026-12-23.
 CAPTIONS = {
  "en": dict(hero="Dynamic Island showing Claude 5-hour and weekly usage", usage="Usage screen with percent used and reset time for each limit", connect="Connect AI services screen", lock="Live Activity cards on the Lock Screen", island="Dynamic Island settings: AI, limit and value for each side", shots="Screens"),
  "ko": dict(hero="Claude 5시간, 주간 사용률을 띄운 다이나믹 아일랜드", usage="한도별 사용률과 초기화 시간을 보여 주는 사용량 화면", connect="AI 서비스 연결 화면", lock="잠금화면 Live Activity 카드", island="다이나믹 아일랜드 설정 화면", shots="화면"),
