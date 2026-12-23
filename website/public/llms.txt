@@ -30,9 +30,9 @@ No account and no server: sign-in data stays encrypted in the iPhone Keychain an
 
 ## Guides
 
-- [See how much of your AI limit is left, right on your iPhone](https://tokenisland.vercel.app/en/): Token Island is an iPhone app that shows how much of your AI plan is left. It puts the usage limits and reset times of Claude, Gemini, Codex, Grok and Cursor on the Dynamic Island, the Lock Screen and Home Screen widgets.
-- [How to put your AI usage limit on the Dynamic Island](https://tokenisland.vercel.app/en/guide/): Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.
-- [Frequently asked questions](https://tokenisland.vercel.app/en/faq/): Supported services, privacy, price, Live Activity and alerts.
+- [See how much of your AI limit is left, right on your iPhone](https://token-island.vercel.app/en/): Token Island is an iPhone app that shows how much of your AI plan is left. It puts the usage limits and reset times of Claude, Gemini, Codex, Grok and Cursor on the Dynamic Island, the Lock Screen and Home Screen widgets.
+- [How to put your AI usage limit on the Dynamic Island](https://token-island.vercel.app/en/guide/): Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.
+- [Frequently asked questions](https://token-island.vercel.app/en/faq/): Supported services, privacy, price, Live Activity and alerts.
 - [Privacy policy](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## Download
@@ -43,11 +43,11 @@ Token Island is an independent app and is not affiliated with any of the AI serv
 
 ## Other languages
 
-- [한국어](https://tokenisland.vercel.app/ko/llms.txt)
-- [日本語](https://tokenisland.vercel.app/ja/llms.txt)
-- [简体中文](https://tokenisland.vercel.app/zh-hans/llms.txt)
-- [繁體中文](https://tokenisland.vercel.app/zh-hant/llms.txt)
-- [Español](https://tokenisland.vercel.app/es/llms.txt)
-- [Deutsch](https://tokenisland.vercel.app/de/llms.txt)
-- [Français](https://tokenisland.vercel.app/fr/llms.txt)
-- [Português](https://tokenisland.vercel.app/pt/llms.txt)
+- [한국어](https://token-island.vercel.app/ko/llms.txt)
+- [日本語](https://token-island.vercel.app/ja/llms.txt)
+- [简体中文](https://token-island.vercel.app/zh-hans/llms.txt)
+- [繁體中文](https://token-island.vercel.app/zh-hant/llms.txt)
+- [Español](https://token-island.vercel.app/es/llms.txt)
+- [Deutsch](https://token-island.vercel.app/de/llms.txt)
+- [Français](https://token-island.vercel.app/fr/llms.txt)
+- [Português](https://token-island.vercel.app/pt/llms.txt)

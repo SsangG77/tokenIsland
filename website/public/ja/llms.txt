@@ -30,9 +30,9 @@ Token Islandは、接続したAIサブスクリプションの利用上限を読
 
 ## ガイド
 
-- [AIの利用上限、あとどれくらい残っているかiPhoneですぐ確認](https://tokenisland.vercel.app/ja/): Token Islandは、AIプランの残り使用量を表示するiPhoneアプリです。Claude、Gemini、Codex、Grok、Cursorの利用上限とリセット時刻を、ダイナミックアイランド、ロック画面、ホーム画面ウィジェットに表示します。
-- [AIの利用上限をダイナミックアイランドに表示する方法](https://tokenisland.vercel.app/ja/guide/): サービスを接続し、上限をダイナミックアイランド、ロック画面、ウィジェットに表示する手順
-- [よくある質問](https://tokenisland.vercel.app/ja/faq/): 対応サービス、プライバシー、料金、ライブアクティビティ、通知
+- [AIの利用上限、あとどれくらい残っているかiPhoneですぐ確認](https://token-island.vercel.app/ja/): Token Islandは、AIプランの残り使用量を表示するiPhoneアプリです。Claude、Gemini、Codex、Grok、Cursorの利用上限とリセット時刻を、ダイナミックアイランド、ロック画面、ホーム画面ウィジェットに表示します。
+- [AIの利用上限をダイナミックアイランドに表示する方法](https://token-island.vercel.app/ja/guide/): サービスを接続し、上限をダイナミックアイランド、ロック画面、ウィジェットに表示する手順
+- [よくある質問](https://token-island.vercel.app/ja/faq/): 対応サービス、プライバシー、料金、ライブアクティビティ、通知
 - [プライバシーポリシー](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## ダウンロード

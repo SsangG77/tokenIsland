@@ -13,7 +13,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(__file__))
 from content import APP_STORE, CAPTIONS, LANGS, PRIVACY, SHORT  # noqa: E402
 
-SITE = os.environ.get("SITE_URL", "https://tokenisland.vercel.app").rstrip("/")
+SITE = os.environ.get("SITE_URL", "https://token-island.vercel.app").rstrip("/")
 SRC = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(SRC), "public")
 TODAY = date.today().isoformat()
