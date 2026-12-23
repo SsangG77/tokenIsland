@@ -635,3 +635,16 @@ CAPTIONS = {
  "fr": dict(hero="Dynamic Island affichant l'utilisation 5 heures et hebdomadaire de Claude", usage="Écran d'utilisation avec pourcentage utilisé et réinitialisation de chaque limite", connect="Écran de connexion des services d'IA", lock="Activité en direct sur l'écran verrouillé", island="Réglages de la Dynamic Island", shots="Captures"),
  "pt": dict(hero="Dynamic Island mostrando o uso de 5 horas e semanal do Claude", usage="Tela de uso com porcentagem usada e reinício de cada limite", connect="Tela para conectar serviços de IA", lock="Atividade ao vivo na tela bloqueada", island="Ajustes da Dynamic Island", shots="Telas"),
 }
+
+# Short labels for the designed home page.
+SHORT = {
+ "en": dict(privacy="Your sign-in stays on your iPhone", free="Free", more="More", faq_more="All questions"),
+ "ko": dict(privacy="로그인 정보는 내 아이폰에만", free="무료", more="그 밖의 기능", faq_more="질문 전체 보기"),
+ "ja": dict(privacy="サインイン情報はiPhoneの中だけ", free="無料", more="その他の機能", faq_more="すべての質問"),
+ "zh-hans": dict(privacy="登录信息只留在你的 iPhone", free="免费", more="更多功能", faq_more="全部问题"),
+ "zh-hant": dict(privacy="登入資訊只留在你的 iPhone", free="免費", more="更多功能", faq_more="全部問題"),
+ "es": dict(privacy="Tu acceso se queda en tu iPhone", free="Gratis", more="Más funciones", faq_more="Todas las preguntas"),
+ "de": dict(privacy="Deine Anmeldung bleibt auf dem iPhone", free="Kostenlos", more="Weitere Funktionen", faq_more="Alle Fragen"),
+ "fr": dict(privacy="Tes identifiants restent sur ton iPhone", free="Gratuit", more="Autres fonctions", faq_more="Toutes les questions"),
+ "pt": dict(privacy="Seu login fica no seu iPhone", free="Grátis", more="Mais recursos", faq_more="Todas as perguntas"),
+}

@@ -11,7 +11,7 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(__file__))
-from content import APP_STORE, CAPTIONS, LANGS, PRIVACY  # noqa: E402
+from content import APP_STORE, CAPTIONS, LANGS, PRIVACY, SHORT  # noqa: E402
 
 SITE = os.environ.get("SITE_URL", "https://tokenisland.vercel.app").rstrip("/")
 SRC = os.path.dirname(os.path.abspath(__file__))
@@ -203,26 +203,40 @@ def cta(l):
     return f'<p><a class="btn" href="{APP_STORE}">{e(l["nav"]["download"])}</a></p>'
 
 
+SERVICE_COLORS = [("Claude", "#FF6B4A"), ("Gemini", "#4F7CFF"), ("Codex", "#1FB57A"), ("Grok", "#9B7BFF"), ("Cursor", "#F0509A")]
+
+
+def img_tag(l, kind, lazy=True):
+    src = img_for(l["code"], kind)
+    if not src:
+        return ""
+    w, h = size(src)
+    return f'<img src="{src}" alt="{e(CAPTIONS[l["code"]][kind])}" width="{w}" height="{h}"{" loading=\"lazy\"" if lazy else ""}>'
+
+
 def home_page(l):
-    h = l["heads"]
-    feats = "".join(f"<li><strong>{e(t)}</strong> {e(d)}</li>" for t, d in l["features"])
-    who = "".join(f"<li>{e(x)}</li>" for x in l["who"])
-    price = "".join(f"<li>{e(x)}</li>" for x in l["pricing"])
-    alts = alternates("home")
-    gallery = "".join(figure(l, k) for k in ("usage", "lock", "connect", "island"))
-    body = f"""<section class="hero card"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'])}</p>{cta(l)}</div>{figure(l, "hero", "heroimg", lazy=False)}</section>
-<section class="card"><h2>{e(h['what'])}</h2><p>{e(l['what'])}</p><p>{e(l['privacy_note'])}</p></section>
-<section class="card"><h2>{e(h['who'])}</h2><ul>{who}</ul></section>
-<section class="card"><h2>{e(h['features'])}</h2><ul class="feats">{feats}</ul></section>
-<section class="card"><h2>{e(CAPTIONS[l['code']]['shots'])}</h2><div class="gallery">{gallery}</div></section>
-<section class="card"><h2>{e(h['services'])}</h2><p>{e(l['services_text'])}</p></section>
-<section class="card"><h2>{e(h['pricing'])}</h2><ul>{price}</ul></section>
-<section class="card"><h2>{e(h['guide'])}</h2><ul>
-<li><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a>: {e(l['guide']['line'])}</li>
-<li><a href="{path(l['code'], 'faq')}">{e(l['faq']['h1'])}</a>: {e(l['faq']['line'])}</li></ul></section>
-<section class="card"><h2>{e(h['download'])}</h2>{cta(l)}</section>
+    h, sh, f = l["heads"], SHORT[l["code"]], l["features"]
+    chips = "".join(f'<span class="chip" style="--c:{c}">{n}</span>' for n, c in SERVICE_COLORS)
+    rows = [
+        ("y", f[0][0], f[0][1], img_tag(l, "usage")),
+        ("m", f[2][0], f[2][1], img_tag(l, "island") + img_tag(l, "lock")),
+        ("b", sh["privacy"], l["privacy_note"], img_tag(l, "connect")),
+    ]
+    zig = "".join(
+        f'<section class="row {c}"><div class="rowtext"><h2>{e(t)}</h2><p>{e(d)}</p></div><div class="rowimg">{im}</div></section>'
+        for c, t, d, im in rows if im
+    )
+    tiles = "".join(f'<div class="tile t{i}"><h3>{e(f[k][0])}</h3><p>{e(f[k][1])}</p></div>' for i, k in enumerate((1, 3, 4, 5)))
+    faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in l["faq"]["qa"][:4])
+    body = f"""<section class="hero2"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'].split('. ')[0].split('。')[0].rstrip('.'))}{'' if l['code'] in ('ja','zh-hans','zh-hant') else '.'}</p>{cta(l)}</div><div class="heroimg">{img_tag(l, "hero", lazy=False)}</div></section>
+<section class="band"><p>{e(h['services'])}</p><div class="chips">{chips}</div></section>
+{zig}
+<section class="more"><h2>{e(sh['more'])}</h2><div class="tiles">{tiles}</div></section>
+<section class="price"><div class="plan"><h3>{e(sh['free'])}</h3><p>{e(l['pricing'][0])}</p></div><div class="plan pro"><h3>Pro</h3><p>{e(l['pricing'][1])}</p><p class="small">{e(l['pricing'][2])}</p></div></section>
+<section class="faqmini"><h2>{e(l['faq']['h1'])}</h2>{faq}<p><a href="{path(l['code'], 'faq')}">{e(sh['faq_more'])} →</a> · <a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])} →</a></p></section>
+<section class="final"><h2>Token Island</h2>{cta(l)}</section>
 """
-    return head(l, l["home"]["title"], l["home"]["desc"], url(path(l["code"], "home")), alts, ld(app_ld(l))) + header(l, "home") + body + footer(l, "home")
+    return head(l, l["home"]["title"], l["home"]["desc"], url(path(l["code"], "home")), alternates("home"), ld(app_ld(l))) + header(l, "home") + body + footer(l, "home")
 
 
 def guide_page(l):
@@ -240,7 +254,7 @@ def guide_page(l):
 
 def faq_page(l):
     f = l["faq"]
-    qa = "".join(f"<section class=\"card qa\"><h2>{e(q)}</h2><p>{e(a)}</p></section>" for q, a in f["qa"])
+    qa = '<section class="faqmini">' + "".join(f"<details open><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in f["qa"]) + "</section>"
     body = f"""<section class="card"><h1>{e(f['h1'])}</h1><p class="lead">{e(l['summary'])}</p></section>
 {qa}
 <section class="card">{cta(l)}<p><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a></p></section>
