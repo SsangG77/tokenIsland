@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaudeやCodexの利用上限をiPhoneのダイナミックアイランドに表示する方法 | Token Island</title>
+<meta name="description" content="Token IslandにClaude、Gemini、Codex、Grok、Cursorを接続し、5時間制限と週間制限をダイナミックアイランド、ロック画面、ウィジェットに表示する手順。">
+<link rel="canonical" href="https://tokenisland.vercel.app/ja/guide/">
+<link rel="alternate" hreflang="en" href="https://tokenisland.vercel.app/en/guide/">
+<link rel="alternate" hreflang="ko" href="https://tokenisland.vercel.app/ko/guide/">
+<link rel="alternate" hreflang="ja" href="https://tokenisland.vercel.app/ja/guide/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tokenisland.vercel.app/zh-hans/guide/">
+<link rel="alternate" hreflang="zh-Hant" href="https://tokenisland.vercel.app/zh-hant/guide/">
+<link rel="alternate" hreflang="es" href="https://tokenisland.vercel.app/es/guide/">
+<link rel="alternate" hreflang="de" href="https://tokenisland.vercel.app/de/guide/">
+<link rel="alternate" hreflang="fr" href="https://tokenisland.vercel.app/fr/guide/">
+<link rel="alternate" hreflang="pt" href="https://tokenisland.vercel.app/pt/guide/">
+<link rel="alternate" hreflang="x-default" href="https://tokenisland.vercel.app/en/guide/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="https://tokenisland.vercel.app/ja/llms.txt">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Token Island">
+<meta property="og:title" content="ClaudeやCodexの利用上限をiPhoneのダイナミックアイランドに表示する方法 | Token Island">
+<meta property="og:description" content="Token IslandにClaude、Gemini、Codex、Grok、Cursorを接続し、5時間制限と週間制限をダイナミックアイランド、ロック画面、ウィジェットに表示する手順。">
+<meta property="og:url" content="https://tokenisland.vercel.app/ja/guide/">
+<meta property="og:image" content="https://tokenisland.vercel.app/logo.png">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<meta name="apple-itunes-app" content="app-id=6841005211">
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{
+ "@context": "https://schema.org",
+ "@type": "HowTo",
+ "name": "AIの利用上限をダイナミックアイランドに表示する方法",
+ "description": "AIサービスをToken Islandに接続し、ダイナミックアイランド、ロック画面、ウィジェットで上限を確認する手順です。iOS 17以降のiPhoneまたはiPadが必要です。",
+ "inLanguage": "ja",
+ "tool": [
+  {
+   "@type": "HowToTool",
+   "name": "iPhone or iPad (iOS 17+)"
+  },
+  {
+   "@type": "HowToTool",
+   "name": "Token Island"
+  }
+ ],
+ "step": [
+  {
+   "@type": "HowToStep",
+   "position": 1,
+   "name": "Token Islandをインストール",
+   "text": "App StoreからToken Islandをダウンロードして開きます。",
+   "url": "https://tokenisland.vercel.app/ja/guide/#step-1"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 2,
+   "name": "AIサービスを接続",
+   "text": "Claude、Gemini、Codex、Grok、Cursorから選び、アプリ内に表示されるそのサービスのサインイン画面でサインインします。セッションCookieを貼り付けることもできます。パスワードはアプリに保存されません。",
+   "url": "https://tokenisland.vercel.app/ja/guide/#step-2"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 3,
+   "name": "上限を確認",
+   "text": "使用量画面で、5時間制限や週間制限など上限ごとの使用率とリセットまでの時間を確認します。",
+   "url": "https://tokenisland.vercel.app/ja/guide/#step-3"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 4,
+   "name": "ダイナミックアイランドを設定",
+   "text": "アイランド設定で、左右それぞれに表示するサービスと上限、使用率か残り時間かを選びます。右側にはProが必要です。",
+   "url": "https://tokenisland.vercel.app/ja/guide/#step-4"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 5,
+   "name": "ウィジェットを追加",
+   "text": "ホーム画面またはロック画面を長押しし、編集、ウィジェットを追加をタップしてToken Islandを選びます。",
+   "url": "https://tokenisland.vercel.app/ja/guide/#step-5"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 6,
+   "name": "通知をオン",
+   "text": "通知で、何パーセントで知らせるかを設定します。上限がリセットされたときにも通知が届きます。",
+   "url": "https://tokenisland.vercel.app/ja/guide/#step-6"
+  }
+ ]
+}</script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/ja/"><img src="/logo.png" alt="" width="36" height="36">Token Island</a><nav><a href="/ja/">ホーム</a><a href="/ja/guide/" aria-current="page">設定ガイド</a><a href="/ja/faq/">よくある質問</a></nav></header>
+<main>
+<section class="card"><h1>AIの利用上限をダイナミックアイランドに表示する方法</h1><p class="lead">AIサービスをToken Islandに接続し、ダイナミックアイランド、ロック画面、ウィジェットで上限を確認する手順です。iOS 17以降のiPhoneまたはiPadが必要です。</p></section>
+<ol class="steps"><li id="step-1"><h2>Token Islandをインストール</h2><p>App StoreからToken Islandをダウンロードして開きます。</p></li><li id="step-2"><h2>AIサービスを接続</h2><p>Claude、Gemini、Codex、Grok、Cursorから選び、アプリ内に表示されるそのサービスのサインイン画面でサインインします。セッションCookieを貼り付けることもできます。パスワードはアプリに保存されません。</p></li><li id="step-3"><h2>上限を確認</h2><p>使用量画面で、5時間制限や週間制限など上限ごとの使用率とリセットまでの時間を確認します。</p></li><li id="step-4"><h2>ダイナミックアイランドを設定</h2><p>アイランド設定で、左右それぞれに表示するサービスと上限、使用率か残り時間かを選びます。右側にはProが必要です。</p></li><li id="step-5"><h2>ウィジェットを追加</h2><p>ホーム画面またはロック画面を長押しし、編集、ウィジェットを追加をタップしてToken Islandを選びます。</p></li><li id="step-6"><h2>通知をオン</h2><p>通知で、何パーセントで知らせるかを設定します。上限がリセットされたときにも通知が届きます。</p></li></ol>
+<section class="card"><p><a class="btn" href="https://apps.apple.com/app/id6841005211">App Storeでダウンロード</a></p><p><a href="/ja/faq/">よくある質問</a></p></section>
+</main>
+<footer>
+<p class="langs"><span>言語:</span> <a href="/en/guide/" hreflang="en" lang="en">English</a> <a href="/ko/guide/" hreflang="ko" lang="ko">한국어</a> <a href="/ja/guide/" hreflang="ja" lang="ja" aria-current="true">日本語</a> <a href="/zh-hans/guide/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a> <a href="/zh-hant/guide/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a> <a href="/es/guide/" hreflang="es" lang="es">Español</a> <a href="/de/guide/" hreflang="de" lang="de">Deutsch</a> <a href="/fr/guide/" hreflang="fr" lang="fr">Français</a> <a href="/pt/guide/" hreflang="pt" lang="pt">Português</a></p>
+<p><a href="https://apps.apple.com/app/id6841005211">App Storeでダウンロード</a> · <a href="https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5">プライバシーポリシー</a> · <a href="/ja/llms.txt">llms.txt</a></p>
+<p class="small">Token Islandは独立したアプリで、対応するAIサービスとは提携していません。</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,297 @@
+"""Builds the static Token Island site into website/public.
+
+Run: python3 website/src/build.py
+Every language gets /<code>/, /<code>/guide/, /<code>/faq/ and /<code>/llms.txt.
+"""
+import html
+import json
+import os
+import shutil
+import sys
+from datetime import date
+
+sys.path.insert(0, os.path.dirname(__file__))
+from content import APP_STORE, LANGS, PRIVACY  # noqa: E402
+
+SITE = os.environ.get("SITE_URL", "https://tokenisland.vercel.app").rstrip("/")
+SRC = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(os.path.dirname(SRC), "public")
+TODAY = date.today().isoformat()
+PAGES = ["home", "guide", "faq"]
+BY_CODE = {l["code"]: l for l in LANGS}
+EN = BY_CODE["en"]
+
+AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot",
+           "Claude-User", "PerplexityBot", "Perplexity-User", "Google-Extended",
+           "Googlebot", "Bingbot", "Applebot", "Applebot-Extended", "DuckAssistBot", "CCBot"]
+
+e = html.escape
+
+
+def path(code, page):
+    return f"/{code}/" if page == "home" else f"/{code}/{page}/"
+
+
+def url(p):
+    return SITE + p
+
+
+def alternates(page):
+    out = [(l["hreflang"], url(path(l["code"], page))) for l in LANGS]
+    out.append(("x-default", url("/") if page == "home" else url(path("en", page))))
+    return out
+
+
+def ld(obj):
+    return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False, indent=1).replace("</", "<\\/") + "</script>"
+
+
+def app_ld(l):
+    return {
+        "@context": "https://schema.org",
+        "@type": "MobileApplication",
+        "name": "Token Island",
+        "operatingSystem": "iOS",
+        "applicationCategory": "DeveloperApplication",
+        "description": l["summary"],
+        "inLanguage": l["hreflang"],
+        "url": url(path(l["code"], "home")),
+        "image": url("/logo.png"),
+        "downloadUrl": APP_STORE,
+        "installUrl": APP_STORE,
+        "featureList": [f"{t}: {d}" for t, d in l["features"]],
+        "offers": [
+            {"@type": "Offer", "price": "0", "priceCurrency": "USD", "category": "free"},
+            {"@type": "Offer", "name": "Token Island Pro (monthly)", "price": "2.99", "priceCurrency": "USD", "category": "subscription"},
+            {"@type": "Offer", "name": "Token Island Pro (yearly)", "price": "26.99", "priceCurrency": "USD", "category": "subscription"},
+        ],
+    }
+
+
+def faq_ld(l):
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "inLanguage": l["hreflang"],
+        "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+            for q, a in l["faq"]["qa"]
+        ],
+    }
+
+
+def howto_ld(l):
+    g = l["guide"]
+    base = url(path(l["code"], "guide"))
+    return {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "name": g["h1"],
+        "description": g["intro"],
+        "inLanguage": l["hreflang"],
+        "tool": [{"@type": "HowToTool", "name": "iPhone or iPad (iOS 17+)"}, {"@type": "HowToTool", "name": "Token Island"}],
+        "step": [
+            {"@type": "HowToStep", "position": i + 1, "name": n, "text": t, "url": f"{base}#step-{i + 1}"}
+            for i, (n, t) in enumerate(g["steps"])
+        ],
+    }
+
+
+def head(l, title, desc, canon, alts, extra=""):
+    links = "\n".join(f'<link rel="alternate" hreflang="{h}" href="{u}">' for h, u in alts)
+    return f"""<!doctype html>
+<html lang="{l['html_lang']}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title>
+<meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{canon}">
+{links}
+<link rel="alternate" type="text/plain" title="llms.txt" href="{url('/' + l['code'] + '/llms.txt') if l['code'] != '_root' else url('/llms.txt')}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Token Island">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{canon}">
+<meta property="og:image" content="{url('/logo.png')}">
+<meta property="og:locale" content="{l['og_locale']}">
+<meta name="twitter:card" content="summary">
+<meta name="apple-itunes-app" content="app-id=6841005211">
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+{extra}
+</head>
+<body>
+"""
+
+
+def header(l, current):
+    n = l["nav"]
+    items = [("home", n["home"]), ("guide", n["guide"]), ("faq", n["faq"])]
+    nav = "".join(
+        f'<a href="{path(l["code"], p)}"{" aria-current=\"page\"" if p == current else ""}>{e(t)}</a>' for p, t in items
+    )
+    return f"""<header class="top"><a class="brand" href="{path(l['code'], 'home')}"><img src="/logo.png" alt="" width="36" height="36">Token Island</a><nav>{nav}</nav></header>
+<main>
+"""
+
+
+def footer(l, page):
+    n = l["nav"]
+    langs = " ".join(
+        f'<a href="{path(x["code"], page)}" hreflang="{x["hreflang"]}" lang="{x["html_lang"]}"{" aria-current=\"true\"" if x is l else ""}>{e(x["label"])}</a>'
+        for x in LANGS
+    )
+    return f"""</main>
+<footer>
+<p class="langs"><span>{e(n['langs'])}:</span> {langs}</p>
+<p><a href="{APP_STORE}">{e(n['download'])}</a> · <a href="{PRIVACY}">{e(n['privacy'])}</a> · <a href="/{l['code']}/llms.txt">llms.txt</a></p>
+<p class="small">{e(l['indep'])}</p>
+</footer>
+</body>
+</html>
+"""
+
+
+def cta(l):
+    return f'<p><a class="btn" href="{APP_STORE}">{e(l["nav"]["download"])}</a></p>'
+
+
+def home_page(l):
+    h = l["heads"]
+    feats = "".join(f"<li><strong>{e(t)}</strong> {e(d)}</li>" for t, d in l["features"])
+    who = "".join(f"<li>{e(x)}</li>" for x in l["who"])
+    price = "".join(f"<li>{e(x)}</li>" for x in l["pricing"])
+    alts = alternates("home")
+    body = f"""<section class="hero card"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'])}</p>{cta(l)}</section>
+<section class="card"><h2>{e(h['what'])}</h2><p>{e(l['what'])}</p><p>{e(l['privacy_note'])}</p></section>
+<section class="card"><h2>{e(h['who'])}</h2><ul>{who}</ul></section>
+<section class="card"><h2>{e(h['features'])}</h2><ul class="feats">{feats}</ul></section>
+<section class="card"><h2>{e(h['services'])}</h2><p>{e(l['services_text'])}</p></section>
+<section class="card"><h2>{e(h['pricing'])}</h2><ul>{price}</ul></section>
+<section class="card"><h2>{e(h['guide'])}</h2><ul>
+<li><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a>: {e(l['guide']['line'])}</li>
+<li><a href="{path(l['code'], 'faq')}">{e(l['faq']['h1'])}</a>: {e(l['faq']['line'])}</li></ul></section>
+<section class="card"><h2>{e(h['download'])}</h2>{cta(l)}</section>
+"""
+    return head(l, l["home"]["title"], l["home"]["desc"], url(path(l["code"], "home")), alts, ld(app_ld(l))) + header(l, "home") + body + footer(l, "home")
+
+
+def guide_page(l):
+    g = l["guide"]
+    steps = "".join(
+        f'<li id="step-{i + 1}"><h2>{e(n)}</h2><p>{e(t)}</p></li>' for i, (n, t) in enumerate(g["steps"])
+    )
+    body = f"""<section class="card"><h1>{e(g['h1'])}</h1><p class="lead">{e(g['intro'])}</p></section>
+<ol class="steps">{steps}</ol>
+<section class="card">{cta(l)}<p><a href="{path(l['code'], 'faq')}">{e(l['faq']['h1'])}</a></p></section>
+"""
+    return head(l, g["title"], g["desc"], url(path(l["code"], "guide")), alternates("guide"), ld(howto_ld(l))) + header(l, "guide") + body + footer(l, "guide")
+
+
+def faq_page(l):
+    f = l["faq"]
+    qa = "".join(f"<section class=\"card qa\"><h2>{e(q)}</h2><p>{e(a)}</p></section>" for q, a in f["qa"])
+    body = f"""<section class="card"><h1>{e(f['h1'])}</h1><p class="lead">{e(l['summary'])}</p></section>
+{qa}
+<section class="card">{cta(l)}<p><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a></p></section>
+"""
+    return head(l, f["title"], f["desc"], url(path(l["code"], "faq")), alternates("faq"), ld(faq_ld(l))) + header(l, "faq") + body + footer(l, "faq")
+
+
+def root_page():
+    l = dict(EN, code="_root")
+    langs = "".join(
+        f'<li><a href="{path(x["code"], "home")}" hreflang="{x["hreflang"]}" lang="{x["html_lang"]}">{e(x["label"])}</a> <span lang="{x["html_lang"]}">{e(x["home"]["h1"])}</span></li>'
+        for x in LANGS
+    )
+    body = f"""<section class="hero card"><h1>Token Island</h1><p class="lead">{e(EN['summary'])}</p>{cta(EN)}</section>
+<section class="card"><h2>{e(EN['nav']['langs'])}</h2><ul class="langlist">{langs}</ul></section>
+"""
+    site_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Token Island", "url": url("/"),
+               "inLanguage": [x["hreflang"] for x in LANGS]}
+    return (head(l, EN["home"]["title"], EN["home"]["desc"], url("/"), alternates("home"), ld(site_ld) + ld(app_ld(EN)))
+            + f'<header class="top"><a class="brand" href="/"><img src="/logo.png" alt="" width="36" height="36">Token Island</a></header>\n<main>\n'
+            + body + footer(EN, "home"))
+
+
+def llms(l, root=False):
+    h = l["heads"]
+    c = l["code"]
+    lines = [
+        "# Token Island", "",
+        f"> {l['summary']}", "",
+        f"## {h['what']}", "", l["what"], "", l["privacy_note"], "",
+        f"## {h['who']}", "", *[f"- {x}" for x in l["who"]], "",
+        f"## {h['features']}", "", *[f"- {t}: {d}" for t, d in l["features"]],
+        f"- {h['services']}: {l['services_text']}", *[f"- {x}" for x in l["pricing"]], "",
+        f"## {h['guide']}", "",
+        f"- [{l['home']['h1']}]({url(path(c, 'home'))}): {l['summary']}",
+        f"- [{l['guide']['h1']}]({url(path(c, 'guide'))}): {l['guide']['line']}",
+        f"- [{l['faq']['h1']}]({url(path(c, 'faq'))}): {l['faq']['line']}",
+        f"- [{l['nav']['privacy']}]({PRIVACY})", "",
+        f"## {h['download']}", "",
+        f"- [App Store]({APP_STORE})", "",
+        l["indep"], "",
+    ]
+    if root:
+        lines += ["## Other languages", ""] + [
+            f"- [{x['label']}]({url('/' + x['code'] + '/llms.txt')})" for x in LANGS if x["code"] != "en"
+        ] + [""]
+    return "\n".join(lines)
+
+
+def sitemap():
+    out = ['<?xml version="1.0" encoding="UTF-8"?>',
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+
+    def entry(loc, page):
+        alts = "".join(f'<xhtml:link rel="alternate" hreflang="{h}" href="{u}"/>' for h, u in alternates(page))
+        out.append(f"<url><loc>{loc}</loc><lastmod>{TODAY}</lastmod>{alts}</url>")
+
+    entry(url("/"), "home")
+    for p in PAGES:
+        for l in LANGS:
+            entry(url(path(l["code"], p)), p)
+    out.append("</urlset>")
+    return "\n".join(out) + "\n"
+
+
+def robots():
+    lines = ["# AI search and answer engines are welcome.", ""]
+    for b in AI_BOTS:
+        lines += [f"User-agent: {b}", "Allow: /", ""]
+    lines += ["User-agent: *", "Allow: /", "", f"Sitemap: {url('/sitemap.xml')}", ""]
+    return "\n".join(lines)
+
+
+def write(rel, text):
+    p = os.path.join(OUT, rel.lstrip("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def main():
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
+    os.makedirs(OUT)
+    shutil.copy(os.path.join(SRC, "style.css"), OUT)
+    shutil.copy(os.path.join(SRC, "logo.png"), OUT)
+    shutil.copy(os.path.join(SRC, "vercel.json"), OUT)
+    write("index.html", root_page())
+    write("llms.txt", llms(EN, root=True))
+    for l in LANGS:
+        c = l["code"]
+        write(f"{c}/index.html", home_page(l))
+        write(f"{c}/guide/index.html", guide_page(l))
+        write(f"{c}/faq/index.html", faq_page(l))
+        write(f"{c}/llms.txt", llms(l))
+    write("sitemap.xml", sitemap())
+    write("robots.txt", robots())
+    print("built", OUT, "for", SITE)
+
+
+if __name__ == "__main__":
+    main()
