@@ -85,6 +85,12 @@ def ld(obj):
     return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False, indent=1).replace("</", "<\\/") + "</script>"
 
 
+def lead(l):
+    """First sentence of the summary: the visible hero line and the JSON-LD description."""
+    first = l["summary"].split("。")[0] + "。" if l["code"] in ("ja", "zh-hans", "zh-hant") else l["summary"].split(". ")[0].rstrip(".") + "."
+    return first
+
+
 def app_ld(l):
     return {
         "@context": "https://schema.org",
@@ -92,7 +98,7 @@ def app_ld(l):
         "name": "Token Island",
         "operatingSystem": "iOS",
         "applicationCategory": "DeveloperApplication",
-        "description": l["summary"],
+        "description": lead(l),
         "inLanguage": l["hreflang"],
         "url": url(path(l["code"], "home")),
         "image": url("/logo.png"),
@@ -228,7 +234,7 @@ def home_page(l):
     )
     tiles = "".join(f'<div class="tile t{i}"><h3>{e(f[k][0])}</h3><p>{e(f[k][1])}</p></div>' for i, k in enumerate((1, 3, 4, 5)))
     faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in l["faq"]["qa"][:4])
-    body = f"""<section class="hero2"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'].split('. ')[0].split('。')[0].rstrip('.'))}{'' if l['code'] in ('ja','zh-hans','zh-hant') else '.'}</p>{cta(l)}</div><div class="heroimg">{img_tag(l, "hero", lazy=False)}</div></section>
+    body = f"""<section class="hero2"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(lead(l))}</p>{cta(l)}</div><div class="heroimg">{img_tag(l, "hero", lazy=False)}</div></section>
 <section class="band"><p>{e(h['services'])}</p><div class="chips">{chips}</div></section>
 {zig}
 <section class="more"><h2>{e(sh['more'])}</h2><div class="tiles">{tiles}</div></section>
