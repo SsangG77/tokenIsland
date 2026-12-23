@@ -166,10 +166,17 @@ public struct Account: Codable, Hashable, Sendable, Identifiable {
         Account(id: primaryID(provider), provider: provider, name: L("계정 1"))
     }
 
-    /// 아일랜드에 쓰는 한 글자 표시. 이름 첫 글자.
+    /// 언어별 기본 계정 이름의 앞부분. 기기 언어를 바꿔도 "계정 2"를 "2"로 표시하기 위함.
+    /// 언어를 추가하면 여기에도 추가.
+    private static let defaultNamePrefixes = ["계정 ", "Account ", "アカウント ", "账号 ", "帳號 ", "Cuenta ", "Konto ", "Compte "]
+
+    /// 아일랜드에 쓰는 한 글자 표시. 이름 첫 글자. 기본 이름은 번호.
     public var initial: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        if trimmed.hasPrefix("계정 ") || trimmed.hasPrefix("Account "), let last = trimmed.last { return String(last) }
+        for prefix in Self.defaultNamePrefixes where trimmed.hasPrefix(prefix) {
+            let number = trimmed.dropFirst(prefix.count)
+            if let last = number.last, number.allSatisfy(\.isNumber) { return String(last) }
+        }
         return trimmed.first.map { String($0) } ?? "1"
     }
 

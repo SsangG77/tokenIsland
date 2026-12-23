@@ -4,16 +4,52 @@
     "NSUserTrackingUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Zustimmung wird Werbung angezeigt, die zu deinen Interessen passt. Die App funktioniert auch ohne Zustimmung genauso."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Allow to see ads that match your interests. The app works the same if you don't."
           }
         },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, verás anuncios acordes con tus intereses. La app funciona igual si no lo permites."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous l’autorisez, les annonces correspondront à vos centres d’intérêt. L’app fonctionne de la même façon sans autorisation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可すると、興味に合った広告が表示されます。許可しなくてもアプリは同じように使えます。"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "허용하면 관심사에 맞는 광고가 표시됩니다. 허용하지 않아도 앱은 똑같이 쓸 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许后，将显示更符合你兴趣的广告。不允许也可以同样使用 App。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許後，將顯示更符合你興趣的廣告。不允許也可以同樣使用 App。"
           }
         }
       }

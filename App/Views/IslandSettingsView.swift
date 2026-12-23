@@ -57,7 +57,7 @@ struct IslandSettingsView: View {
                 expandedSection
 
                 Toggle(isOn: $model.autoStartIsland) {
-                    Text("한도 70% 초과 시 자동 시작")
+                    Text(String(localized: "한도 70% 초과 시 자동 시작"))
                         .scaledFont(14, .medium)
                         .foregroundStyle(Theme.text)
                 }
@@ -219,7 +219,7 @@ private struct SlotPicker: View {
                     .foregroundStyle(Theme.text)
                 if isProOnly { ProTag() }
             }
-            heading("AI")
+            heading(String(localized: "AI"))
             PickList {
                 ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                     let provider = choice.provider

@@ -34,17 +34,6 @@ enum UsageText {
         return String(localized: "\(minutes)분 후 초기화")
     }
 
-    /// 좁은 자리용 남은 시간. 예: "1시간 12분 후", "2일 후".
-    static func resetLeft(_ date: Date?, now: Date = Date()) -> String {
-        guard let date else { return String(localized: "초기화 시각 미확인") }
-        let seconds = max(0, Int(date.timeIntervalSince(now)))
-        if seconds >= 86_400 { return String(localized: "\(seconds / 86_400)일 후") }
-        let hours = seconds / 3600
-        let minutes = (seconds % 3600) / 60
-        if hours > 0 { return String(localized: "\(hours)시간 \(minutes)분 후") }
-        return String(localized: "\(minutes)분 후")
-    }
-
     /// 예: "방금 갱신", "3분 전 갱신".
     static func updated(_ date: Date, now: Date = Date()) -> String {
         let minutes = Int(now.timeIntervalSince(date) / 60)

@@ -153,6 +153,10 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertNil(accounts.shortName(gemini))
         XCTAssertEqual(accounts.nextName(.claude), "계정 3")
         XCTAssertEqual(work.initial, "회")
+        for name in ["계정 2", "Account 2", "アカウント 2", "账号 2", "帳號 2", "Cuenta 2", "Konto 2", "Compte 2"] {
+            XCTAssertEqual(Account(id: "a", provider: .claude, name: name).initial, "2")
+        }
+        XCTAssertEqual(Account(id: "a", provider: .claude, name: "Konto Privat").initial, "K")
         XCTAssertEqual(Account.primary(.gemini).initial, "1")
 
         // 계정 지정이 없으면 첫 계정, 지워진 계정이면 첫 계정으로 돌아감.
