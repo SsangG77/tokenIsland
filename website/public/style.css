@@ -26,3 +26,11 @@ footer .langs a{margin-right:8px}
 footer a[aria-current]{font-weight:900}
 .small{color:#444;font-size:13px}
 :lang(ko){word-break:keep-all}
+.hero{display:grid;grid-template-columns:1fr;gap:16px;align-items:center}
+@media(min-width:720px){.hero{grid-template-columns:1.3fr 1fr}}
+.heroimg{margin:0}.heroimg img{width:100%;height:auto;border:3px solid var(--ink);border-radius:14px;background:#111}
+.heroimg figcaption{font-size:13px;color:#333;margin-top:6px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.shot{margin:0}.shot img{width:100%;height:auto;border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);background:#fff}
+.shot figcaption{font-size:13px;color:#333;margin-top:8px}
+.steps .shot{max-width:260px;margin-top:10px}

@@ -620,3 +620,17 @@ faq=dict(
 ),
 ),
 ]
+
+# Screenshot captions (alt text). Images: website/src/img, made from the
+# 2026-12-22/23 simulator captures in project files (developer banner cut out).
+CAPTIONS = {
+ "en": dict(hero="Dynamic Island showing Claude 5-hour and weekly usage", usage="Usage screen with percent used and reset time for each limit", connect="Connect AI services screen", lock="Live Activity cards on the Lock Screen", island="Dynamic Island settings: AI, limit and value for each side", shots="Screens"),
+ "ko": dict(hero="Claude 5시간, 주간 사용률을 띄운 다이나믹 아일랜드", usage="한도별 사용률과 초기화 시간을 보여 주는 사용량 화면", connect="AI 서비스 연결 화면", lock="잠금화면 Live Activity 카드", island="다이나믹 아일랜드 설정 화면", shots="화면"),
+ "ja": dict(hero="Claudeの5時間と週間の使用率を表示したダイナミックアイランド", usage="上限ごとの使用率とリセット時刻を表示する使用量画面", connect="AIサービスの接続画面", lock="ロック画面のライブアクティビティ", island="ダイナミックアイランドの設定画面", shots="画面"),
+ "zh-hans": dict(hero="灵动岛显示 Claude 5 小时和每周用量", usage="显示每个限制使用百分比和重置时间的用量页面", connect="连接 AI 服务页面", lock="锁定屏幕上的实时活动卡片", island="灵动岛设置页面", shots="截图"),
+ "zh-hant": dict(hero="動態島顯示 Claude 5 小時與每週用量", usage="顯示每個上限使用百分比與重置時間的用量畫面", connect="連結 AI 服務畫面", lock="鎖定畫面上的即時動態卡片", island="動態島設定畫面", shots="截圖"),
+ "es": dict(hero="Dynamic Island con el uso de 5 horas y semanal de Claude", usage="Pantalla de uso con porcentaje usado y hora de reinicio de cada límite", connect="Pantalla para conectar servicios de IA", lock="Tarjetas de actividad en vivo en la pantalla de bloqueo", island="Ajustes de la Dynamic Island", shots="Capturas"),
+ "de": dict(hero="Dynamic Island mit Claudes 5-Stunden- und Wochennutzung", usage="Nutzungsbildschirm mit Verbrauch und Reset-Zeit je Limit", connect="Bildschirm KI-Dienste verbinden", lock="Live-Aktivität auf dem Sperrbildschirm", island="Einstellungen der Dynamic Island", shots="Bildschirme"),
+ "fr": dict(hero="Dynamic Island affichant l'utilisation 5 heures et hebdomadaire de Claude", usage="Écran d'utilisation avec pourcentage utilisé et réinitialisation de chaque limite", connect="Écran de connexion des services d'IA", lock="Activité en direct sur l'écran verrouillé", island="Réglages de la Dynamic Island", shots="Captures"),
+ "pt": dict(hero="Dynamic Island mostrando o uso de 5 horas e semanal do Claude", usage="Tela de uso com porcentagem usada e reinício de cada limite", connect="Tela para conectar serviços de IA", lock="Atividade ao vivo na tela bloqueada", island="Ajustes da Dynamic Island", shots="Telas"),
+}

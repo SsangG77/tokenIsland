@@ -11,7 +11,7 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(__file__))
-from content import APP_STORE, LANGS, PRIVACY  # noqa: E402
+from content import APP_STORE, CAPTIONS, LANGS, PRIVACY  # noqa: E402
 
 SITE = os.environ.get("SITE_URL", "https://tokenisland.vercel.app").rstrip("/")
 SRC = os.path.dirname(os.path.abspath(__file__))
@@ -42,6 +42,45 @@ def alternates(page):
     return out
 
 
+IMG_DIR = os.path.join(SRC, "img")
+SIZES = {}
+
+
+def img_for(code, kind):
+    """Localized screenshot path, falling back to English where the UI language matches."""
+    names = [f"{code}_{kind}"]
+    if code == "pt":  # no Portuguese UI captures; the app shows English there
+        names.append(f"en_{kind}")
+    if kind == "hero":
+        names = ["hero_island"]
+    for n in names:
+        if os.path.exists(os.path.join(IMG_DIR, n + ".webp")):
+            return "/img/" + n + ".webp"
+    return None
+
+
+def size(src):
+    if src not in SIZES:
+        from PIL import Image
+        with Image.open(os.path.join(IMG_DIR, os.path.basename(src))) as im:
+            SIZES[src] = im.size
+    return SIZES[src]
+
+
+def figure(l, kind, cls="shot", lazy=True):
+    src = img_for(l["code"], kind)
+    if not src:
+        return ""
+    w, h = size(src)
+    cap = CAPTIONS[l["code"]][kind]
+    return (f'<figure class="{cls}"><img src="{src}" alt="{e(cap)}" width="{w}" height="{h}"'
+            f'{" loading=\"lazy\"" if lazy else ""}><figcaption>{e(cap)}</figcaption></figure>')
+
+
+def shots(l):
+    return [url(s) for s in (img_for(l["code"], k) for k in ("hero", "usage", "lock", "connect", "island")) if s]
+
+
 def ld(obj):
     return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False, indent=1).replace("</", "<\\/") + "</script>"
 
@@ -57,6 +96,7 @@ def app_ld(l):
         "inLanguage": l["hreflang"],
         "url": url(path(l["code"], "home")),
         "image": url("/logo.png"),
+        "screenshot": shots(l),
         "downloadUrl": APP_STORE,
         "installUrl": APP_STORE,
         "featureList": [f"{t}: {d}" for t, d in l["features"]],
@@ -91,10 +131,14 @@ def howto_ld(l):
         "inLanguage": l["hreflang"],
         "tool": [{"@type": "HowToTool", "name": "iPhone or iPad (iOS 17+)"}, {"@type": "HowToTool", "name": "Token Island"}],
         "step": [
-            {"@type": "HowToStep", "position": i + 1, "name": n, "text": t, "url": f"{base}#step-{i + 1}"}
+            dict({"@type": "HowToStep", "position": i + 1, "name": n, "text": t, "url": f"{base}#step-{i + 1}"},
+                 **({"image": url(STEP_IMG[i] and img_for(l["code"], STEP_IMG[i]) or "")} if STEP_IMG[i] and img_for(l["code"], STEP_IMG[i]) else {}))
             for i, (n, t) in enumerate(g["steps"])
         ],
     }
+
+
+STEP_IMG = [None, "connect", "usage", "island", None, None]
 
 
 def head(l, title, desc, canon, alts, extra=""):
@@ -164,10 +208,12 @@ def home_page(l):
     who = "".join(f"<li>{e(x)}</li>" for x in l["who"])
     price = "".join(f"<li>{e(x)}</li>" for x in l["pricing"])
     alts = alternates("home")
-    body = f"""<section class="hero card"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'])}</p>{cta(l)}</section>
+    gallery = "".join(figure(l, k) for k in ("usage", "lock", "connect", "island"))
+    body = f"""<section class="hero card"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'])}</p>{cta(l)}</div>{figure(l, "hero", "heroimg", lazy=False)}</section>
 <section class="card"><h2>{e(h['what'])}</h2><p>{e(l['what'])}</p><p>{e(l['privacy_note'])}</p></section>
 <section class="card"><h2>{e(h['who'])}</h2><ul>{who}</ul></section>
 <section class="card"><h2>{e(h['features'])}</h2><ul class="feats">{feats}</ul></section>
+<section class="card"><h2>{e(CAPTIONS[l['code']]['shots'])}</h2><div class="gallery">{gallery}</div></section>
 <section class="card"><h2>{e(h['services'])}</h2><p>{e(l['services_text'])}</p></section>
 <section class="card"><h2>{e(h['pricing'])}</h2><ul>{price}</ul></section>
 <section class="card"><h2>{e(h['guide'])}</h2><ul>
@@ -181,7 +227,8 @@ def home_page(l):
 def guide_page(l):
     g = l["guide"]
     steps = "".join(
-        f'<li id="step-{i + 1}"><h2>{e(n)}</h2><p>{e(t)}</p></li>' for i, (n, t) in enumerate(g["steps"])
+        f'<li id="step-{i + 1}"><h2>{e(n)}</h2><p>{e(t)}</p>{figure(l, STEP_IMG[i]) if STEP_IMG[i] else ""}</li>'
+        for i, (n, t) in enumerate(g["steps"])
     )
     body = f"""<section class="card"><h1>{e(g['h1'])}</h1><p class="lead">{e(g['intro'])}</p></section>
 <ol class="steps">{steps}</ol>
@@ -206,7 +253,7 @@ def root_page():
         f'<li><a href="{path(x["code"], "home")}" hreflang="{x["hreflang"]}" lang="{x["html_lang"]}">{e(x["label"])}</a> <span lang="{x["html_lang"]}">{e(x["home"]["h1"])}</span></li>'
         for x in LANGS
     )
-    body = f"""<section class="hero card"><h1>Token Island</h1><p class="lead">{e(EN['summary'])}</p>{cta(EN)}</section>
+    body = f"""<section class="hero card"><div class="herotext"><h1>Token Island</h1><p class="lead">{e(EN['summary'])}</p>{cta(EN)}</div>{figure(EN, "hero", "heroimg", lazy=False)}</section>
 <section class="card"><h2>{e(EN['nav']['langs'])}</h2><ul class="langlist">{langs}</ul></section>
 """
     site_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Token Island", "url": url("/"),
@@ -278,6 +325,7 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(OUT)
     shutil.copy(os.path.join(SRC, "style.css"), OUT)
+    shutil.copytree(IMG_DIR, os.path.join(OUT, "img"))
     shutil.copy(os.path.join(SRC, "logo.png"), OUT)
     shutil.copy(os.path.join(SRC, "vercel.json"), OUT)
     write("index.html", root_page())
