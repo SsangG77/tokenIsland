@@ -168,6 +168,7 @@ def head(l, title, desc, canon, alts, extra=""):
 <meta property="og:locale" content="{l['og_locale']}">
 <meta name="twitter:card" content="summary">
 <meta name="apple-itunes-app" content="app-id=6841005211">
+<meta name="google-site-verification" content="CqoBouPRrHs6lD5gPs7FKiNoyuR9B-C1D3CweKGUwWw">
 <link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="/style.css">
 <script src="/motion.js" defer></script>
@@ -347,6 +348,7 @@ def main():
     os.makedirs(OUT)
     shutil.copy(os.path.join(SRC, "style.css"), OUT)
     shutil.copy(os.path.join(SRC, "motion.js"), OUT)
+    shutil.copy(os.path.join(SRC, "googleb4fe68cf170b294a.html"), OUT)  # Search Console ownership, keep
     shutil.copytree(IMG_DIR, os.path.join(OUT, "img"))
     shutil.copy(os.path.join(SRC, "logo.png"), OUT)
     shutil.copy(os.path.join(SRC, "vercel.json"), OUT)
