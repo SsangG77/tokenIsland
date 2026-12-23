@@ -34,3 +34,5 @@ footer a[aria-current]{font-weight:900}
 .shot{margin:0}.shot img{width:100%;height:auto;border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);background:#fff}
 .shot figcaption{font-size:13px;color:#333;margin-top:8px}
 .steps .shot{max-width:260px;margin-top:10px}
+.motion main .card,.motion main .steps li,.motion main .shot,.motion main .heroimg{will-change:transform,opacity}
+html.motion,html.motion body{overflow-x:hidden}

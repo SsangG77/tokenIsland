@@ -164,6 +164,7 @@ def head(l, title, desc, canon, alts, extra=""):
 <meta name="apple-itunes-app" content="app-id=6841005211">
 <link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="/style.css">
+<script src="/motion.js" defer></script>
 {extra}
 </head>
 <body>
@@ -325,6 +326,7 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(OUT)
     shutil.copy(os.path.join(SRC, "style.css"), OUT)
+    shutil.copy(os.path.join(SRC, "motion.js"), OUT)
     shutil.copytree(IMG_DIR, os.path.join(OUT, "img"))
     shutil.copy(os.path.join(SRC, "logo.png"), OUT)
     shutil.copy(os.path.join(SRC, "vercel.json"), OUT)
