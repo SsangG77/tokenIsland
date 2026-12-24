@@ -282,67 +282,6 @@ public enum UsageAnalytics {
         return result
     }
 
-    /// 세션 창 하나. 사용 기록에서 블록 하나로 그림.
-    public struct SessionBlock: Hashable, Sendable {
-        public var start: Date
-        public var end: Date
-        /// 창 안 세션 최고치.
-        public var peak: Double
-        /// 초기화로 시작한 창. 그래프 왼쪽 끝에 걸친 창은 false.
-        public var startsAtReset: Bool
-    }
-
-    /// 기록을 세션 창으로 나눔. 값이 초기화됐거나 창 길이가 지나면 새 창으로 봄.
-    /// 창 끝은 다음 창의 시작이고, 기록이 비어 있으면 창 길이까지만.
-    /// - Parameter currentStart: 지금 창의 시작 시각. 초기화 시각을 알 때만.
-    public static func sessionBlocks(
-        _ samples: [UsageSample],
-        from start: Date,
-        to end: Date,
-        window: TimeInterval,
-        currentStart: Date? = nil
-    ) -> [SessionBlock] {
-        guard window > 0, end > start else { return [] }
-        var blocks: [SessionBlock] = []
-        var last: Double?
-        // 왼쪽 끝에 걸친 창도 맞게 나누도록 한 창 앞부터 봄.
-        for sample in samples where sample.date >= start.addingTimeInterval(-window) && sample.date <= end {
-            guard let value = sample.session else { continue }
-            var opensNew = blocks.isEmpty
-            var opensAt = sample.date
-            if let block = blocks.last {
-                if let before = last, isReset(from: before, to: value) { opensNew = true }
-                if sample.date >= block.start.addingTimeInterval(window) { opensNew = true }
-                if let currentStart, block.start < currentStart, sample.date >= currentStart {
-                    opensNew = true
-                    opensAt = currentStart
-                }
-            }
-            if opensNew {
-                let isFirst = blocks.isEmpty
-                if let index = blocks.indices.last {
-                    blocks[index].end = min(opensAt, blocks[index].start.addingTimeInterval(window))
-                }
-                blocks.append(SessionBlock(start: opensAt, end: end, peak: value, startsAtReset: !isFirst))
-            } else {
-                blocks[blocks.count - 1].peak = max(blocks[blocks.count - 1].peak, value)
-            }
-            last = value
-        }
-        if let index = blocks.indices.last {
-            blocks[index].end = min(end, blocks[index].start.addingTimeInterval(window))
-        }
-        return blocks.compactMap { block in
-            guard block.end > start else { return nil }
-            var block = block
-            if block.start < start {
-                block.start = start
-                block.startsAtReset = false
-            }
-            return block
-        }
-    }
-
     /// 서비스 연결 전 화면 확인용 예시 기록. 최근 3일은 15분, 그 전은 1시간 간격.
     /// 세션 창마다 몰아 쓰고 쉬는 모양이고, 주간과 모델별은 세션에서 쓴 만큼만 오름.
     public static func sampleHistory(_ provider: Provider, now: Date = Date(), days: Int = 90) -> [UsageSample] {

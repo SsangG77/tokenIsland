@@ -534,8 +534,6 @@ private struct CurrentSessionSection: View {
 
 private struct ResetMark: Identifiable {
     let id: Int
-    /// 그래프 안 가로 위치(0~1).
-    let x: Double
     let isWeekly: Bool
 }
 
@@ -558,17 +556,6 @@ private struct HistorySection: View {
         period.showsWeekly && provider.kinds.contains(.weekly) ? .weekly : .session
     }
 
-    /// 세션 창마다 블록 하나로 그릴 때 그 블록들. 창이 하루보다 길거나(Grok, Cursor),
-    /// 창이 너무 많아 한 블록이 점처럼 얇아지는 기간(30d, 90d)은 nil이고 칸별 최고치로 그림.
-    private func sessionBlocks(from start: Date) -> [UsageAnalytics.SessionBlock]? {
-        let window = snapshot?.length(.session) ?? provider.length(.session)
-        guard window > 0, window <= 86_400, period.length / window <= 70 else { return nil }
-        let reset = snapshot?.session?.resetsAt.flatMap { $0 > now ? $0 : nil }
-        return UsageAnalytics.sessionBlocks(
-            history, from: start, to: now, window: window, currentStart: reset?.addingTimeInterval(-window)
-        )
-    }
-
     private var hasWeekly: Bool {
         provider.kinds.contains(.weekly) || history.contains(where: { $0.weekly != nil })
     }
@@ -581,7 +568,6 @@ private struct HistorySection: View {
         let start = now.addingTimeInterval(-period.length)
         let buckets = UsageAnalytics.buckets(history, from: start, to: now, count: bucketCount)
         let ticks = UsageAnalytics.ticks(from: start, to: now, step: period.axisStep)
-        let blocks = sessionBlocks(from: start)
         SectionCard {
             SectionHeading(title: String(localized: "사용 기록"))
             periodTabs
@@ -591,11 +577,11 @@ private struct HistorySection: View {
                     .foregroundStyle(Theme.text3)
             }
             Canvas { context, size in
-                draw(&context, size: size, buckets: buckets, blocks: blocks, ticks: ticks, start: start)
+                draw(&context, size: size, buckets: buckets, ticks: ticks, start: start)
             }
             .frame(height: 194)
             .overlay(alignment: .bottom) {
-                resetMarks(buckets, blocks: blocks, start: start)
+                resetMarks(buckets)
             }
             .accessibilityLabel("\(period.rawValue) 사용 기록: 막대는 세션 최고치, 선은 주간, 모델별, 추가 한도 사용률, 아래 표시는 초기화 시점")
             .proLock(!model.isPro && !period.isFree, title: String(localized: "Pro로 \(period.rawValue) 기록 보기"), action: onPro)
@@ -652,20 +638,11 @@ private struct HistorySection: View {
     }
 
     /// 초기화가 있던 칸 아래에 표시를 둠.
-    private func resetMarks(_ buckets: [UsageBucket], blocks: [UsageAnalytics.SessionBlock]?, start: Date) -> some View {
-        let isWeekly = resetMetric == .weekly
-        let marks: [ResetMark]
-        if !isWeekly, let blocks {
-            // 블록이 시작하는 자리에 맞춤.
-            marks = blocks.filter(\.startsAtReset).enumerated().map { index, block in
-                ResetMark(id: index, x: block.start.timeIntervalSince(start) / period.length, isWeekly: false)
-            }
-        } else {
+    private func resetMarks(_ buckets: [UsageBucket]) -> some View {
+        let marks: [ResetMark] = buckets.enumerated().compactMap { index, bucket in
             // 지금 그리는 한도의 초기화만 표시.
-            marks = buckets.enumerated().compactMap { index, bucket in
-                guard isWeekly ? bucket.weeklyReset : bucket.sessionReset else { return nil }
-                return ResetMark(id: index, x: (Double(index) + 0.5) / Double(bucketCount), isWeekly: isWeekly)
-            }
+            guard resetMetric == .weekly ? bucket.weeklyReset : bucket.sessionReset else { return nil }
+            return ResetMark(id: index, isWeekly: resetMetric == .weekly)
         }
         return GeometryReader { proxy in
             let plot = PlotArea(size: proxy.size, bottom: 0)
@@ -674,7 +651,7 @@ private struct HistorySection: View {
                     .scaledFont(9, .heavy)
                     .foregroundStyle(mark.isWeekly ? Theme.weeklyLine : provider.tint)
                     .position(
-                        x: plot.x(mark.x),
+                        x: plot.x((Double(mark.id) + 0.5) / Double(bucketCount)),
                         y: proxy.size.height / 2
                     )
             }
@@ -711,36 +688,25 @@ private struct HistorySection: View {
         }
     }
 
-    private func draw(_ context: inout GraphicsContext, size: CGSize, buckets: [UsageBucket], blocks: [UsageAnalytics.SessionBlock]?, ticks: [Date], start: Date) {
+    private func draw(_ context: inout GraphicsContext, size: CGSize, buckets: [UsageBucket], ticks: [Date], start: Date) {
         // 아래 40: 눈금 글자 줄과 초기화 표시 줄.
         let plot = PlotArea(size: size, bottom: 40)
         plot.drawGrid(&context)
         drawTicks(&context, plot: plot, ticks: ticks, start: start)
         guard !buckets.isEmpty else { return }
 
-        // 선이 잘 보이게 세션은 연한 블록으로 붙여 칠함. 90% 기준은 점선이 알려 줌.
-        func fillBlock(from left: Double, to right: Double, peak: Double) {
-            let x = plot.x(left)
-            let top = plot.y(peak)
-            let rect = CGRect(x: x, y: top, width: max(1, plot.x(right) - x), height: plot.rect.maxY - top)
-            context.fill(Path(rect), with: .color(provider.tint.opacity(0.28)))
-        }
-        if let blocks {
-            for block in blocks {
-                let left = block.start.timeIntervalSince(start) / period.length
-                fillBlock(from: left, to: block.end.timeIntervalSince(start) / period.length, peak: block.peak)
-                // 세션 초기화 시점의 세로선. 아래 표시와 같은 자리.
-                if resetMetric == .session, block.startsAtReset {
-                    var line = Path()
-                    line.move(to: CGPoint(x: plot.x(left), y: plot.rect.minY))
-                    line.addLine(to: CGPoint(x: plot.x(left), y: plot.rect.maxY))
-                    context.stroke(line, with: .color(provider.tint.opacity(0.35)), lineWidth: 1.5)
-                }
-            }
-        } else {
-            for (index, bucket) in buckets.enumerated() {
-                guard let peak = bucket.sessionPeak, peak > 0 else { continue }
-                fillBlock(from: Double(index) / Double(buckets.count), to: Double(index + 1) / Double(buckets.count), peak: peak)
+        let slot = plot.rect.width / CGFloat(buckets.count)
+        for (index, bucket) in buckets.enumerated() {
+            if let peak = bucket.sessionPeak, peak > 0 {
+                let top = plot.y(peak)
+                let bar = CGRect(
+                    x: plot.rect.minX + slot * CGFloat(index) + 1,
+                    y: top,
+                    width: max(1, slot - 2),
+                    height: plot.rect.maxY - top
+                )
+                let color = peak >= 0.9 ? Theme.danger : provider.tint.opacity(0.75)
+                context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(color))
             }
         }
         // 선은 칸 값이 아니라 기록 전부를 이음. 초기화 지점에서 끊고 새로 그림.
