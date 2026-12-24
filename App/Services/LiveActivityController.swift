@@ -68,12 +68,12 @@ enum LiveActivityController {
         }
     }
 
-    /// 가장 가까운 5시간 세션 초기화 시각. 이때 시스템이 아일랜드를 다시 그려 남은 시간을 "0:00"으로 멈춤.
-    /// (시:분 카운트다운은 초기화 시각이 지나면 숫자가 다시 올라감)
+    /// 가장 가까운 초기화 시각(5시간, 주간, 모델별 모두). 이때 시스템이 아일랜드와 잠금화면을 다시 그림.
+    /// 다시 그릴 때 위젯이 지난 쪽을 0%로 바꾸므로(`ContentState.resolved`), 앱이 꺼져 있어도 재충전이 보임.
+    /// 시:분 카운트다운도 이때 "0:00"으로 멈춤 (초기화 시각이 지나면 숫자가 다시 올라가기 때문).
     static func staleDate(for state: UsageActivityAttributes.ContentState) -> Date? {
         let now = Date()
         return ([state.leading, state.trailing] + (state.expanded ?? []))
-            .filter { $0.slot.kind == .session }
             .compactMap { $0.window?.resetsAt }
             .filter { $0 > now }
             .min()

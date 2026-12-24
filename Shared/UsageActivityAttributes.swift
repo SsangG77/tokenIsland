@@ -41,3 +41,24 @@ struct UsageActivityAttributes: ActivityAttributes {
         var expanded: [SlotState]?
     }
 }
+
+extension UsageActivityAttributes.SlotState {
+    /// 초기화 시각이 지났으면 사용률 0으로 본 값.
+    func resolved(at now: Date) -> Self {
+        var copy = self
+        copy.window = window?.resolved(at: now)
+        return copy
+    }
+}
+
+extension UsageActivityAttributes.ContentState {
+    /// 그리는 시점에 초기화가 지난 쪽을 0으로 바꾼 값.
+    /// 앱이 꺼져 있어도 초기화 시각(staleDate)에 시스템이 다시 그리므로, 그때 재충전이 바로 보임.
+    func resolved(at now: Date) -> Self {
+        var copy = self
+        copy.leading = leading.resolved(at: now)
+        copy.trailing = trailing.resolved(at: now)
+        copy.expanded = expanded?.map { $0.resolved(at: now) }
+        return copy
+    }
+}

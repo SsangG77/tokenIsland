@@ -26,6 +26,8 @@ enum UsageText {
     /// 긴 남은 시간. 예: "1시간 12분 후 초기화".
     static func resetLong(_ date: Date?, now: Date = Date()) -> String {
         guard let date else { return String(localized: "초기화 시각 미확인") }
+        // 초기화 시각이 지났으면 "0분 후 초기화"에 멈춰 있지 않게 함.
+        if date <= now { return String(localized: "초기화 완료") }
         let seconds = max(0, Int(date.timeIntervalSince(now)))
         if seconds >= 86_400 { return String(localized: "\(seconds / 86_400)일 후 초기화") }
         let hours = seconds / 3600
