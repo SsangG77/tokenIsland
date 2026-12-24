@@ -102,6 +102,41 @@ final class UsageAnalyticsTests: XCTestCase {
         XCTAssertTrue(zip(weekly, weekly.dropFirst()).allSatisfy { $0 <= $1 + 0.011 })
     }
 
+    private func hourly(_ values: [Double]) -> [UsageSample] {
+        values.enumerated().map { UsageSample(date: start.addingTimeInterval(Double($0) * 3600), session: $1, weekly: nil) }
+    }
+
+    func testSessionBlocksSplitAtResetWithPeak() {
+        let samples = hourly([0.2, 0.6, 0.6, 0.0, 0.3])
+        let blocks = UsageAnalytics.sessionBlocks(samples, from: start, to: start.addingTimeInterval(4 * 3600), window: 5 * 3600)
+        XCTAssertEqual(blocks.map { $0.peak }, [0.6, 0.3])
+        XCTAssertEqual(blocks.map { $0.startsAtReset }, [false, true])
+        XCTAssertEqual(blocks[0].end, blocks[1].start)
+        XCTAssertEqual(blocks[1].start, start.addingTimeInterval(3 * 3600))
+        XCTAssertEqual(blocks[1].end, start.addingTimeInterval(4 * 3600))
+    }
+
+    func testSessionBlocksStopAtWindowLengthWhenNoRecords() {
+        let samples = [
+            UsageSample(date: start, session: 0.4, weekly: nil),
+            UsageSample(date: start.addingTimeInterval(20 * 3600), session: 0.5, weekly: nil)
+        ]
+        let blocks = UsageAnalytics.sessionBlocks(samples, from: start, to: start.addingTimeInterval(21 * 3600), window: 5 * 3600)
+        XCTAssertEqual(blocks.count, 2)
+        XCTAssertEqual(blocks[0].end, start.addingTimeInterval(5 * 3600))
+    }
+
+    func testSessionBlocksUseKnownCurrentStartAndClipLeft() {
+        let samples = hourly([0.2, 0.3, 0.3, 0.3])
+        let current = start.addingTimeInterval(2.5 * 3600)
+        let blocks = UsageAnalytics.sessionBlocks(
+            samples, from: start.addingTimeInterval(1800), to: start.addingTimeInterval(3 * 3600),
+            window: 5 * 3600, currentStart: current
+        )
+        XCTAssertEqual(blocks.map { $0.start }, [start.addingTimeInterval(1800), current])
+        XCTAssertEqual(blocks.map { $0.startsAtReset }, [false, true])
+    }
+
     func testLinePointsKeepEveryChangeAndDropFlatMiddle() {
         let samples = [0.1, 0.2, 0.2, 0.2, 0.2, 0.3].enumerated().map { index, value in
             UsageSample(date: start.addingTimeInterval(Double(index) * 60), session: nil, weekly: value)
