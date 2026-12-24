@@ -695,12 +695,7 @@ private struct HistorySection: View {
         guard !buckets.isEmpty else { return }
 
         let slot = plot.rect.width / CGFloat(buckets.count)
-        var weeklyValues: [(x: Double, value: Double)] = []
-        var modelValues: [(x: Double, value: Double)] = []
-        let names = extraNames
-        var extraValues: [[(x: Double, value: Double)]] = Array(repeating: [], count: names.count)
         for (index, bucket) in buckets.enumerated() {
-            let center = (Double(index) + 0.5) / Double(buckets.count)
             if let peak = bucket.sessionPeak, peak > 0 {
                 let top = plot.y(peak)
                 let bar = CGRect(
@@ -712,24 +707,18 @@ private struct HistorySection: View {
                 let color = peak >= 0.9 ? Theme.danger : provider.tint.opacity(0.75)
                 context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(color))
             }
-            if let weeklyValue = bucket.weekly {
-                weeklyValues.append((center, weeklyValue))
-            }
-            if let modelValue = bucket.model {
-                modelValues.append((center, modelValue))
-            }
-            for (extraIndex, name) in names.enumerated() {
-                if let value = bucket.extras[name] {
-                    extraValues[extraIndex].append((center, value))
-                }
-            }
         }
-        // 선은 초기화 지점에서 끊고 새로 그림.
-        for (extraIndex, values) in extraValues.enumerated() {
-            plot.stroke(&context, plot.segments(values), color: Theme.extraLine(extraIndex), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+        // 선은 칸 값이 아니라 기록 전부를 이음. 초기화 지점에서 끊고 새로 그림.
+        func strokeLine(_ color: Color, width: CGFloat, value: (UsageSample) -> Double?) {
+            let points = UsageAnalytics.linePoints(history, from: start, to: now, value: value)
+                .map { (x: $0.date.timeIntervalSince(start) / period.length, value: $0.value) }
+            plot.stroke(&context, plot.segments(points), color: color, style: StrokeStyle(lineWidth: width, lineJoin: .round))
         }
-        plot.stroke(&context, plot.segments(weeklyValues), color: Theme.weeklyLine, style: StrokeStyle(lineWidth: 2.2, lineJoin: .round))
-        plot.stroke(&context, plot.segments(modelValues), color: Theme.modelLine, style: StrokeStyle(lineWidth: 2.2, lineJoin: .round))
+        for (extraIndex, name) in extraNames.enumerated() {
+            strokeLine(Theme.extraLine(extraIndex), width: 1.8) { $0.extras?[name] }
+        }
+        strokeLine(Theme.weeklyLine, width: 2.2) { $0.weekly }
+        strokeLine(Theme.modelLine, width: 2.2) { $0.model }
     }
 }
 

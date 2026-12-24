@@ -261,7 +261,29 @@ public enum UsageAnalytics {
         values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 
-    /// 서비스 연결 전 화면 확인용 예시 기록. 1시간 간격.
+    /// 꺾은선에 그릴 시각과 값. 구간 안 기록을 전부 써서 실제로 오른 시점이 그대로 보임.
+    /// 값이 그대로인 동안은 처음과 끝만 남김(모양은 같고 점 수만 줄어듦).
+    public static func linePoints(
+        _ samples: [UsageSample],
+        from start: Date,
+        to end: Date,
+        value: (UsageSample) -> Double?
+    ) -> [(date: Date, value: Double)] {
+        var result: [(date: Date, value: Double)] = []
+        for sample in samples where sample.date >= start && sample.date <= end {
+            guard let v = value(sample) else { continue }
+            let count = result.count
+            if count >= 2, result[count - 1].value == v, result[count - 2].value == v {
+                result[count - 1].date = sample.date
+            } else {
+                result.append((sample.date, v))
+            }
+        }
+        return result
+    }
+
+    /// 서비스 연결 전 화면 확인용 예시 기록. 최근 3일은 15분, 그 전은 1시간 간격.
+    /// 세션 창마다 몰아 쓰고 쉬는 모양이고, 주간과 모델별은 세션에서 쓴 만큼만 오름.
     public static func sampleHistory(_ provider: Provider, now: Date = Date(), days: Int = 90) -> [UsageSample] {
         let intensity: Double
         switch provider {
@@ -271,20 +293,66 @@ public enum UsageAnalytics {
         default: intensity = 0.45
         }
         let current = UsageSnapshot.sample(provider, now: now)
-        let hours = max(1, days) * 24
+        let window = provider.length(.session)
+        let sessionStart = (current.session?.resetsAt ?? now).addingTimeInterval(-window)
+        let span = TimeInterval(max(1, days)) * 86_400
+        let week = provider.length(.weekly)
+
+        /// 창 안 진행(0~1)에 따른 사용 모양. 앞뒤로 쉬고 가운데에 몰아 씀.
+        func shape(_ progress: Double) -> Double {
+            let x = min(1, max(0, (progress - 0.05) / 0.65))
+            return x * x * (3 - 2 * x)
+        }
+        let nowShape = max(0.01, shape(now.timeIntervalSince(sessionStart) / window))
+
+        // 창 번호: 지금 창이 0, 과거로 갈수록 -1, -2. 주간 합을 위해 한 주 더 앞에서 시작.
+        let first = Int(((-span - week) / window).rounded(.down)) - 1
+        func peak(_ index: Int) -> Double {
+            if index == 0 { return min(1, (current.session?.usedFraction ?? 0) / nowShape) }
+            let wave = 0.25 + 0.75 * abs(sin(Double(index) * 1.7 + intensity * 3))
+            // 다섯 창 중 하나는 거의 안 쓰는 시간(밤).
+            let rest = abs(index) % 5 == 2 ? 0.06 : 1.0
+            return min(1, wave * rest * intensity * 1.25)
+        }
+        /// 모델별 한도는 일부 창에서만 많이 씀.
+        func modelShare(_ index: Int) -> Double { abs(index) % 3 == 0 ? 1 : 0.1 }
+
+        // 창마다 그 앞까지 쓴 양의 합.
+        var sums: [(all: Double, model: Double)] = [(0, 0)]
+        for index in first..<0 {
+            let last = sums[sums.count - 1]
+            sums.append((last.all + peak(index), last.model + peak(index) * modelShare(index)))
+        }
+        func used(_ date: Date) -> (session: Double, all: Double, model: Double) {
+            let position = date.timeIntervalSince(sessionStart) / window
+            let index = min(0, max(first, Int(position.rounded(.down))))
+            let session = peak(index) * shape(position - Double(index))
+            let before = sums[index - first]
+            return (session, before.all + session, before.model + session * modelShare(index))
+        }
+
+        let weekStart = (current.weekly?.resetsAt ?? now).addingTimeInterval(-week)
+        let nowUsed = used(now)
+        let nowBase = used(weekStart)
+        let weeklyScale = (current.weekly?.usedFraction ?? 0) / max(0.01, nowUsed.all - nowBase.all)
+        let modelScale = (current.model?.usedFraction ?? 0) / max(0.01, nowUsed.model - nowBase.model)
+        /// 서비스 값처럼 1% 단위.
+        func percent(_ value: Double) -> Double { (min(1, max(0, value)) * 100).rounded() / 100 }
+
         var result: [UsageSample] = []
-        result.reserveCapacity(hours + 1)
-        for back in stride(from: hours, through: 1, by: -1) {
-            let date = now.addingTimeInterval(-Double(back) * 3600)
-            let hourIndex = max(0, Int(date.timeIntervalSince1970 / 3600))
-            let dayIndex = hourIndex / 24
-            let dayFactor = 0.25 + 0.75 * abs(sin(Double(dayIndex) * 1.7 + intensity * 3))
-            let sessionPhase = Double(hourIndex % 5) / 4
-            let session = min(1, sessionPhase * dayFactor * intensity * 1.25)
-            let weekPhase = Double(hourIndex % 168) / 167
-            let weekly = min(1, weekPhase * 0.75 * intensity)
-            let model: Double? = provider.kinds.contains(.model) ? min(1, weekPhase * 0.55 * intensity) : nil
-            result.append(UsageSample(date: date, session: session, weekly: weekly, model: model))
+        var back = span
+        while back > 0 {
+            let date = now.addingTimeInterval(-back)
+            let weeksAgo = (date.timeIntervalSince(weekStart) / week).rounded(.down)
+            let base = used(weekStart.addingTimeInterval(weeksAgo * week))
+            let value = used(date)
+            result.append(UsageSample(
+                date: date,
+                session: percent(value.session),
+                weekly: current.weekly == nil ? nil : percent((value.all - base.all) * weeklyScale),
+                model: current.model == nil ? nil : percent((value.model - base.model) * modelScale)
+            ))
+            back -= back > 3 * 86_400 ? 3600 : 900
         }
         result.append(UsageSample(
             date: now,
