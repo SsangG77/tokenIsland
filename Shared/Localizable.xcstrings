@@ -796,55 +796,55 @@
         }
       }
     },
-    "%@ 사용 기록: 막대는 %@ 사용률, 선은 추가 한도, 아래 표시는 초기화 시점": {
+    "%@ 사용 기록: 막대는 세션 최고치, 선은 주간, 모델별, 추가 한도 사용률, 아래 표시는 초기화 시점": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzungsverlauf %1$@: Balken zeigen %2$@ Nutzung, Linien Zusatzlimits, Markierungen unten die Resets"
+            "value": "Nutzungsverlauf %@: Balken zeigen Sitzungs-Spitzenwerte, Linien wöchentliche, modellbezogene und Zusatzlimit-Nutzung, Markierungen unten die Resets"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ usage history: bars show %2$@ usage, lines show extra limits, marks below show resets"
+            "value": "%@ usage history: bars show session peaks, lines show weekly, per-model and extra limit usage, marks below show resets"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historial de uso de %1$@: las barras muestran el uso %2$@, las líneas los límites adicionales y las marcas inferiores los restablecimientos"
+            "value": "Historial de uso de %@: las barras muestran los picos de sesión, las líneas el uso semanal, por modelo y de límites adicionales, y las marcas inferiores los restablecimientos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historique d’utilisation %1$@ : les barres montrent l’utilisation %2$@, les lignes les limites supplémentaires et les repères du bas les réinitialisations"
+            "value": "Historique d’utilisation %@ : les barres montrent les pics de session, les lignes l’utilisation hebdomadaire, par modèle et des limites supplémentaires, et les repères du bas les réinitialisations"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@の使用履歴: 棒は%2$@の使用率、線は追加上限、下の印はリセット時点"
+            "value": "%@の使用履歴: 棒はセッションの最高値、線は週間、モデル別、追加上限の使用率、下の印はリセット時点"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 사용 기록: 막대는 %@ 사용률, 선은 추가 한도, 아래 표시는 초기화 시점"
+            "value": "%@ 사용 기록: 막대는 세션 최고치, 선은 주간, 모델별, 추가 한도 사용률, 아래 표시는 초기화 시점"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 使用记录：柱形为%2$@使用率，线条为额外限额，下方标记为重置时间点"
+            "value": "%@ 使用记录：柱形为会话峰值，线条为每周、按模型和额外限额使用率，下方标记为重置时间点"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 使用紀錄：長條為%2$@使用率，線條為額外上限，下方標記為重置時間點"
+            "value": "%@ 使用紀錄：長條為工作階段最高值，線條為每週、依模型與額外上限使用率，下方標記為重置時間點"
           }
         }
       }
