@@ -74,8 +74,9 @@ struct AnalyticsView: View {
 
     @ViewBuilder
     private var content: some View {
-        let now = Date()
         let history = account.map { model.history(account: $0) } ?? []
+        // 기록을 읽은 뒤의 시각. 먼저 잡으면 방금 만든 마지막 기록이 구간 밖으로 빠져 선 끝이 짧아짐.
+        let now = Date()
         if !model.hasData(provider) {
             let target = provider
             let sample = UsageAnalytics.sampleHistory(target, now: now)

@@ -300,7 +300,7 @@ public enum UsageAnalytics {
 
         /// 창 안 진행(0~1)에 따른 사용 모양. 앞뒤로 쉬고 가운데에 몰아 씀.
         func shape(_ progress: Double) -> Double {
-            let x = min(1, max(0, (progress - 0.05) / 0.65))
+            let x = min(1, max(0, (progress - 0.05) / 0.45))
             return x * x * (3 - 2 * x)
         }
         let nowShape = max(0.01, shape(now.timeIntervalSince(sessionStart) / window))
@@ -317,18 +317,23 @@ public enum UsageAnalytics {
         /// 모델별 한도는 일부 창에서만 많이 씀.
         func modelShare(_ index: Int) -> Double { abs(index) % 3 == 0 ? 1 : 0.1 }
 
+        /// 주간에 더해지는 비중. 최근 창은 무거운 작업을 한 날처럼 크게 잡아 12h, 24h에서도 오르는 모양이 보임.
+        func weight(_ index: Int) -> Double { index >= -5 ? 3 : 1 }
+
         // 창마다 그 앞까지 쓴 양의 합.
         var sums: [(all: Double, model: Double)] = [(0, 0)]
         for index in first..<0 {
             let last = sums[sums.count - 1]
-            sums.append((last.all + peak(index), last.model + peak(index) * modelShare(index)))
+            let amount = peak(index) * weight(index)
+            sums.append((last.all + amount, last.model + amount * modelShare(index)))
         }
         func used(_ date: Date) -> (session: Double, all: Double, model: Double) {
             let position = date.timeIntervalSince(sessionStart) / window
             let index = min(0, max(first, Int(position.rounded(.down))))
             let session = peak(index) * shape(position - Double(index))
             let before = sums[index - first]
-            return (session, before.all + session, before.model + session * modelShare(index))
+            let amount = session * weight(index)
+            return (session, before.all + amount, before.model + amount * modelShare(index))
         }
 
         let weekStart = (current.weekly?.resetsAt ?? now).addingTimeInterval(-week)
