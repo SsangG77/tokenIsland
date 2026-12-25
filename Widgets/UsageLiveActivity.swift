@@ -6,33 +6,35 @@ import WidgetKit
 struct UsageLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: UsageActivityAttributes.self) { context in
-            LockScreenCard(state: context.state)
+            // 초기화 시각이 지난 쪽은 0%로 그림. 앱이 꺼져 있어도 staleDate(다음 초기화)에 시스템이 다시 그림.
+            LockScreenCard(state: context.state.resolved(at: Date()))
                 // 잠금화면 카드는 글자 크기를 한 단계까지만 키움.
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .activityBackgroundTint(Theme.background)
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { context in
-            DynamicIsland {
+            let state = context.state.resolved(at: Date())
+            return DynamicIsland {
                 // 꾹 눌러 펼친 화면: AI 3칸을 원형 그래프로 (상진 2026-12-17).
                 // 무료는 왼쪽 칸만 값, 가운데와 오른쪽은 자물쇠.
                 DynamicIslandExpandedRegion(.bottom) {
-                    ExpandedRings(state: context.state)
+                    ExpandedRings(state: state)
                         .dynamicTypeSize(.large)
                 }
             } compactLeading: {
-                CompactSlot(state: context.state.leading, fallback: context.state.mode ?? .percent, badgeFirst: true)
+                CompactSlot(state: state.leading, fallback: state.mode ?? .percent, badgeFirst: true)
                     // 다이나믹 아일랜드는 시스템이 정한 좁은 영역이라 글자 크기를 고정함.
                     .dynamicTypeSize(.large)
             } compactTrailing: {
-                if context.state.single == true {
+                if state.single == true {
                     LockedCompactSlot()
                         .dynamicTypeSize(.large)
                 } else {
-                    CompactSlot(state: context.state.trailing, fallback: context.state.mode ?? .percent, badgeFirst: false)
+                    CompactSlot(state: state.trailing, fallback: state.mode ?? .percent, badgeFirst: false)
                         .dynamicTypeSize(.large)
                 }
             } minimal: {
-                MinimalSlot(state: urgentSlot(context.state))
+                MinimalSlot(state: urgentSlot(state))
             }
         }
     }

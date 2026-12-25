@@ -100,13 +100,16 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: ChartWidgetIntent, in context: Context) async -> Timeline<ChartEntry> {
         await WidgetFetch.runIfNeeded()
-        return Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+        let now = Date()
+        let resets = SharedStore.make().snapshots().upcomingResets(after: now, within: WidgetReset.horizon)
+        // 초기화 시각마다 항목을 하나씩 더 둠. 다음 조회 전이라도 그 시각에 0%로 바뀜.
+        let entries = ([now] + resets).map { entry(for: configuration, at: $0) }
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60)))
     }
 
-    private func entry(for configuration: ChartWidgetIntent) -> ChartEntry {
+    private func entry(for configuration: ChartWidgetIntent, at now: Date = Date()) -> ChartEntry {
         let store = SharedStore.make()
         let snapshots = store.snapshots()
-        let now = Date()
         // 고른 계정이 있으면 그 계정, 없거나 지워졌으면 고른 AI의 첫 계정.
         let picked = configuration.account.flatMap { choice in snapshots.first { $0.account == choice.id } }
         let provider = picked?.provider ?? configuration.choice?.provider ?? snapshots.first?.provider
@@ -125,7 +128,8 @@ struct ChartTimelineProvider: AppIntentTimelineProvider {
         return ChartEntry(
             date: now,
             provider: provider,
-            snapshot: snapshot,
+            // 기록은 받은 값 그대로, 숫자는 초기화가 지났으면 0%로 보여 줌.
+            snapshot: snapshot?.resolved(at: now),
             samples: samples,
             isPro: store.isPro
         )

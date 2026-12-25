@@ -12,7 +12,7 @@ dict(
 code="en", hreflang="en", html_lang="en", og_locale="en_US", label="English",
 nav=dict(home="Home", guide="Setup guide", faq="FAQ", download="Download on the App Store", privacy="Privacy policy", langs="Language"),
 heads=dict(what="What the app does", who="Who uses it and when", features="Main features", guide="Guides", download="Download", services="Supported services", pricing="Free and Pro"),
-summary="Token Island is an iPhone app that shows how much of your AI plan is left. It puts the usage limits and reset times of Claude, Gemini, Codex, Grok and Cursor on the Dynamic Island, the Lock Screen and Home Screen widgets.",
+summary="Token Island is an AI usage app for iPhone that shows your Claude, Codex, Gemini, Grok and Cursor limits in one place. It puts each usage limit and its reset time on the Dynamic Island, the Lock Screen and Home Screen widgets.",
 what="Token Island reads the usage limits of the AI subscriptions you connect and shows the percent used and the time until each limit resets. You see it on the Dynamic Island, in a Live Activity on the Lock Screen and in Home Screen and Lock Screen widgets, so you know how much is left before you hit a cap.",
 who=[
  "People who pay for Claude, Gemini, ChatGPT Codex, Grok or Cursor and often reach the 5-hour or weekly limit.",
@@ -21,7 +21,7 @@ who=[
  "People who use two AI services and want to compare both limits side by side.",
 ],
 features=[
- ("Percent used and reset time", "For each limit: 5-hour, weekly or monthly credits, with the time until it resets."),
+ ("AI usage and limit reset times", "Claude usage, Codex usage and more. For each limit of a connected service (5-hour, weekly or monthly credits), the percent used and the time until it resets."),
  ("Session forecast", "An estimate of when the current session will reach its limit."),
  ("Dynamic Island and Live Activity", "Choose a service and a limit for each side of the island. Show percent used or time left. The Live Activity starts on its own when a limit passes 70%."),
  ("Widgets", "Small, small comparison, medium and large Home Screen widgets. Circular and rectangular Lock Screen widgets."),
@@ -37,14 +37,15 @@ pricing=[
 privacy_note="No account and no server: sign-in data stays encrypted in the iPhone Keychain and requests go straight from your phone to each service.",
 indep="Token Island is an independent app and is not affiliated with any of the AI services it supports.",
 home=dict(
- title="How much of my Claude, Gemini or Codex limit is left? Check it on iPhone | Token Island",
- desc="Token Island shows your AI plan limits (5-hour and weekly) and reset times on the iPhone Dynamic Island, Lock Screen and widgets. Works with Claude, Gemini, Codex, Grok and Cursor.",
- h1="See how much of your AI limit is left, right on your iPhone",
+ title="AI Usage and Limits on iPhone: Claude, Codex, Gemini | Token Island",
+ root_title="Token Island: AI Usage App for Claude, Codex and Gemini",
+ desc="Check your AI usage on iPhone. See Claude usage, Codex and Gemini limits and reset times on the Dynamic Island, Lock Screen and widgets. Grok and Cursor too.",
+ h1="Your Claude usage and other AI limits, right on your iPhone",
 ),
 guide=dict(
- title="How to see your Claude or Codex usage limit on the iPhone Dynamic Island | Token Island",
- desc="Step-by-step: connect Claude, Gemini, Codex, Grok or Cursor to Token Island and show your 5-hour and weekly limits on the Dynamic Island, Lock Screen and widgets.",
- h1="How to put your AI usage limit on the Dynamic Island",
+ title="How to Show Claude, Codex and Other AI Usage on an iPhone Widget | Token Island",
+ desc="Set up Token Island as your AI usage tracker: connect Claude, Codex or Gemini and show 5-hour and weekly limits on the Dynamic Island, Lock Screen and widgets.",
+ h1="How to show your AI usage on the Dynamic Island and widgets",
  intro="This guide shows how to connect an AI service to Token Island and see its limits on the Dynamic Island, the Lock Screen and widgets. You need an iPhone or iPad with iOS 17 or later.",
  line="Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.",
  steps=[
@@ -62,6 +63,14 @@ faq=dict(
  h1="Frequently asked questions",
  line="Supported services, privacy, price, Live Activity and alerts.",
  qa=[
+  ("Can I check all my AI usage in one app?", "Yes. Connect Claude, Codex, Gemini, Grok and Cursor to see the percent used and the time until reset for each service. The free version connects up to 2 accounts."),
+  ("Where can I check my Claude usage?", "In Claude, open Settings, then Usage. With Token Island connected, you can see the percent used on the iPhone Dynamic Island, Lock Screen and widgets without opening that page."),
+  ("When does my Claude limit reset?", "The 5-hour limit resets five hours after your first message, and the weekly limit resets at a fixed time each week set for your account. Token Island shows the time left until each reset."),
+  ("Can I see my ChatGPT usage?", "Connect a ChatGPT Plus or Pro account to see the percent used and the time until reset for your Codex limits."),
+  ("Does it include Claude Code usage?", "Yes. Claude on the web, the Claude apps and Claude Code share the same usage limits, so Claude Code usage counts toward the percent you see."),
+  ("Can I see Gemini usage too?", "Yes. Connect Gemini to see the percent used and the time until reset for each limit the service reports."),
+  ("Does it show Grok limits and Cursor usage?", "Yes. Connect Grok or Cursor to see the percent used for each limit the service reports."),
+  ("Does it show token usage?", "It shows the percent of your plan limit you have used, not a token count, so you know how much is left before you hit the limit."),
   ("What is Token Island?", "An iPhone app that shows how much of your AI plan limit is left and when it resets, on the Dynamic Island, the Lock Screen and widgets."),
   ("Which AI services does it support?", "Claude, Gemini, Codex (ChatGPT), Grok and Cursor."),
   ("Which limits can I see?", "Each limit the service reports, such as the 5-hour limit, the weekly limit or monthly credits, with percent used, time until reset and a forecast for the current session."),
@@ -80,7 +89,7 @@ dict(
 code="ko", hreflang="ko", html_lang="ko", og_locale="ko_KR", label="한국어",
 nav=dict(home="홈", guide="설정 방법", faq="자주 묻는 질문", download="App Store에서 받기", privacy="개인정보 처리방침", langs="언어"),
 heads=dict(what="무엇을 하는 앱인가", who="누가 언제 쓰나", features="주요 기능", guide="가이드", download="다운로드", services="지원 서비스", pricing="무료와 Pro"),
-summary="Token Island는 AI 요금제의 남은 사용량을 보여 주는 아이폰 앱입니다. Claude, Gemini, Codex, Grok, Cursor의 사용 한도와 초기화 시간을 다이나믹 아일랜드, 잠금화면, 홈 화면 위젯에 띄웁니다.",
+summary="Token Island는 클로드(Claude), 코덱스(Codex), 제미나이(Gemini), 그록(Grok), 커서(Cursor)의 AI 사용량을 한곳에서 보여 주는 아이폰 앱입니다. 사용 한도와 초기화 시간을 다이나믹 아일랜드, 잠금화면, 홈 화면 위젯에 띄웁니다.",
 what="Token Island는 연결한 AI 구독 서비스의 사용 한도를 읽어 한도별 사용률과 초기화까지 남은 시간을 보여 줍니다. 다이나믹 아일랜드, 잠금화면 Live Activity, 홈 화면과 잠금화면 위젯에서 바로 볼 수 있어 한도에 걸리기 전에 얼마나 남았는지 알 수 있습니다.",
 who=[
  "Claude, Gemini, ChatGPT Codex, Grok, Cursor를 유료로 쓰면서 5시간 한도나 주간 한도에 자주 걸리는 사람",
@@ -89,7 +98,7 @@ who=[
  "AI 서비스 두 개를 같이 쓰며 두 한도를 나란히 비교하고 싶을 때",
 ],
 features=[
- ("사용률과 초기화 시간", "한도마다(5시간, 주간, 월 크레딧) 사용률과 초기화까지 남은 시간"),
+ ("AI 사용량과 한도 초기화 시간", "클로드, 코덱스, 제미나이 사용량 등 연결한 서비스의 한도마다(5시간, 주간, 월 크레딧) 사용률과 초기화까지 남은 시간"),
  ("세션 예측", "지금 세션이 언제 한도에 닿을지 예측"),
  ("다이나믹 아일랜드와 Live Activity", "아일랜드 양쪽에 서비스와 한도를 하나씩 골라 표시. 사용률 또는 남은 시간 선택. 한도가 70%를 넘으면 Live Activity 자동 시작"),
  ("위젯", "홈 화면 소형, 소형 비교, 중형, 대형. 잠금화면 원형, 사각형"),
@@ -105,14 +114,14 @@ pricing=[
 privacy_note="회원가입과 서버 없음. 로그인 정보는 아이폰 Keychain에 암호화 저장되고, 사용량 조회는 기기에서 각 서비스로 바로 요청합니다.",
 indep="Token Island는 독립 앱이며 지원하는 AI 서비스와 제휴 관계가 없습니다.",
 home=dict(
- title="Claude, Gemini, Codex 사용량 한도 얼마나 남았지? 아이폰에서 바로 확인 | Token Island",
- desc="Claude, Gemini, Codex, Grok, Cursor의 5시간 한도, 주간 한도와 초기화 시간을 아이폰 다이나믹 아일랜드, 잠금화면, 위젯에서 확인하는 앱 Token Island.",
- h1="AI 사용량 한도, 얼마나 남았는지 아이폰에서 바로 확인",
+ title="클로드, 코덱스, 제미나이 AI 사용량 확인 앱 | Token Island",
+ desc="클로드 사용량, 코덱스 사용량, 제미나이 한도를 아이폰 다이나믹 아일랜드, 잠금화면, 위젯에서 확인하세요. 5시간 한도와 주간 한도, 초기화까지 남은 시간을 보여 주는 AI 사용량 앱입니다. Grok, Cursor도 지원합니다.",
+ h1="클로드 사용량부터 다른 AI 한도까지, 아이폰에서 바로 확인",
 ),
 guide=dict(
- title="Claude, Codex 사용량 한도를 다이나믹 아일랜드에 띄우는 방법 | Token Island",
- desc="Token Island에 Claude, Gemini, Codex, Grok, Cursor를 연결하고 5시간 한도와 주간 한도를 다이나믹 아일랜드, 잠금화면, 위젯에 띄우는 순서.",
- h1="AI 사용량 한도를 다이나믹 아일랜드에 띄우는 방법",
+ title="클로드, 코덱스 등 AI 사용량을 아이폰 위젯에 띄우는 방법 | Token Island",
+ desc="클로드, 코덱스, 제미나이를 Token Island에 연결하고 AI 사용량과 5시간 한도, 주간 한도, 초기화 시간을 다이나믹 아일랜드, 잠금화면, 위젯에 띄우는 순서.",
+ h1="AI 사용량을 다이나믹 아일랜드와 위젯에 띄우는 방법",
  intro="AI 서비스를 Token Island에 연결하고 다이나믹 아일랜드, 잠금화면, 위젯에서 한도를 보는 순서입니다. iOS 17 이상 아이폰 또는 아이패드가 필요합니다.",
  line="서비스 연결 후 한도를 다이나믹 아일랜드, 잠금화면, 위젯에 띄우는 순서",
  steps=[
@@ -130,6 +139,14 @@ faq=dict(
  h1="자주 묻는 질문",
  line="지원 서비스, 개인정보, 가격, Live Activity, 알림",
  qa=[
+  ("여러 AI 사용량을 한 번에 확인할 수 있나요?", "네. 클로드, 코덱스, 제미나이, 그록, 커서를 연결하면 한 앱에서 서비스별 사용률과 초기화까지 남은 시간을 볼 수 있습니다. 무료 버전은 계정 2개까지 연결됩니다."),
+  ("클로드 사용량은 어디서 확인하나요?", "Claude의 설정, 사용량 화면에서 볼 수 있습니다. Token Island에 연결하면 그 화면을 열지 않아도 아이폰 다이나믹 아일랜드, 잠금화면, 위젯에서 사용률을 볼 수 있습니다."),
+  ("클로드 한도는 언제 초기화되나요?", "5시간 한도는 첫 메시지를 보내고 5시간 뒤에, 주간 한도는 계정마다 정해진 시각에 매주 초기화됩니다. Token Island는 한도마다 초기화까지 남은 시간을 표시합니다."),
+  ("GPT 사용량이나 GPT 한도도 볼 수 있나요?", "ChatGPT Plus, Pro 계정을 연결하면 코덱스(Codex) 한도의 사용률과 초기화까지 남은 시간을 볼 수 있습니다."),
+  ("클로드 코드 사용량도 포함되나요?", "네. Claude 웹과 앱, 클로드 코드(Claude Code)는 같은 한도를 함께 쓰므로 표시되는 사용률에 포함됩니다."),
+  ("제미나이 사용량과 한도도 볼 수 있나요?", "네. 제미나이(Gemini)를 연결하면 서비스가 알려 주는 한도의 사용률과 초기화까지 남은 시간이 표시됩니다."),
+  ("그록 한도와 커서 사용량도 확인되나요?", "네. 그록(Grok)과 커서(Cursor)를 연결하면 각 서비스가 알려 주는 한도의 사용률을 볼 수 있습니다."),
+  ("토큰 사용량도 나오나요?", "토큰 개수가 아니라 요금제 한도를 몇 퍼센트 썼는지 보여 줍니다. 한도에 닿기 전에 얼마나 남았는지 알 수 있습니다."),
   ("Token Island는 어떤 앱인가요?", "AI 요금제 한도가 얼마나 남았는지, 언제 초기화되는지 다이나믹 아일랜드, 잠금화면, 위젯에 보여 주는 아이폰 앱입니다."),
   ("어떤 AI 서비스를 지원하나요?", "Claude, Gemini, Codex(ChatGPT), Grok, Cursor입니다."),
   ("어떤 한도를 볼 수 있나요?", "서비스가 알려 주는 한도마다(5시간 한도, 주간 한도, 월 크레딧 등) 사용률, 초기화까지 남은 시간, 지금 세션 예측을 볼 수 있습니다."),
@@ -620,3 +637,31 @@ faq=dict(
 ),
 ),
 ]
+
+# Screenshot captions (alt text). Images: website/src/img, made from the
+# 2026-12-22/23 simulator captures (developer banner cut out); ko connect/island/lock
+# and en lock re-captured from develop 144d497 on 2026-12-23.
+CAPTIONS = {
+ "en": dict(hero="Dynamic Island showing Claude 5-hour and weekly usage", usage="Usage screen with percent used and reset time for each limit", connect="Connect AI services screen", lock="Live Activity cards on the Lock Screen", island="Dynamic Island settings: AI, limit and value for each side", shots="Screens"),
+ "ko": dict(hero="Claude 5시간, 주간 사용률을 띄운 다이나믹 아일랜드", usage="한도별 사용률과 초기화 시간을 보여 주는 사용량 화면", connect="AI 서비스 연결 화면", lock="잠금화면 Live Activity 카드", island="다이나믹 아일랜드 설정 화면", shots="화면"),
+ "ja": dict(hero="Claudeの5時間と週間の使用率を表示したダイナミックアイランド", usage="上限ごとの使用率とリセット時刻を表示する使用量画面", connect="AIサービスの接続画面", lock="ロック画面のライブアクティビティ", island="ダイナミックアイランドの設定画面", shots="画面"),
+ "zh-hans": dict(hero="灵动岛显示 Claude 5 小时和每周用量", usage="显示每个限制使用百分比和重置时间的用量页面", connect="连接 AI 服务页面", lock="锁定屏幕上的实时活动卡片", island="灵动岛设置页面", shots="截图"),
+ "zh-hant": dict(hero="動態島顯示 Claude 5 小時與每週用量", usage="顯示每個上限使用百分比與重置時間的用量畫面", connect="連結 AI 服務畫面", lock="鎖定畫面上的即時動態卡片", island="動態島設定畫面", shots="截圖"),
+ "es": dict(hero="Dynamic Island con el uso de 5 horas y semanal de Claude", usage="Pantalla de uso con porcentaje usado y hora de reinicio de cada límite", connect="Pantalla para conectar servicios de IA", lock="Tarjetas de actividad en vivo en la pantalla de bloqueo", island="Ajustes de la Dynamic Island", shots="Capturas"),
+ "de": dict(hero="Dynamic Island mit Claudes 5-Stunden- und Wochennutzung", usage="Nutzungsbildschirm mit Verbrauch und Reset-Zeit je Limit", connect="Bildschirm KI-Dienste verbinden", lock="Live-Aktivität auf dem Sperrbildschirm", island="Einstellungen der Dynamic Island", shots="Bildschirme"),
+ "fr": dict(hero="Dynamic Island affichant l'utilisation 5 heures et hebdomadaire de Claude", usage="Écran d'utilisation avec pourcentage utilisé et réinitialisation de chaque limite", connect="Écran de connexion des services d'IA", lock="Activité en direct sur l'écran verrouillé", island="Réglages de la Dynamic Island", shots="Captures"),
+ "pt": dict(hero="Dynamic Island mostrando o uso de 5 horas e semanal do Claude", usage="Tela de uso com porcentagem usada e reinício de cada limite", connect="Tela para conectar serviços de IA", lock="Atividade ao vivo na tela bloqueada", island="Ajustes da Dynamic Island", shots="Telas"),
+}
+
+# Short labels for the designed home page.
+SHORT = {
+ "en": dict(privacy="Your sign-in stays on your iPhone", free="Free", more="More", faq_more="All questions"),
+ "ko": dict(privacy="로그인 정보는 내 아이폰에만", free="무료", more="그 밖의 기능", faq_more="질문 전체 보기"),
+ "ja": dict(privacy="サインイン情報はiPhoneの中だけ", free="無料", more="その他の機能", faq_more="すべての質問"),
+ "zh-hans": dict(privacy="登录信息只留在你的 iPhone", free="免费", more="更多功能", faq_more="全部问题"),
+ "zh-hant": dict(privacy="登入資訊只留在你的 iPhone", free="免費", more="更多功能", faq_more="全部問題"),
+ "es": dict(privacy="Tu acceso se queda en tu iPhone", free="Gratis", more="Más funciones", faq_more="Todas las preguntas"),
+ "de": dict(privacy="Deine Anmeldung bleibt auf dem iPhone", free="Kostenlos", more="Weitere Funktionen", faq_more="Alle Fragen"),
+ "fr": dict(privacy="Tes identifiants restent sur ton iPhone", free="Gratuit", more="Autres fonctions", faq_more="Toutes les questions"),
+ "pt": dict(privacy="Seu login fica no seu iPhone", free="Grátis", more="Mais recursos", faq_more="Todas as perguntas"),
+}

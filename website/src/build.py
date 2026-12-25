@@ -11,9 +11,9 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(__file__))
-from content import APP_STORE, LANGS, PRIVACY  # noqa: E402
+from content import APP_STORE, CAPTIONS, LANGS, PRIVACY, SHORT  # noqa: E402
 
-SITE = os.environ.get("SITE_URL", "https://tokenisland.vercel.app").rstrip("/")
+SITE = os.environ.get("SITE_URL", "https://token-island.vercel.app").rstrip("/")
 SRC = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(SRC), "public")
 TODAY = date.today().isoformat()
@@ -42,8 +42,53 @@ def alternates(page):
     return out
 
 
+IMG_DIR = os.path.join(SRC, "img")
+SIZES = {}
+
+
+def img_for(code, kind):
+    """Localized screenshot path, falling back to English where the UI language matches."""
+    names = [f"{code}_{kind}"]
+    if code == "pt":  # no Portuguese UI captures; the app shows English there
+        names.append(f"en_{kind}")
+    if kind == "hero":
+        names = ["hero_island"]
+    for n in names:
+        if os.path.exists(os.path.join(IMG_DIR, n + ".webp")):
+            return "/img/" + n + ".webp"
+    return None
+
+
+def size(src):
+    if src not in SIZES:
+        from PIL import Image
+        with Image.open(os.path.join(IMG_DIR, os.path.basename(src))) as im:
+            SIZES[src] = im.size
+    return SIZES[src]
+
+
+def figure(l, kind, cls="shot", lazy=True):
+    src = img_for(l["code"], kind)
+    if not src:
+        return ""
+    w, h = size(src)
+    cap = CAPTIONS[l["code"]][kind]
+    return (f'<figure class="{cls}"><img src="{src}" alt="{e(cap)}" width="{w}" height="{h}"'
+            f'{" loading=\"lazy\"" if lazy else ""}><figcaption>{e(cap)}</figcaption></figure>')
+
+
+def shots(l):
+    return [url(s) for s in (img_for(l["code"], k) for k in ("hero", "usage", "lock", "connect", "island")) if s]
+
+
 def ld(obj):
     return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False, indent=1).replace("</", "<\\/") + "</script>"
+
+
+def lead(l):
+    """First sentence of the summary: the visible hero line and the JSON-LD description."""
+    first = l["summary"].split("。")[0] + "。" if l["code"] in ("ja", "zh-hans", "zh-hant") else l["summary"].split(". ")[0].rstrip(".") + "."
+    return first
 
 
 def app_ld(l):
@@ -53,10 +98,11 @@ def app_ld(l):
         "name": "Token Island",
         "operatingSystem": "iOS",
         "applicationCategory": "DeveloperApplication",
-        "description": l["summary"],
+        "description": lead(l),
         "inLanguage": l["hreflang"],
         "url": url(path(l["code"], "home")),
         "image": url("/logo.png"),
+        "screenshot": shots(l),
         "downloadUrl": APP_STORE,
         "installUrl": APP_STORE,
         "featureList": [f"{t}: {d}" for t, d in l["features"]],
@@ -91,10 +137,14 @@ def howto_ld(l):
         "inLanguage": l["hreflang"],
         "tool": [{"@type": "HowToTool", "name": "iPhone or iPad (iOS 17+)"}, {"@type": "HowToTool", "name": "Token Island"}],
         "step": [
-            {"@type": "HowToStep", "position": i + 1, "name": n, "text": t, "url": f"{base}#step-{i + 1}"}
+            dict({"@type": "HowToStep", "position": i + 1, "name": n, "text": t, "url": f"{base}#step-{i + 1}"},
+                 **({"image": url(STEP_IMG[i] and img_for(l["code"], STEP_IMG[i]) or "")} if STEP_IMG[i] and img_for(l["code"], STEP_IMG[i]) else {}))
             for i, (n, t) in enumerate(g["steps"])
         ],
     }
+
+
+STEP_IMG = [None, "connect", "usage", "island", None, None]
 
 
 def head(l, title, desc, canon, alts, extra=""):
@@ -118,8 +168,11 @@ def head(l, title, desc, canon, alts, extra=""):
 <meta property="og:locale" content="{l['og_locale']}">
 <meta name="twitter:card" content="summary">
 <meta name="apple-itunes-app" content="app-id=6841005211">
+<meta name="google-site-verification" content="CqoBouPRrHs6lD5gPs7FKiNoyuR9B-C1D3CweKGUwWw">
+<meta name="google-site-verification" content="aI9nAbBjZm7q5N_nmH_pyh5VJZjgpDKRwRIl_nlo1kA">
 <link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="/style.css">
+<script src="/motion.js" defer></script>
 {extra}
 </head>
 <body>
@@ -158,30 +211,47 @@ def cta(l):
     return f'<p><a class="btn" href="{APP_STORE}">{e(l["nav"]["download"])}</a></p>'
 
 
+SERVICE_COLORS = [("Claude", "#FF6B4A"), ("Gemini", "#4F7CFF"), ("Codex", "#1FB57A"), ("Grok", "#9B7BFF"), ("Cursor", "#F0509A")]
+
+
+def img_tag(l, kind, lazy=True):
+    src = img_for(l["code"], kind)
+    if not src:
+        return ""
+    w, h = size(src)
+    return f'<img src="{src}" alt="{e(CAPTIONS[l["code"]][kind])}" width="{w}" height="{h}"{" loading=\"lazy\"" if lazy else ""}>'
+
+
 def home_page(l):
-    h = l["heads"]
-    feats = "".join(f"<li><strong>{e(t)}</strong> {e(d)}</li>" for t, d in l["features"])
-    who = "".join(f"<li>{e(x)}</li>" for x in l["who"])
-    price = "".join(f"<li>{e(x)}</li>" for x in l["pricing"])
-    alts = alternates("home")
-    body = f"""<section class="hero card"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(l['summary'])}</p>{cta(l)}</section>
-<section class="card"><h2>{e(h['what'])}</h2><p>{e(l['what'])}</p><p>{e(l['privacy_note'])}</p></section>
-<section class="card"><h2>{e(h['who'])}</h2><ul>{who}</ul></section>
-<section class="card"><h2>{e(h['features'])}</h2><ul class="feats">{feats}</ul></section>
-<section class="card"><h2>{e(h['services'])}</h2><p>{e(l['services_text'])}</p></section>
-<section class="card"><h2>{e(h['pricing'])}</h2><ul>{price}</ul></section>
-<section class="card"><h2>{e(h['guide'])}</h2><ul>
-<li><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a>: {e(l['guide']['line'])}</li>
-<li><a href="{path(l['code'], 'faq')}">{e(l['faq']['h1'])}</a>: {e(l['faq']['line'])}</li></ul></section>
-<section class="card"><h2>{e(h['download'])}</h2>{cta(l)}</section>
+    h, sh, f = l["heads"], SHORT[l["code"]], l["features"]
+    chips = "".join(f'<span class="chip" style="--c:{c}">{n}</span>' for n, c in SERVICE_COLORS)
+    rows = [
+        ("y", f[0][0], f[0][1], img_tag(l, "usage")),
+        ("m", f[2][0], f[2][1], img_tag(l, "island") + img_tag(l, "lock")),
+        ("b", sh["privacy"], l["privacy_note"], img_tag(l, "connect")),
+    ]
+    zig = "".join(
+        f'<section class="row {c}"><div class="rowtext"><h2>{e(t)}</h2><p>{e(d)}</p></div><div class="rowimg">{im}</div></section>'
+        for c, t, d, im in rows if im
+    )
+    tiles = "".join(f'<div class="tile t{i}"><h3>{e(f[k][0])}</h3><p>{e(f[k][1])}</p></div>' for i, k in enumerate((1, 3, 4, 5)))
+    faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in l["faq"]["qa"][:4])
+    body = f"""<section class="hero2"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(lead(l))}</p>{cta(l)}</div><div class="heroimg">{img_tag(l, "hero", lazy=False)}</div></section>
+<section class="band"><p>{e(h['services'])}</p><div class="chips">{chips}</div></section>
+{zig}
+<section class="more"><h2>{e(sh['more'])}</h2><div class="tiles">{tiles}</div></section>
+<section class="price"><div class="plan"><h3>{e(sh['free'])}</h3><p>{e(l['pricing'][0])}</p></div><div class="plan pro"><h3>Pro</h3><p>{e(l['pricing'][1])}</p><p class="small">{e(l['pricing'][2])}</p></div></section>
+<section class="faqmini"><h2>{e(l['faq']['h1'])}</h2>{faq}<p><a href="{path(l['code'], 'faq')}">{e(sh['faq_more'])} →</a> · <a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])} →</a></p></section>
+<section class="final"><h2>Token Island</h2>{cta(l)}</section>
 """
-    return head(l, l["home"]["title"], l["home"]["desc"], url(path(l["code"], "home")), alts, ld(app_ld(l))) + header(l, "home") + body + footer(l, "home")
+    return head(l, l["home"]["title"], l["home"]["desc"], url(path(l["code"], "home")), alternates("home"), ld(app_ld(l))) + header(l, "home") + body + footer(l, "home")
 
 
 def guide_page(l):
     g = l["guide"]
     steps = "".join(
-        f'<li id="step-{i + 1}"><h2>{e(n)}</h2><p>{e(t)}</p></li>' for i, (n, t) in enumerate(g["steps"])
+        f'<li id="step-{i + 1}"><h2>{e(n)}</h2><p>{e(t)}</p>{figure(l, STEP_IMG[i]) if STEP_IMG[i] else ""}</li>'
+        for i, (n, t) in enumerate(g["steps"])
     )
     body = f"""<section class="card"><h1>{e(g['h1'])}</h1><p class="lead">{e(g['intro'])}</p></section>
 <ol class="steps">{steps}</ol>
@@ -192,7 +262,7 @@ def guide_page(l):
 
 def faq_page(l):
     f = l["faq"]
-    qa = "".join(f"<section class=\"card qa\"><h2>{e(q)}</h2><p>{e(a)}</p></section>" for q, a in f["qa"])
+    qa = '<section class="faqmini">' + "".join(f"<details open><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in f["qa"]) + "</section>"
     body = f"""<section class="card"><h1>{e(f['h1'])}</h1><p class="lead">{e(l['summary'])}</p></section>
 {qa}
 <section class="card">{cta(l)}<p><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a></p></section>
@@ -206,12 +276,12 @@ def root_page():
         f'<li><a href="{path(x["code"], "home")}" hreflang="{x["hreflang"]}" lang="{x["html_lang"]}">{e(x["label"])}</a> <span lang="{x["html_lang"]}">{e(x["home"]["h1"])}</span></li>'
         for x in LANGS
     )
-    body = f"""<section class="hero card"><h1>Token Island</h1><p class="lead">{e(EN['summary'])}</p>{cta(EN)}</section>
+    body = f"""<section class="hero card"><div class="herotext"><h1>Token Island</h1><p class="lead">{e(EN['summary'])}</p>{cta(EN)}</div>{figure(EN, "hero", "heroimg", lazy=False)}</section>
 <section class="card"><h2>{e(EN['nav']['langs'])}</h2><ul class="langlist">{langs}</ul></section>
 """
     site_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Token Island", "url": url("/"),
                "inLanguage": [x["hreflang"] for x in LANGS]}
-    return (head(l, EN["home"]["title"], EN["home"]["desc"], url("/"), alternates("home"), ld(site_ld) + ld(app_ld(EN)))
+    return (head(l, EN["home"]["root_title"], EN["home"]["desc"], url("/"), alternates("home"), ld(site_ld) + ld(app_ld(EN)))
             + f'<header class="top"><a class="brand" href="/"><img src="/logo.png" alt="" width="36" height="36">Token Island</a></header>\n<main>\n'
             + body + footer(EN, "home"))
 
@@ -278,6 +348,9 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(OUT)
     shutil.copy(os.path.join(SRC, "style.css"), OUT)
+    shutil.copy(os.path.join(SRC, "motion.js"), OUT)
+    shutil.copy(os.path.join(SRC, "googleb4fe68cf170b294a.html"), OUT)  # Search Console ownership, keep
+    shutil.copytree(IMG_DIR, os.path.join(OUT, "img"))
     shutil.copy(os.path.join(SRC, "logo.png"), OUT)
     shutil.copy(os.path.join(SRC, "vercel.json"), OUT)
     write("index.html", root_page())

@@ -129,6 +129,21 @@ public struct LimitWindow: Codable, Hashable, Sendable {
     public var usedPercent: Int { Int((usedFraction * 100).rounded()) }
 }
 
+extension LimitWindow {
+    /// 초기화 시각이 지났는지.
+    public func hasReset(at now: Date) -> Bool {
+        guard let resetsAt else { return false }
+        return resetsAt <= now
+    }
+
+    /// 초기화 시각이 지났으면 사용률 0으로 본 값. 초기화 시각은 그대로 둠(지난 시각 = 초기화 완료).
+    /// 앱이 다시 조회하기 전에도 위젯, Live Activity가 초기화를 바로 보여 주게 함.
+    public func resolved(at now: Date) -> LimitWindow {
+        guard hasReset(at: now) else { return self }
+        return LimitWindow(usedFraction: 0, resetsAt: resetsAt, length: length)
+    }
+}
+
 /// 기본 두 창 외의 추가 한도. 예: Claude 주간 Opus.
 public struct ExtraWindow: Codable, Hashable, Sendable {
     public var name: String
@@ -251,6 +266,21 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
     /// 이 값이 속한 계정 ID.
     public var account: String { accountID ?? Account.primaryID(provider) }
 
+    /// 초기화 시각이 지난 한도를 0으로 본 값. 화면 표시용이며 저장하지 않음.
+    public func resolved(at now: Date) -> UsageSnapshot {
+        var copy = self
+        copy.session = session?.resolved(at: now)
+        copy.weekly = weekly?.resolved(at: now)
+        copy.model = model?.resolved(at: now)
+        copy.extras = extras?.map { ExtraWindow(name: $0.name, window: $0.window.resolved(at: now)) }
+        return copy
+    }
+
+    /// 모든 한도의 초기화 시각.
+    public var resetDates: [Date] {
+        ([session, weekly, model] + (extras ?? []).map { $0.window }).compactMap { $0?.resetsAt }
+    }
+
     /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 "Claude · 회사", 아니면 서비스 이름.
     public var displayName: String {
         guard let name = accountName, !name.isEmpty else { return provider.displayName }
@@ -331,5 +361,18 @@ public struct IslandSlot: Codable, Hashable, Sendable {
         self.kind = kind
         self.mode = mode
         self.accountID = accountID
+    }
+}
+
+extension Array where Element == UsageSnapshot {
+    /// 초기화 시각이 지난 한도를 0으로 본 값들.
+    public func resolved(at now: Date) -> [UsageSnapshot] {
+        map { $0.resolved(at: now) }
+    }
+
+    /// `now` 뒤 `within` 안에 오는 초기화 시각. 겹치지 않게 정렬함. 위젯 타임라인 항목 시각에 씀.
+    public func upcomingResets(after now: Date, within: TimeInterval) -> [Date] {
+        let end = now.addingTimeInterval(within)
+        return Set(flatMap { $0.resetDates }.filter { $0 > now && $0 <= end }).sorted()
     }
 }

@@ -1,6 +1,6 @@
 # Token Island
 
-> Token Island is an iPhone app that shows how much of your AI plan is left. It puts the usage limits and reset times of Claude, Gemini, Codex, Grok and Cursor on the Dynamic Island, the Lock Screen and Home Screen widgets.
+> Token Island is an AI usage app for iPhone that shows your Claude, Codex, Gemini, Grok and Cursor limits in one place. It puts each usage limit and its reset time on the Dynamic Island, the Lock Screen and Home Screen widgets.
 
 ## What the app does
 
@@ -17,7 +17,7 @@ No account and no server: sign-in data stays encrypted in the iPhone Keychain an
 
 ## Main features
 
-- Percent used and reset time: For each limit: 5-hour, weekly or monthly credits, with the time until it resets.
+- AI usage and limit reset times: Claude usage, Codex usage and more. For each limit of a connected service (5-hour, weekly or monthly credits), the percent used and the time until it resets.
 - Session forecast: An estimate of when the current session will reach its limit.
 - Dynamic Island and Live Activity: Choose a service and a limit for each side of the island. Show percent used or time left. The Live Activity starts on its own when a limit passes 70%.
 - Widgets: Small, small comparison, medium and large Home Screen widgets. Circular and rectangular Lock Screen widgets.
@@ -30,9 +30,9 @@ No account and no server: sign-in data stays encrypted in the iPhone Keychain an
 
 ## Guides
 
-- [See how much of your AI limit is left, right on your iPhone](https://tokenisland.vercel.app/en/): Token Island is an iPhone app that shows how much of your AI plan is left. It puts the usage limits and reset times of Claude, Gemini, Codex, Grok and Cursor on the Dynamic Island, the Lock Screen and Home Screen widgets.
-- [How to put your AI usage limit on the Dynamic Island](https://tokenisland.vercel.app/en/guide/): Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.
-- [Frequently asked questions](https://tokenisland.vercel.app/en/faq/): Supported services, privacy, price, Live Activity and alerts.
+- [Your Claude usage and other AI limits, right on your iPhone](https://token-island.vercel.app/en/): Token Island is an AI usage app for iPhone that shows your Claude, Codex, Gemini, Grok and Cursor limits in one place. It puts each usage limit and its reset time on the Dynamic Island, the Lock Screen and Home Screen widgets.
+- [How to show your AI usage on the Dynamic Island and widgets](https://token-island.vercel.app/en/guide/): Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.
+- [Frequently asked questions](https://token-island.vercel.app/en/faq/): Supported services, privacy, price, Live Activity and alerts.
 - [Privacy policy](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## Download

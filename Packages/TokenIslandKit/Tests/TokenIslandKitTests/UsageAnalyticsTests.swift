@@ -93,9 +93,28 @@ final class UsageAnalyticsTests: XCTestCase {
 
     func testSampleHistoryEndsAtNowWithinRange() {
         let history = UsageAnalytics.sampleHistory(.claude, now: start, days: 2)
-        XCTAssertEqual(history.count, 49)
+        // 15분 간격 2일 + 지금.
+        XCTAssertEqual(history.count, 2 * 96 + 1)
         XCTAssertEqual(history.last?.date, start)
         XCTAssertTrue(history.allSatisfy { ($0.session ?? 0) >= 0 && ($0.session ?? 0) <= 1 })
+        // 이번 주 안에서는 주간 값이 줄지 않고 지금 값까지 이어짐.
+        let weekly = history.compactMap { $0.weekly }
+        XCTAssertTrue(zip(weekly, weekly.dropFirst()).allSatisfy { $0 <= $1 + 0.011 })
+    }
+
+    func testLinePointsKeepEveryChangeAndDropFlatMiddle() {
+        let samples = [0.1, 0.2, 0.2, 0.2, 0.2, 0.3].enumerated().map { index, value in
+            UsageSample(date: start.addingTimeInterval(Double(index) * 60), session: nil, weekly: value)
+        }
+        let points = UsageAnalytics.linePoints(samples, from: start, to: start.addingTimeInterval(3600)) { $0.weekly }
+        XCTAssertEqual(points.map { $0.value }, [0.1, 0.2, 0.2, 0.3])
+        XCTAssertEqual(points.map { $0.date.timeIntervalSince(start) }, [0, 60, 240, 300])
+    }
+
+    func testLinePointsIgnoreOutsideRange() {
+        let samples = (0..<4).map { UsageSample(date: start.addingTimeInterval(Double($0) * 60), session: nil, weekly: Double($0) / 10) }
+        let points = UsageAnalytics.linePoints(samples, from: start.addingTimeInterval(60), to: start.addingTimeInterval(120)) { $0.weekly }
+        XCTAssertEqual(points.map { $0.value }, [0.1, 0.2])
     }
 
     private var utc: Calendar {

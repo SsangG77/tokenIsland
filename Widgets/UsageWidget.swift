@@ -24,15 +24,28 @@ struct UsageTimelineProvider: TimelineProvider {
         Task {
             // 앱을 닫아 둔 동안에도 새 값과 사용 기록이 남게 위젯이 직접 조회함.
             await WidgetFetch.runIfNeeded()
-            let next = Date().addingTimeInterval(15 * 60)
-            completion(Timeline(entries: [current()], policy: .after(next)))
+            let now = Date()
+            let next = now.addingTimeInterval(15 * 60)
+            let store = SharedStore.make()
+            let snapshots = store.snapshots()
+            // 초기화 시각마다 항목을 하나씩 더 둠. 다음 조회 전이라도 그 시각에 0%로 바뀜.
+            let dates = [now] + snapshots.upcomingResets(after: now, within: WidgetReset.horizon)
+            let entries = dates.map { UsageEntry(date: $0, snapshots: snapshots.resolved(at: $0), isPro: store.isPro) }
+            completion(Timeline(entries: entries, policy: .after(next)))
         }
     }
 
     private func current() -> UsageEntry {
         let store = SharedStore.make()
-        return UsageEntry(date: Date(), snapshots: store.snapshots(), isPro: store.isPro)
+        let now = Date()
+        return UsageEntry(date: now, snapshots: store.snapshots().resolved(at: now), isPro: store.isPro)
     }
+}
+
+/// 위젯이 초기화 시각 항목을 미리 만들어 두는 기간.
+/// iOS가 15분 뒤 새로 고침을 미룰 수 있어 넉넉히 둠.
+enum WidgetReset {
+    static let horizon: TimeInterval = 24 * 3600
 }
 
 /// 위젯 바탕. 밝은 바탕에 굵은 검정 테두리.
@@ -140,12 +153,16 @@ struct CompareTimelineProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: CompareWidgetIntent, in context: Context) async -> Timeline<CompareEntry> {
         await WidgetFetch.runIfNeeded()
-        return Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+        let now = Date()
+        let resets = SharedStore.make().snapshots().upcomingResets(after: now, within: WidgetReset.horizon)
+        // 초기화 시각마다 항목을 하나씩 더 둠. 다음 조회 전이라도 그 시각에 0%로 바뀜.
+        let entries = ([now] + resets).map { entry(for: configuration, at: $0) }
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60)))
     }
 
-    private func entry(for configuration: CompareWidgetIntent) -> CompareEntry {
+    private func entry(for configuration: CompareWidgetIntent, at now: Date = Date()) -> CompareEntry {
         let store = SharedStore.make()
-        let snapshots = store.snapshots()
+        let snapshots = store.snapshots().resolved(at: now)
         let slots = Self.slots(
             snapshots: snapshots,
             first: (configuration.firstAccount?.id, configuration.firstLimit?.kind),
@@ -153,7 +170,7 @@ struct CompareTimelineProvider: AppIntentTimelineProvider {
             isUnset: configuration.isUnset,
             isPro: store.isPro
         )
-        return CompareEntry(date: Date(), slots: slots, updatedAt: snapshots.map { $0.fetchedAt }.max())
+        return CompareEntry(date: now, slots: slots, updatedAt: snapshots.map { $0.fetchedAt }.max())
     }
 
     /// 설정과 저장된 사용량으로 보여 줄 칸을 정함.
