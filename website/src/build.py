@@ -169,6 +169,7 @@ def head(l, title, desc, canon, alts, extra=""):
 <meta name="twitter:card" content="summary">
 <meta name="apple-itunes-app" content="app-id=6841005211">
 <meta name="google-site-verification" content="CqoBouPRrHs6lD5gPs7FKiNoyuR9B-C1D3CweKGUwWw">
+<meta name="google-site-verification" content="aI9nAbBjZm7q5N_nmH_pyh5VJZjgpDKRwRIl_nlo1kA">
 <link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="/style.css">
 <script src="/motion.js" defer></script>
@@ -280,7 +281,7 @@ def root_page():
 """
     site_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Token Island", "url": url("/"),
                "inLanguage": [x["hreflang"] for x in LANGS]}
-    return (head(l, EN["home"]["title"], EN["home"]["desc"], url("/"), alternates("home"), ld(site_ld) + ld(app_ld(EN)))
+    return (head(l, EN["home"]["root_title"], EN["home"]["desc"], url("/"), alternates("home"), ld(site_ld) + ld(app_ld(EN)))
             + f'<header class="top"><a class="brand" href="/"><img src="/logo.png" alt="" width="36" height="36">Token Island</a></header>\n<main>\n'
             + body + footer(EN, "home"))
 
