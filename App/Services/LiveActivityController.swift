@@ -73,8 +73,7 @@ enum LiveActivityController {
     /// 시:분 카운트다운도 이때 "0:00"으로 멈춤 (초기화 시각이 지나면 숫자가 다시 올라가기 때문).
     static func staleDate(for state: UsageActivityAttributes.ContentState) -> Date? {
         let now = Date()
-        return ([state.leading, state.trailing] + (state.expanded ?? []))
-            .compactMap { $0.window?.resetsAt }
+        return state.resetDates
             .filter { $0 > now }
             .min()
     }

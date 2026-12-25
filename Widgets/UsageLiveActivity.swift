@@ -7,13 +7,13 @@ struct UsageLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: UsageActivityAttributes.self) { context in
             // 초기화 시각이 지난 쪽은 0%로 그림. 앱이 꺼져 있어도 staleDate(다음 초기화)에 시스템이 다시 그림.
-            LockScreenCard(state: context.state.resolved(at: Date()))
+            LockScreenCard(state: context.state.resolved(at: Date(), isStale: context.isStale))
                 // 잠금화면 카드는 글자 크기를 한 단계까지만 키움.
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .activityBackgroundTint(Theme.background)
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { context in
-            let state = context.state.resolved(at: Date())
+            let state = context.state.resolved(at: Date(), isStale: context.isStale)
             return DynamicIsland {
                 // 꾹 눌러 펼친 화면: AI 3칸을 원형 그래프로 (상진 2026-12-17).
                 // 무료는 왼쪽 칸만 값, 가운데와 오른쪽은 자물쇠.
