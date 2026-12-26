@@ -11,7 +11,7 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(__file__))
-from content import APP_STORE, CAPTIONS, LANGS, PRIVACY, SHORT  # noqa: E402
+from content import APP_STORE, CAPTIONS, CLAUDE_USAGE, LANGS, PRIVACY, SHORT  # noqa: E402
 
 SITE = os.environ.get("SITE_URL", "https://token-island.vercel.app").rstrip("/")
 SRC = os.path.dirname(os.path.abspath(__file__))
@@ -37,6 +37,10 @@ def url(p):
 
 
 def alternates(page):
+    if page == "claude-usage":
+        out = [(BY_CODE[c]["hreflang"], url(path(c, page))) for c in CLAUDE_USAGE]
+        out.append(("x-default", url(path("en", page))))
+        return out
     out = [(l["hreflang"], url(path(l["code"], page))) for l in LANGS]
     out.append(("x-default", url("/") if page == "home" else url(path("en", page))))
     return out
@@ -237,12 +241,14 @@ def home_page(l):
     )
     tiles = "".join(f'<div class="tile t{i}"><h3>{e(f[k][0])}</h3><p>{e(f[k][1])}</p></div>' for i, k in enumerate((1, 3, 4, 5)))
     faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in l["faq"]["qa"][:4])
+    cu = CLAUDE_USAGE.get(l["code"])
+    cu_link = f' · <a href="{path(l["code"], "claude-usage")}">{e(cu["h1"])} →</a>' if cu else ""
     body = f"""<section class="hero2"><div class="herotext"><h1>{e(l['home']['h1'])}</h1><p class="lead">{e(lead(l))}</p>{cta(l)}</div><div class="heroimg">{img_tag(l, "hero", lazy=False)}</div></section>
 <section class="band"><p>{e(h['services'])}</p><div class="chips">{chips}</div></section>
 {zig}
 <section class="more"><h2>{e(sh['more'])}</h2><div class="tiles">{tiles}</div></section>
 <section class="price"><div class="plan"><h3>{e(sh['free'])}</h3><p>{e(l['pricing'][0])}</p></div><div class="plan pro"><h3>Pro</h3><p>{e(l['pricing'][1])}</p><p class="small">{e(l['pricing'][2])}</p></div></section>
-<section class="faqmini"><h2>{e(l['faq']['h1'])}</h2>{faq}<p><a href="{path(l['code'], 'faq')}">{e(sh['faq_more'])} →</a> · <a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])} →</a></p></section>
+<section class="faqmini"><h2>{e(l['faq']['h1'])}</h2>{faq}<p><a href="{path(l['code'], 'faq')}">{e(sh['faq_more'])} →</a> · <a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])} →</a>{cu_link}</p></section>
 <section class="final"><h2>Token Island</h2>{cta(l)}</section>
 """
     return head(l, l["home"]["title"], l["home"]["desc"], url(path(l["code"], "home")), alternates("home"), ld(app_ld(l))) + header(l, "home") + body + footer(l, "home")
@@ -269,6 +275,16 @@ def faq_page(l):
 <section class="card">{cta(l)}<p><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a></p></section>
 """
     return head(l, f["title"], f["desc"], url(path(l["code"], "faq")), alternates("faq"), ld(faq_ld(l))) + header(l, "faq") + body + footer(l, "faq")
+
+
+def claude_usage_page(l):
+    c = CLAUDE_USAGE[l["code"]]
+    secs = "".join(f'<section class="card"><h2>{e(t)}</h2><p>{e(d)}</p></section>' for t, d in c["sections"])
+    body = f"""<section class="card"><h1>{e(c['h1'])}</h1><p class="lead">{e(c['intro'])}</p></section>
+{secs}
+<section class="card">{cta(l)}<p><a href="{path(l['code'], 'guide')}">{e(l['guide']['h1'])}</a> · <a href="{path(l['code'], 'faq')}">{e(l['faq']['h1'])}</a></p></section>
+"""
+    return head(l, c["title"], c["desc"], url(path(l["code"], "claude-usage")), alternates("claude-usage")) + header(l, "claude-usage") + body + footer(l, "home")
 
 
 def root_page():
@@ -301,10 +317,12 @@ def llms(l, root=False):
         f"- [{l['home']['h1']}]({url(path(c, 'home'))}): {l['summary']}",
         f"- [{l['guide']['h1']}]({url(path(c, 'guide'))}): {l['guide']['line']}",
         f"- [{l['faq']['h1']}]({url(path(c, 'faq'))}): {l['faq']['line']}",
+        *([f"- [{CLAUDE_USAGE[c]['h1']}]({url(path(c, 'claude-usage'))}): {CLAUDE_USAGE[c]['intro']}"] if c in CLAUDE_USAGE else []),
         f"- [{l['nav']['privacy']}]({PRIVACY})", "",
         f"## {h['download']}", "",
-        f"- [App Store]({APP_STORE})", "",
+        f"- [{l['nav']['download'] if c in CLAUDE_USAGE else 'App Store'}]({APP_STORE})", "",
         l["indep"], "",
+        *([f"{l['faq']['qa'][-1][0]} {l['faq']['qa'][-1][1]}", ""] if c in CLAUDE_USAGE else []),
     ]
     if root:
         lines += ["## Other languages", ""] + [
@@ -325,6 +343,8 @@ def sitemap():
     for p in PAGES:
         for l in LANGS:
             entry(url(path(l["code"], p)), p)
+    for c in CLAUDE_USAGE:
+        entry(url(path(c, "claude-usage")), "claude-usage")
     out.append("</urlset>")
     return "\n".join(out) + "\n"
 
@@ -352,6 +372,7 @@ def main():
     shutil.copy(os.path.join(SRC, "motion.js"), OUT)
     shutil.copy(os.path.join(SRC, "googleb4fe68cf170b294a.html"), OUT)  # Search Console ownership, keep
     shutil.copytree(IMG_DIR, os.path.join(OUT, "img"))
+    shutil.copy(os.path.join(SRC, "3b05237025fdd599e46e6c44b1114084.txt"), OUT)  # IndexNow key, keep
     shutil.copy(os.path.join(SRC, "logo.png"), OUT)
     shutil.copy(os.path.join(SRC, "vercel.json"), OUT)
     write("index.html", root_page())
@@ -362,6 +383,8 @@ def main():
         write(f"{c}/guide/index.html", guide_page(l))
         write(f"{c}/faq/index.html", faq_page(l))
         write(f"{c}/llms.txt", llms(l))
+        if c in CLAUDE_USAGE:
+            write(f"{c}/claude-usage/index.html", claude_usage_page(l))
     write("sitemap.xml", sitemap())
     write("robots.txt", robots())
     print("built", OUT, "for", SITE)

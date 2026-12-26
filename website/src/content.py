@@ -665,3 +665,41 @@ SHORT = {
  "fr": dict(privacy="Tes identifiants restent sur ton iPhone", free="Gratuit", more="Autres fonctions", faq_more="Toutes les questions"),
  "pt": dict(privacy="Seu login fica no seu iPhone", free="Grátis", more="Mais recursos", faq_more="Todas as perguntas"),
 }
+
+
+# ---------------------------------------------------------------- Claude usage guide (ko, en only)
+CLAUDE_USAGE = {
+    "ko": dict(
+        title="클로드 사용량 확인 방법: 설정 화면과 아이폰 위젯 | Token Island",
+        desc="클로드 사용량과 5시간 한도, 주간 한도를 확인하는 방법. Claude 설정 화면에서 보는 방법과 아이폰 잠금화면, 위젯, 다이나믹 아일랜드에 띄우는 방법을 정리했습니다.",
+        h1="클로드 사용량 확인 방법",
+        intro="클로드 사용량은 Claude의 설정, 사용량 화면에서 볼 수 있습니다. 화면을 열지 않고 확인하려면 Token Island 같은 아이폰 앱으로 잠금화면, 위젯, 다이나믹 아일랜드에 띄울 수 있습니다.",
+        sections=[
+            ("5시간 한도와 주간 한도의 차이", "5시간 한도는 첫 메시지를 보내고 5시간 뒤에 초기화됩니다. 주간 한도는 계정마다 정해진 시각에 매주 초기화됩니다."),
+            ("클로드 코드도 같은 한도를 쓰나요?", "Claude 웹과 앱, 클로드 코드(Claude Code)는 같은 한도를 함께 씁니다."),
+            ("아이폰에서 바로 보는 방법", "Token Island에 Claude 계정을 연결하면 한도별 사용률과 초기화까지 남은 시간이 표시됩니다. 무료 버전은 계정 2개까지 연결됩니다."),
+        ],
+    ),
+    "en": dict(
+        title="How to Check Your Claude Usage: Settings and iPhone Widgets | Token Island",
+        desc="Check your Claude usage, 5-hour limit and weekly limit in Claude's settings, or keep them on your iPhone Lock Screen, widgets and Dynamic Island.",
+        h1="How to check your Claude usage",
+        intro="You can see your Claude usage in Claude under Settings, then Usage. To see it without opening that page, an iPhone app such as Token Island can show it on the Lock Screen, widgets and Dynamic Island.",
+        sections=[
+            ("5-hour limit and weekly limit", "The 5-hour limit resets five hours after your first message. The weekly limit resets at a fixed time each week set for your account."),
+            ("Does Claude Code use the same limit?", "Yes. Claude on the web, the Claude apps and Claude Code share the same usage limits."),
+            ("See it on your iPhone", "Connect your Claude account to Token Island to see the percent used and the time until each reset. The free version connects up to 2 accounts."),
+        ],
+    ),
+}
+
+_EXTRA_FAQ = {
+    "ko": ("같은 이름의 GitHub 프로젝트와 관련이 있나요?", "아니요. 이 사이트의 Token Island는 아이폰 앱이며, 이름이 같은 GitHub 프로젝트와는 별개입니다."),
+    "en": ("Is this related to the GitHub project with the same name?", "No. This Token Island is an iPhone app and is separate from the GitHub project of the same name."),
+}
+# Until App Store approval: restore "App Store에서 받기" / "Download on the App Store" after release.
+_PRELAUNCH = {"ko": "App Store 출시 준비 중", "en": "Coming soon to the App Store"}
+for _l in LANGS:
+    if _l["code"] in _EXTRA_FAQ:
+        _l["faq"]["qa"].append(_EXTRA_FAQ[_l["code"]])
+        _l["nav"]["download"] = _PRELAUNCH[_l["code"]]
