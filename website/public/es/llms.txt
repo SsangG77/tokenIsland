@@ -30,9 +30,9 @@ Sin cuenta y sin servidor: los datos de acceso se guardan cifrados en el llavero
 
 ## Guías
 
-- [Mira cuánto te queda de tu límite de IA, en tu iPhone](https://token-island.vercel.app/es/): Token Island es una app para iPhone que muestra cuánto te queda de tu plan de IA. Pone los límites de uso y las horas de reinicio de Claude, Gemini, Codex, Grok y Cursor en la Dynamic Island, la pantalla de bloqueo y los widgets de la pantalla de inicio.
-- [Cómo poner tu límite de uso de IA en la Dynamic Island](https://token-island.vercel.app/es/guide/): Conecta un servicio y muestra su límite en la Dynamic Island, la pantalla de bloqueo y los widgets.
-- [Preguntas frecuentes](https://token-island.vercel.app/es/faq/): Servicios compatibles, privacidad, precio, actividad en vivo y alertas.
+- [Mira cuánto te queda de tu límite de IA, en tu iPhone](https://token-island.com/es/): Token Island es una app para iPhone que muestra cuánto te queda de tu plan de IA. Pone los límites de uso y las horas de reinicio de Claude, Gemini, Codex, Grok y Cursor en la Dynamic Island, la pantalla de bloqueo y los widgets de la pantalla de inicio.
+- [Cómo poner tu límite de uso de IA en la Dynamic Island](https://token-island.com/es/guide/): Conecta un servicio y muestra su límite en la Dynamic Island, la pantalla de bloqueo y los widgets.
+- [Preguntas frecuentes](https://token-island.com/es/faq/): Servicios compatibles, privacidad, precio, actividad en vivo y alertas.
 - [Política de privacidad](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## Descarga

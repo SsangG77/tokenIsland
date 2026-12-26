@@ -30,9 +30,9 @@ Token Island 讀取你連結的 AI 訂閱的用量上限，顯示每個上限的
 
 ## 指南
 
-- [AI 用量上限還剩多少，在 iPhone 上直接查看](https://token-island.vercel.app/zh-hant/): Token Island 是一款顯示 AI 方案剩餘用量的 iPhone App。它把 Claude、Gemini、Codex、Grok 和 Cursor 的用量上限與重置時間顯示在動態島、鎖定畫面和主畫面小工具上。
-- [如何把 AI 用量上限顯示在動態島上](https://token-island.vercel.app/zh-hant/guide/): 連結服務，並在動態島、鎖定畫面和小工具上顯示上限。
-- [常見問題](https://token-island.vercel.app/zh-hant/faq/): 支援的服務、隱私、價格、即時動態與提醒。
+- [AI 用量上限還剩多少，在 iPhone 上直接查看](https://token-island.com/zh-hant/): Token Island 是一款顯示 AI 方案剩餘用量的 iPhone App。它把 Claude、Gemini、Codex、Grok 和 Cursor 的用量上限與重置時間顯示在動態島、鎖定畫面和主畫面小工具上。
+- [如何把 AI 用量上限顯示在動態島上](https://token-island.com/zh-hant/guide/): 連結服務，並在動態島、鎖定畫面和小工具上顯示上限。
+- [常見問題](https://token-island.com/zh-hant/faq/): 支援的服務、隱私、價格、即時動態與提醒。
 - [隱私權政策](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## 下載

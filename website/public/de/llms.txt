@@ -30,9 +30,9 @@ Kein Konto und kein Server: Anmeldedaten bleiben verschlüsselt im iPhone-Schlü
 
 ## Anleitungen
 
-- [Sieh auf deinem iPhone, wie viel von deinem KI-Limit übrig ist](https://token-island.vercel.app/de/): Token Island ist eine iPhone-App, die zeigt, wie viel von deinem KI-Abo noch übrig ist. Sie zeigt die Nutzungslimits und Reset-Zeiten von Claude, Gemini, Codex, Grok und Cursor auf der Dynamic Island, dem Sperrbildschirm und in Home-Bildschirm-Widgets.
-- [So bringst du dein KI-Nutzungslimit auf die Dynamic Island](https://token-island.vercel.app/de/guide/): Dienst verbinden und Limit auf Dynamic Island, Sperrbildschirm und Widgets anzeigen.
-- [Häufige Fragen](https://token-island.vercel.app/de/faq/): Unterstützte Dienste, Datenschutz, Preis, Live-Aktivität und Hinweise.
+- [Sieh auf deinem iPhone, wie viel von deinem KI-Limit übrig ist](https://token-island.com/de/): Token Island ist eine iPhone-App, die zeigt, wie viel von deinem KI-Abo noch übrig ist. Sie zeigt die Nutzungslimits und Reset-Zeiten von Claude, Gemini, Codex, Grok und Cursor auf der Dynamic Island, dem Sperrbildschirm und in Home-Bildschirm-Widgets.
+- [So bringst du dein KI-Nutzungslimit auf die Dynamic Island](https://token-island.com/de/guide/): Dienst verbinden und Limit auf Dynamic Island, Sperrbildschirm und Widgets anzeigen.
+- [Häufige Fragen](https://token-island.com/de/faq/): Unterstützte Dienste, Datenschutz, Preis, Live-Aktivität und Hinweise.
 - [Datenschutz](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## Download

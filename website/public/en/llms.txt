@@ -30,10 +30,10 @@ No account and no server: sign-in data stays encrypted in the iPhone Keychain an
 
 ## Guides
 
-- [Your Claude usage and other AI limits, right on your iPhone](https://token-island.vercel.app/en/): Token Island is an AI usage app for iPhone that shows your Claude, Codex, Gemini, Grok and Cursor limits in one place. It puts each usage limit and its reset time on the Dynamic Island, the Lock Screen and Home Screen widgets.
-- [How to show your AI usage on the Dynamic Island and widgets](https://token-island.vercel.app/en/guide/): Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.
-- [Frequently asked questions](https://token-island.vercel.app/en/faq/): Supported services, privacy, price, Live Activity and alerts.
-- [How to check your Claude usage](https://token-island.vercel.app/en/claude-usage/): You can see your Claude usage in Claude under Settings, then Usage. To see it without opening that page, an iPhone app such as Token Island can show it on the Lock Screen, widgets and Dynamic Island.
+- [Your Claude usage and other AI limits, right on your iPhone](https://token-island.com/en/): Token Island is an AI usage app for iPhone that shows your Claude, Codex, Gemini, Grok and Cursor limits in one place. It puts each usage limit and its reset time on the Dynamic Island, the Lock Screen and Home Screen widgets.
+- [How to show your AI usage on the Dynamic Island and widgets](https://token-island.com/en/guide/): Connect a service and show its limit on the Dynamic Island, Lock Screen and widgets.
+- [Frequently asked questions](https://token-island.com/en/faq/): Supported services, privacy, price, Live Activity and alerts.
+- [How to check your Claude usage](https://token-island.com/en/claude-usage/): You can see your Claude usage in Claude under Settings, then Usage. To see it without opening that page, an iPhone app such as Token Island can show it on the Lock Screen, widgets and Dynamic Island.
 - [Privacy policy](https://sssangg719.notion.site/Token-Island-42aee035a51f81238408d1cde2e119b5)
 
 ## Download
