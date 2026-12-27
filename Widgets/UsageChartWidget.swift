@@ -189,7 +189,7 @@ private struct UsageChartView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer()
-                Text(UsageText.updated(snapshot.fetchedAt, now: entry.date))
+                Text(UsageText.updatedAt(snapshot.fetchedAt, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
             }

@@ -291,11 +291,34 @@ private struct SmallRingView: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text(UsageText.secondary(snapshot))
-                .scaledFont(11, .medium)
-                .foregroundStyle(Theme.text3)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(UsageText.secondary(snapshot))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                UpdatedClock(date: snapshot.fetchedAt, now: now)
+            }
+            .scaledFont(11, .medium)
+            .foregroundStyle(Theme.text3)
         }
+    }
+}
+
+/// 마지막 갱신 시각. 예: "↻ 15:41". 칸이 좁은 위젯용.
+private struct UpdatedClock: View {
+    let date: Date
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "arrow.clockwise")
+                .imageScale(.small)
+            Text(UsageText.clock(date, now: now))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(UsageText.updatedAt(date, now: now))
     }
 }
 
@@ -307,7 +330,25 @@ private struct MediumRingsView: View {
         Array(entry.snapshots.prefix(entry.isPro ? 3 : 2))
     }
 
+    /// 보이는 칸 중 가장 최근에 받은 시각.
+    private var updatedAt: Date {
+        shown.map(\.fetchedAt).max() ?? entry.date
+    }
+
     var body: some View {
+        VStack(spacing: 4) {
+            rings
+            HStack {
+                Spacer(minLength: 0)
+                Text(UsageText.updatedAt(updatedAt, now: entry.date))
+                    .scaledFont(10, .medium)
+                    .foregroundStyle(Theme.text3)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var rings: some View {
         HStack(alignment: .top, spacing: 12) {
             ForEach(shown, id: \.account) { snapshot in
                 VStack(spacing: 6) {
@@ -318,7 +359,7 @@ private struct MediumRingsView: View {
                             .foregroundStyle(Theme.text)
                             .minimumScaleFactor(0.7)
                     }
-                    .frame(width: 76, height: 76)
+                    .frame(width: 68, height: 68)
                     Text(snapshot.displayName)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -350,7 +391,7 @@ private struct LockedSlot: View {
                     .scaledFont(20, .black)
                     .foregroundStyle(Theme.ink)
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 68, height: 68)
             Text("Pro")
                 .scaledFont(11, .black)
                 .foregroundStyle(Theme.onAccent)
@@ -393,6 +434,9 @@ private struct RectangularView: View {
                     .minimumScaleFactor(0.7)
                     .scaledFont(13, .black)
                 Spacer(minLength: 0)
+                UpdatedClock(date: snapshot.fetchedAt, now: now)
+                    .scaledFont(10, .medium)
+                    .opacity(0.7)
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .scaledFont(11, .medium)
             }
@@ -495,7 +539,7 @@ private struct CompareWidgetView: View {
                     .opacity(slot.isLocked ? 0.55 : 1)
                 }
                 Spacer(minLength: 0)
-                Text(hasLocked ? String(localized: "Pro에서 모든 한도 보기") : UsageText.updated(entry.updatedAt ?? entry.date, now: entry.date))
+                Text(hasLocked ? String(localized: "Pro에서 모든 한도 보기") : UsageText.updatedAt(entry.updatedAt ?? entry.date, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
                     .lineLimit(1)
