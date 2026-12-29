@@ -247,7 +247,7 @@ private struct UsageWidgetView: View {
             case .systemMedium:
                 MediumRingsView(entry: entry)
             case .accessoryCircular:
-                CircularView(snapshot: entry.snapshots[0])
+                CircularView(snapshot: entry.snapshots[0], now: entry.date)
             case .accessoryRectangular:
                 RectangularView(snapshot: entry.snapshots[0], now: entry.date, isPro: entry.isPro)
             default:
@@ -284,7 +284,7 @@ private struct SmallRingView: View {
                     .foregroundStyle(Theme.text3)
             }
             ZStack {
-                RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 10)
+                RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.paceColor(.session, now: now), lineWidth: 10)
                 Text(UsageText.percent(snapshot.session))
                     .scaledFont(22, .black)
                     .foregroundStyle(Theme.text)
@@ -353,7 +353,7 @@ private struct MediumRingsView: View {
             ForEach(shown, id: \.account) { snapshot in
                 VStack(spacing: 6) {
                     ZStack {
-                        RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 8)
+                        RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.paceColor(.session, now: entry.date), lineWidth: 8)
                         Text(UsageText.percent(snapshot.session))
                             .scaledFont(17, .black)
                             .foregroundStyle(Theme.text)
@@ -408,6 +408,7 @@ private struct LockedSlot: View {
 /// 잠금화면 원형 게이지. 대표 한도 사용률.
 private struct CircularView: View {
     let snapshot: UsageSnapshot
+    let now: Date
 
     var body: some View {
         Gauge(value: snapshot.session?.usedFraction ?? 0) {
@@ -416,6 +417,8 @@ private struct CircularView: View {
             Text("\(snapshot.session?.usedPercent ?? 0)")
         }
         .gaugeStyle(.accessoryCircular)
+        // 잠금화면에서는 한 가지 색으로 보임. 대기 모드 등 색이 보이는 곳에서만 속도 색.
+        .tint(snapshot.paceColor(.session, now: now))
     }
 }
 
@@ -440,12 +443,12 @@ private struct RectangularView: View {
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .scaledFont(11, .medium)
             }
-            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false, tagWidth: tagWidth)
+            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false, tagWidth: tagWidth, pace: snapshot.pace(.session, now: now))
             if snapshot.weekly != nil {
-                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro, tagWidth: tagWidth)
+                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro, tagWidth: tagWidth, pace: snapshot.pace(.weekly, now: now))
             }
             if snapshot.model != nil {
-                LimitSegmentRow(tag: snapshot.tag(.model), window: snapshot.model, isLocked: !isPro, tagWidth: tagWidth)
+                LimitSegmentRow(tag: snapshot.tag(.model), window: snapshot.model, isLocked: !isPro, tagWidth: tagWidth, pace: snapshot.pace(.model, now: now))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -461,6 +464,16 @@ private struct LimitSegmentRow: View {
     /// 무료의 두 번째 한도. 칸은 비워서 흐리게, 값 대신 자물쇠.
     let isLocked: Bool
     var tagWidth: CGFloat = 20
+    var pace: UsagePace?
+
+    /// 잠금화면은 시스템이 한 가지 색으로 그려서 색이 보이지 않음.
+    /// 대기 모드처럼 색이 보이는 곳에서만 속도 색을 씀.
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var tint: Color {
+        guard renderingMode == .fullColor, let pace else { return Color.primary }
+        return pace.color
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -471,7 +484,7 @@ private struct LimitSegmentRow: View {
                 .frame(width: tagWidth, alignment: .leading)
             UsageBar(
                 fraction: isLocked ? 0 : (window?.usedFraction ?? 0),
-                tint: Color.primary,
+                tint: tint,
                 height: 9,
                 track: Color.primary.opacity(0.25)
             )
@@ -480,12 +493,19 @@ private struct LimitSegmentRow: View {
                     Image(systemName: "lock.fill")
                         .scaledFont(9, .black)
                 } else {
-                    Text(UsageText.percent(window))
-                        .scaledFont(10, .heavy)
-                        .monospacedDigit()
+                    HStack(spacing: 1) {
+                        // 색이 안 보이는 잠금화면에서도 초과를 알 수 있게 표시.
+                        if pace == .over {
+                            Image(systemName: "exclamationmark")
+                                .scaledFont(9, .black)
+                        }
+                        Text(UsageText.percent(window))
+                            .scaledFont(10, .heavy)
+                            .monospacedDigit()
+                    }
                 }
             }
-            .frame(width: 30, alignment: .trailing)
+            .frame(width: 34, alignment: .trailing)
         }
         .opacity(isLocked ? 0.55 : 1)
     }
@@ -532,7 +552,7 @@ private struct CompareWidgetView: View {
                         }
                         UsageBar(
                             fraction: slot.isLocked ? 0 : (slot.window?.usedFraction ?? 0),
-                            tint: slot.kind == .model ? Theme.modelLine : slot.snapshot.provider.tint,
+                            tint: slot.snapshot.paceColor(slot.kind, now: entry.date),
                             height: 12
                         )
                     }

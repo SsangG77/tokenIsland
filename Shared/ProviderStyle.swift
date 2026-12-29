@@ -172,3 +172,27 @@ extension Provider {
         }
     }
 }
+
+extension UsagePace {
+    /// 위젯 링과 막대 색. 여유 초록, 적절 노랑, 초과 빨강.
+    var color: Color {
+        switch self {
+        case .relaxed: Theme.good
+        case .steady: Color(light: 0xF08C00, dark: 0xFFD43B)
+        case .over: Theme.danger
+        }
+    }
+}
+
+extension UsageSnapshot {
+    /// 그 한도의 사용 속도. 한도가 없으면 nil.
+    func pace(_ kind: LimitKind, now: Date) -> UsagePace? {
+        guard let window = window(kind) else { return nil }
+        return UsagePace.of(window: window, windowLength: length(kind), now: now)
+    }
+
+    /// 사용 속도 색. 한도가 없으면 서비스 색.
+    func paceColor(_ kind: LimitKind, now: Date) -> Color {
+        pace(kind, now: now)?.color ?? provider.tint
+    }
+}
