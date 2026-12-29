@@ -14,18 +14,31 @@ final class UsagePaceTests: XCTestCase {
         UsagePace.of(window: window, windowLength: fiveHours, now: now)
     }
 
+    func testWeeklyExampleFromSangjin() {
+        // 7일 창에서 56% 지남(목요일). 50~56% 적정, 미만 여유, 초과 초과.
+        let week: TimeInterval = 7 * 86_400
+        let resetsAt = now.addingTimeInterval(week * 0.44)
+        func weekly(_ fraction: Double) -> UsagePace {
+            UsagePace.of(window: LimitWindow(usedFraction: fraction, resetsAt: resetsAt), windowLength: week, now: now)
+        }
+        XCTAssertEqual(weekly(0.45), .relaxed)
+        XCTAssertEqual(weekly(0.50), .steady)
+        XCTAssertEqual(weekly(0.56), .steady)
+        XCTAssertEqual(weekly(0.60), .over)
+    }
+
     func testOverWhenAheadOfElapsedTime() {
-        // 2시간(40%) 지남, 60% 사용 → 예상 150%.
+        // 2시간(40%) 지남, 60% 사용.
         XCTAssertEqual(pace(window(0.6, elapsedHours: 2)), .over)
     }
 
-    func testSteadyNearEvenPace() {
-        // 2.5시간(50%) 지남, 45% 사용 → 예상 90%.
-        XCTAssertEqual(pace(window(0.45, elapsedHours: 2.5)), .steady)
+    func testSteadyJustBelowElapsed() {
+        // 2.5시간(50%) 지남, 46% 사용.
+        XCTAssertEqual(pace(window(0.46, elapsedHours: 2.5)), .steady)
     }
 
     func testRelaxedWhenBehind() {
-        // 4시간(80%) 지남, 30% 사용 → 예상 37.5%.
+        // 4시간(80%) 지남, 30% 사용.
         XCTAssertEqual(pace(window(0.3, elapsedHours: 4)), .relaxed)
     }
 
@@ -34,7 +47,7 @@ final class UsagePaceTests: XCTestCase {
     }
 
     func testJustStartedUsesFraction() {
-        // 10분 지남, 5% 사용. 속도로는 150%지만 시작 직후라 여유.
+        // 10분 지남, 5% 사용. 지난 시간(3%)보다 많지만 시작 직후라 사용률 기준으로 여유.
         XCTAssertEqual(pace(window(0.05, elapsedHours: 1.0 / 6)), .relaxed)
     }
 
