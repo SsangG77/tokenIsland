@@ -272,7 +272,8 @@ private struct SmallRingView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack {
+            HStack(spacing: 4) {
+                ProviderBadge(provider: snapshot.provider, size: 16)
                 Text(snapshot.displayName)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -360,11 +361,14 @@ private struct MediumRingsView: View {
                             .minimumScaleFactor(0.7)
                     }
                     .frame(width: 68, height: 68)
-                    Text(snapshot.displayName)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                        .scaledFont(12, .heavy)
-                        .foregroundStyle(Theme.ink)
+                    HStack(spacing: 4) {
+                        ProviderBadge(provider: snapshot.provider, size: 15)
+                        Text(snapshot.displayName)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .scaledFont(12, .heavy)
+                            .foregroundStyle(Theme.ink)
+                    }
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
                         .scaledFont(11, .medium)
                         .foregroundStyle(Theme.text3)
@@ -432,6 +436,7 @@ private struct RectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: snapshot.model != nil ? 1 : 3) {
             HStack(spacing: 4) {
+                ProviderLogo(provider: snapshot.provider, size: 12)
                 Text(snapshot.displayName)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -526,14 +531,22 @@ private struct CompareWidgetView: View {
             EmptyWidgetView()
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(isSameAccount ? entry.slots[0].snapshot.displayName : String(localized: "두 AI 비교"))
-                    .scaledFont(13, .heavy)
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                HStack(spacing: 4) {
+                    if isSameAccount {
+                        ProviderBadge(provider: entry.slots[0].snapshot.provider, size: 16)
+                    }
+                    Text(isSameAccount ? entry.slots[0].snapshot.displayName : String(localized: "두 AI 비교"))
+                        .scaledFont(13, .heavy)
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
                 ForEach(entry.slots) { slot in
                     VStack(spacing: 4) {
                         HStack(spacing: 4) {
+                            if !isSameAccount {
+                                ProviderBadge(provider: slot.snapshot.provider, size: 14)
+                            }
                             Text(title(slot))
                                 .scaledFont(12, .medium)
                                 .foregroundStyle(Theme.ink)
