@@ -45,6 +45,20 @@ enum UsageText {
         return String(localized: "\(minutes / 1_440)일 전 갱신")
     }
 
+    /// 위젯용 시각. 예: "15:41", 오늘이 아니면 "12/26".
+    /// 위젯은 다시 그리기 전까지 글자가 그대로 남아서 "N분 전" 대신 시각으로 씀.
+    static func clock(_ date: Date, now: Date = Date()) -> String {
+        if Calendar.current.isDate(date, inSameDayAs: now) {
+            return date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "en_GB")))
+        }
+        return date.formatted(.dateTime.month(.defaultDigits).day())
+    }
+
+    /// 예: "15:41 갱신".
+    static func updatedAt(_ date: Date, now: Date = Date()) -> String {
+        String(localized: "\(clock(date, now: now)) 갱신")
+    }
+
     static func duration(minutes: Int) -> String {
         if minutes >= 2_880 { return String(localized: "\(minutes / 1_440)일") }
         return minutes >= 60 ? String(localized: "\(minutes / 60)시간 \(minutes % 60)분") : String(localized: "\(minutes)분")

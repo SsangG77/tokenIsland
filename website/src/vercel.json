@@ -2,7 +2,47 @@
   "cleanUrls": true,
   "trailingSlash": true,
   "headers": [
-    { "source": "/(.*)llms.txt", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] },
-    { "source": "/robots.txt", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] }
+    {
+      "source": "/(.*)llms.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/robots.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path((?!googleb4fe68cf170b294a\\.html$|3b05237025fdd599e46e6c44b1114084\\.txt$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "token-island.vercel.app"
+        }
+      ],
+      "destination": "https://token-island.com/:path",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!googleb4fe68cf170b294a\\.html$|3b05237025fdd599e46e6c44b1114084\\.txt$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "tokenisland-steel.vercel.app"
+        }
+      ],
+      "destination": "https://token-island.com/:path",
+      "permanent": true
+    }
   ]
 }

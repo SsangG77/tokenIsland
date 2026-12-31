@@ -183,15 +183,13 @@ private struct UsageChartView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ProviderBadge(provider: provider, size: 24)
-                Text(snapshot.displayName)
-                    .scaledFont(16, .black)
+                FittingText(snapshot.fittingNames, size: 16, weight: .black)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer()
-                Text(UsageText.updated(snapshot.fetchedAt, now: entry.date))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(UsageText.updatedAt(snapshot.fetchedAt, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
+                    .valueText()
             }
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 LimitFigure(title: snapshot.title(.session), window: snapshot.session, now: entry.date, large: true)
@@ -334,13 +332,18 @@ private struct LimitFigure: View {
             Text(title)
                 .scaledFont(11, .heavy)
                 .foregroundStyle(Theme.text3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(UsageText.percent(window))
                 .scaledFont(large ? 30 : 20, .black)
                 .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .fixedSize()
             Text(UsageText.resetLong(window?.resetsAt, now: now))
                 .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
     }
 }

@@ -54,6 +54,18 @@ extension UsageActivityAttributes.SlotState {
 extension UsageActivityAttributes.ContentState {
     /// 그리는 시점에 초기화가 지난 쪽을 0으로 바꾼 값.
     /// 앱이 꺼져 있어도 초기화 시각(staleDate)에 시스템이 다시 그리므로, 그때 재충전이 바로 보임.
+    /// - Parameter isStale: 시스템이 staleDate가 지났다고 알린 상태. staleDate는 가장 가까운 초기화 시각이므로,
+    ///   다시 그리는 시각이 조금 이르거나 시계가 어긋나도 그 초기화는 지난 것으로 봄.
+    func resolved(at now: Date, isStale: Bool) -> Self {
+        guard isStale, let nearest = resetDates.min(), nearest > now else { return resolved(at: now) }
+        return resolved(at: nearest)
+    }
+
+    /// 모든 칸의 초기화 시각.
+    var resetDates: [Date] {
+        ([leading, trailing] + (expanded ?? [])).compactMap { $0.window?.resetsAt }
+    }
+
     func resolved(at now: Date) -> Self {
         var copy = self
         copy.leading = leading.resolved(at: now)

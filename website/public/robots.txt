@@ -48,4 +48,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://token-island.vercel.app/sitemap.xml
+Sitemap: https://token-island.com/sitemap.xml

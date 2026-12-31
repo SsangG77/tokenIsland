@@ -95,10 +95,24 @@ enum LimitChoice: String, AppEnum {
     }
 }
 
-/// 비교 위젯 설정. 칸마다 AI(계정)와 한도 종류를 고름.
+/// 비교 위젯 칸에 숫자로 보여 줄 값. 막대는 언제나 사용률.
+enum DisplayChoice: String, AppEnum {
+    case usage, remaining, both
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "표시 값"
+    static var caseDisplayRepresentations: [DisplayChoice: DisplayRepresentation] = [
+        .usage: "사용률",
+        .remaining: "남은 시간",
+        .both: "사용률과 남은 시간",
+    ]
+
+    var showsRemaining: Bool { self != .usage }
+}
+
+/// 비교 위젯 설정. 칸마다 AI(계정), 한도 종류, 표시 값을 고름.
 struct CompareWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "보여 줄 사용량"
-    static var description = IntentDescription("위젯 두 칸에 표시할 AI와 한도 선택")
+    static var description = IntentDescription("위젯 두 칸에 표시할 AI, 한도, 표시 값 선택")
 
     /// 비워 두면 첫 번째로 연결한 AI.
     @Parameter(title: "첫 번째 AI")
@@ -108,6 +122,10 @@ struct CompareWidgetIntent: WidgetConfigurationIntent {
     @Parameter(title: "첫 번째 한도")
     var firstLimit: LimitChoice?
 
+    /// 비워 두면 사용률.
+    @Parameter(title: "첫 번째 표시 값")
+    var firstDisplay: DisplayChoice?
+
     /// 비워 두면 두 번째로 연결한 AI. AI가 1개면 그 AI.
     @Parameter(title: "두 번째 AI")
     var secondAccount: AccountChoice?
@@ -116,9 +134,18 @@ struct CompareWidgetIntent: WidgetConfigurationIntent {
     @Parameter(title: "두 번째 한도")
     var secondLimit: LimitChoice?
 
+    /// 비워 두면 사용률.
+    @Parameter(title: "두 번째 표시 값")
+    var secondDisplay: DisplayChoice?
+
     init() {}
 
-    /// 아무것도 고르지 않았는지. 그러면 예전처럼 자동으로 채움.
+    /// 남은 시간을 보여 주는 칸이 있는지.
+    var showsRemaining: Bool {
+        firstDisplay?.showsRemaining == true || secondDisplay?.showsRemaining == true
+    }
+
+    /// AI와 한도를 고르지 않았는지. 그러면 예전처럼 자동으로 채움.
     var isUnset: Bool {
         firstAccount == nil && firstLimit == nil && secondAccount == nil && secondLimit == nil
     }
@@ -128,10 +155,11 @@ struct CompareWidgetIntent: WidgetConfigurationIntent {
 struct CompareSlot: Identifiable {
     let snapshot: UsageSnapshot
     let kind: LimitKind
+    var display: DisplayChoice = .usage
     /// 무료에서 기본 한도가 아닌 한도. 값 대신 자물쇠.
     let isLocked: Bool
 
-    var id: String { "\(snapshot.account)-\(kind.rawValue)" }
+    var id: String { "\(snapshot.account)-\(kind.rawValue)-\(display.rawValue)" }
     var window: LimitWindow? { snapshot.window(kind) }
 }
 
@@ -154,40 +182,52 @@ struct CompareTimelineProvider: AppIntentTimelineProvider {
     func timeline(for configuration: CompareWidgetIntent, in context: Context) async -> Timeline<CompareEntry> {
         await WidgetFetch.runIfNeeded()
         let now = Date()
-        let resets = SharedStore.make().snapshots().upcomingResets(after: now, within: WidgetReset.horizon)
+        let store = SharedStore.make()
+        let snapshots = store.snapshots()
         // 초기화 시각마다 항목을 하나씩 더 둠. 다음 조회 전이라도 그 시각에 0%로 바뀜.
-        let entries = ([now] + resets).map { entry(for: configuration, at: $0) }
+        // 남은 시간을 보여 주면 분마다 줄어들게 항목을 더 둠.
+        let dates = WidgetTimeline.dates(
+            from: now,
+            resets: snapshots.upcomingResets(after: now, within: WidgetReset.horizon),
+            countsDown: configuration.showsRemaining
+        )
+        let entries = dates.map { Self.entry(for: configuration, snapshots: snapshots, isPro: store.isPro, at: $0) }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60)))
     }
 
-    private func entry(for configuration: CompareWidgetIntent, at now: Date = Date()) -> CompareEntry {
+    private func entry(for configuration: CompareWidgetIntent) -> CompareEntry {
         let store = SharedStore.make()
-        let snapshots = store.snapshots().resolved(at: now)
+        return Self.entry(for: configuration, snapshots: store.snapshots(), isPro: store.isPro, at: Date())
+    }
+
+    private static func entry(for configuration: CompareWidgetIntent, snapshots: [UsageSnapshot], isPro: Bool, at now: Date) -> CompareEntry {
+        let resolved = snapshots.resolved(at: now)
         let slots = Self.slots(
-            snapshots: snapshots,
-            first: (configuration.firstAccount?.id, configuration.firstLimit?.kind),
-            second: (configuration.secondAccount?.id, configuration.secondLimit?.kind),
+            snapshots: resolved,
+            first: (configuration.firstAccount?.id, configuration.firstLimit?.kind, configuration.firstDisplay ?? .usage),
+            second: (configuration.secondAccount?.id, configuration.secondLimit?.kind, configuration.secondDisplay ?? .usage),
             isUnset: configuration.isUnset,
-            isPro: store.isPro
+            isPro: isPro
         )
-        return CompareEntry(date: now, slots: slots, updatedAt: snapshots.map { $0.fetchedAt }.max())
+        return CompareEntry(date: now, slots: slots, updatedAt: resolved.map { $0.fetchedAt }.max())
     }
 
     /// 설정과 저장된 사용량으로 보여 줄 칸을 정함.
     static func slots(
         snapshots: [UsageSnapshot],
-        first: (account: String?, kind: LimitKind?),
-        second: (account: String?, kind: LimitKind?),
+        first: (account: String?, kind: LimitKind?, display: DisplayChoice),
+        second: (account: String?, kind: LimitKind?, display: DisplayChoice),
         isUnset: Bool,
         isPro: Bool
     ) -> [CompareSlot] {
         guard let head = snapshots.first else { return [] }
-        func slot(_ snapshot: UsageSnapshot, _ kind: LimitKind) -> CompareSlot {
-            CompareSlot(snapshot: snapshot, kind: kind, isLocked: !isPro && kind != .session)
+        func slot(_ snapshot: UsageSnapshot, _ kind: LimitKind, _ display: DisplayChoice) -> CompareSlot {
+            CompareSlot(snapshot: snapshot, kind: kind, display: display, isLocked: !isPro && kind != .session)
         }
         // 설정 전이고 AI가 1개면 그 AI의 한도를 모두 보여 줌.
         if isUnset, snapshots.count == 1 {
-            return LimitKind.allCases.filter { $0 == .session || head.window($0) != nil }.map { slot(head, $0) }
+            return LimitKind.allCases.filter { $0 == .session || head.window($0) != nil }
+                .map { slot(head, $0, $0 == .session ? first.display : second.display) }
         }
         /// 고른 계정이 없거나 지워졌으면 기본 계정.
         func pick(_ account: String?, fallback: UsageSnapshot) -> UsageSnapshot {
@@ -203,12 +243,14 @@ struct CompareTimelineProvider: AppIntentTimelineProvider {
         let secondSnapshot = pick(second.account, fallback: snapshots.count > 1 ? snapshots[1] : head)
         var secondKind = valid(second.kind, secondSnapshot) ?? .session
         // 두 칸이 똑같으면 두 번째 칸은 다른 한도로 바꿈. 없으면 한 칸만.
-        if secondSnapshot.account == firstSnapshot.account, secondKind == firstKind {
+        // 같은 한도를 직접 고르고 표시 값만 다르게 했으면 그대로 둠.
+        let isSameLimit = secondSnapshot.account == firstSnapshot.account && secondKind == firstKind
+        if isSameLimit, second.kind == nil || second.display == first.display {
             let other = LimitKind.allCases.first { $0 != firstKind && secondSnapshot.window($0) != nil }
-            guard let other else { return [slot(firstSnapshot, firstKind)] }
+            guard let other else { return [slot(firstSnapshot, firstKind, first.display)] }
             secondKind = other
         }
-        return [slot(firstSnapshot, firstKind), slot(secondSnapshot, secondKind)]
+        return [slot(firstSnapshot, firstKind, first.display), slot(secondSnapshot, secondKind, second.display)]
     }
 
     static func sample() -> CompareEntry {
@@ -230,7 +272,7 @@ struct CompareWidget: Widget {
                 .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("두 AI 비교")
-        .description("고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI와 한도 선택")
+        .description("고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI, 한도, 표시 값 선택")
         .supportedFamilies([.systemSmall])
     }
 }
@@ -247,7 +289,7 @@ private struct UsageWidgetView: View {
             case .systemMedium:
                 MediumRingsView(entry: entry)
             case .accessoryCircular:
-                CircularView(snapshot: entry.snapshots[0])
+                CircularView(snapshot: entry.snapshots[0], now: entry.date)
             case .accessoryRectangular:
                 RectangularView(snapshot: entry.snapshots[0], now: entry.date, isPro: entry.isPro)
             default:
@@ -272,30 +314,54 @@ private struct SmallRingView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack {
-                Text(snapshot.displayName)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .scaledFont(13, .heavy)
+            HStack(spacing: 4) {
+                ProviderBadge(provider: snapshot.provider, size: 16)
+                FittingText(snapshot.fittingNames, size: 13, weight: .heavy)
                     .foregroundStyle(Theme.ink)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
+                    .valueText()
             }
             ZStack {
-                RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 10)
+                RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.paceColor(.session, now: now), lineWidth: 10)
                 Text(UsageText.percent(snapshot.session))
                     .scaledFont(22, .black)
                     .foregroundStyle(Theme.text)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text(UsageText.secondary(snapshot))
-                .scaledFont(11, .medium)
-                .foregroundStyle(Theme.text3)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(UsageText.secondary(snapshot))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                UpdatedClock(date: snapshot.fetchedAt, now: now)
+            }
+            .scaledFont(11, .medium)
+            .foregroundStyle(Theme.text3)
         }
+    }
+}
+
+/// 마지막 갱신 시각. 예: "↻ 15:41". 칸이 좁은 위젯용.
+private struct UpdatedClock: View {
+    let date: Date
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "arrow.clockwise")
+                .imageScale(.small)
+            Text(UsageText.clock(date, now: now))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(UsageText.updatedAt(date, now: now))
     }
 }
 
@@ -307,23 +373,42 @@ private struct MediumRingsView: View {
         Array(entry.snapshots.prefix(entry.isPro ? 3 : 2))
     }
 
+    /// 보이는 칸 중 가장 최근에 받은 시각.
+    private var updatedAt: Date {
+        shown.map(\.fetchedAt).max() ?? entry.date
+    }
+
     var body: some View {
+        VStack(spacing: 4) {
+            rings
+            HStack {
+                Spacer(minLength: 0)
+                Text(UsageText.updatedAt(updatedAt, now: entry.date))
+                    .scaledFont(10, .medium)
+                    .foregroundStyle(Theme.text3)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var rings: some View {
         HStack(alignment: .top, spacing: 12) {
             ForEach(shown, id: \.account) { snapshot in
                 VStack(spacing: 6) {
                     ZStack {
-                        RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.provider.tint, lineWidth: 8)
+                        RingGauge(fraction: snapshot.session?.usedFraction ?? 0, tint: snapshot.paceColor(.session, now: entry.date), lineWidth: 8)
                         Text(UsageText.percent(snapshot.session))
                             .scaledFont(17, .black)
                             .foregroundStyle(Theme.text)
+                            .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .frame(width: 76, height: 76)
-                    Text(snapshot.displayName)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                        .scaledFont(12, .heavy)
-                        .foregroundStyle(Theme.ink)
+                    .frame(width: 68, height: 68)
+                    HStack(spacing: 4) {
+                        ProviderBadge(provider: snapshot.provider, size: 15)
+                        FittingText(snapshot.fittingNames, size: 12, weight: .heavy)
+                            .foregroundStyle(Theme.ink)
+                    }
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
                         .scaledFont(11, .medium)
                         .foregroundStyle(Theme.text3)
@@ -350,7 +435,7 @@ private struct LockedSlot: View {
                     .scaledFont(20, .black)
                     .foregroundStyle(Theme.ink)
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 68, height: 68)
             Text("Pro")
                 .scaledFont(11, .black)
                 .foregroundStyle(Theme.onAccent)
@@ -367,6 +452,7 @@ private struct LockedSlot: View {
 /// 잠금화면 원형 게이지. 대표 한도 사용률.
 private struct CircularView: View {
     let snapshot: UsageSnapshot
+    let now: Date
 
     var body: some View {
         Gauge(value: snapshot.session?.usedFraction ?? 0) {
@@ -375,6 +461,8 @@ private struct CircularView: View {
             Text("\(snapshot.session?.usedPercent ?? 0)")
         }
         .gaugeStyle(.accessoryCircular)
+        // 잠금화면에서는 한 가지 색으로 보임. 대기 모드 등 색이 보이는 곳에서만 속도 색.
+        .tint(snapshot.paceColor(.session, now: now))
     }
 }
 
@@ -388,20 +476,22 @@ private struct RectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: snapshot.model != nil ? 1 : 3) {
             HStack(spacing: 4) {
-                Text(snapshot.displayName)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .scaledFont(13, .black)
-                Spacer(minLength: 0)
+                ProviderLogo(provider: snapshot.provider, size: 12)
+                FittingText(snapshot.fittingNames, size: 13, weight: .black)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                UpdatedClock(date: snapshot.fetchedAt, now: now)
+                    .scaledFont(10, .medium)
+                    .opacity(0.7)
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .scaledFont(11, .medium)
+                    .valueText()
             }
-            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false, tagWidth: tagWidth)
+            LimitSegmentRow(tag: snapshot.tag(.session), window: snapshot.session, isLocked: false, tagWidth: tagWidth, pace: snapshot.pace(.session, now: now))
             if snapshot.weekly != nil {
-                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro, tagWidth: tagWidth)
+                LimitSegmentRow(tag: snapshot.tag(.weekly), window: snapshot.weekly, isLocked: !isPro, tagWidth: tagWidth, pace: snapshot.pace(.weekly, now: now))
             }
             if snapshot.model != nil {
-                LimitSegmentRow(tag: snapshot.tag(.model), window: snapshot.model, isLocked: !isPro, tagWidth: tagWidth)
+                LimitSegmentRow(tag: snapshot.tag(.model), window: snapshot.model, isLocked: !isPro, tagWidth: tagWidth, pace: snapshot.pace(.model, now: now))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -417,6 +507,16 @@ private struct LimitSegmentRow: View {
     /// 무료의 두 번째 한도. 칸은 비워서 흐리게, 값 대신 자물쇠.
     let isLocked: Bool
     var tagWidth: CGFloat = 20
+    var pace: UsagePace?
+
+    /// 잠금화면은 시스템이 한 가지 색으로 그려서 색이 보이지 않음.
+    /// 대기 모드처럼 색이 보이는 곳에서만 속도 색을 씀.
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var tint: Color {
+        guard renderingMode == .fullColor, let pace else { return Color.primary }
+        return pace.color
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -427,7 +527,7 @@ private struct LimitSegmentRow: View {
                 .frame(width: tagWidth, alignment: .leading)
             UsageBar(
                 fraction: isLocked ? 0 : (window?.usedFraction ?? 0),
-                tint: Color.primary,
+                tint: tint,
                 height: 9,
                 track: Color.primary.opacity(0.25)
             )
@@ -436,12 +536,21 @@ private struct LimitSegmentRow: View {
                     Image(systemName: "lock.fill")
                         .scaledFont(9, .black)
                 } else {
-                    Text(UsageText.percent(window))
-                        .scaledFont(10, .heavy)
-                        .monospacedDigit()
+                    HStack(spacing: 1) {
+                        // 색이 안 보이는 잠금화면에서도 초과를 알 수 있게 표시.
+                        if pace == .over {
+                            Image(systemName: "exclamationmark")
+                                .scaledFont(9, .black)
+                        }
+                        Text(UsageText.percent(window))
+                            .scaledFont(10, .heavy)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                 }
             }
-            .frame(width: 30, alignment: .trailing)
+            .frame(width: 34, alignment: .trailing)
         }
         .opacity(isLocked ? 0.55 : 1)
     }
@@ -462,44 +571,46 @@ private struct CompareWidgetView: View {
             EmptyWidgetView()
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(isSameAccount ? entry.slots[0].snapshot.displayName : String(localized: "두 AI 비교"))
-                    .scaledFont(13, .heavy)
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                HStack(spacing: 4) {
+                    if isSameAccount {
+                        ProviderBadge(provider: entry.slots[0].snapshot.provider, size: 16)
+                    }
+                    FittingText(isSameAccount ? entry.slots[0].snapshot.fittingNames : [String(localized: "두 AI 비교")], size: 13, weight: .heavy)
+                        .foregroundStyle(Theme.text)
+                }
                 ForEach(entry.slots) { slot in
                     VStack(spacing: 4) {
                         HStack(spacing: 4) {
-                            Text(title(slot))
-                                .scaledFont(12, .medium)
+                            if !isSameAccount {
+                                ProviderBadge(provider: slot.snapshot.provider, size: 14)
+                            }
+                            // 값이 먼저 자리를 차지하고, 이름은 남은 너비를 모두 씀.
+                            // 빈 칸(Spacer)을 두면 이름과 너비를 나눠 가져서 글자가 잘림.
+                            FittingText(titles(slot), size: 12, weight: .medium)
                                 .foregroundStyle(Theme.ink)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                            Spacer(minLength: 0)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             if slot.isLocked {
                                 Image(systemName: "lock.fill")
                                     .scaledFont(11, .black)
                                     .foregroundStyle(Theme.ink)
                             } else {
-                                Text(UsageText.percent(slot.window))
-                                    .scaledFont(12, .black)
-                                    .foregroundStyle(Theme.text)
+                                CompareValue(slot: slot, now: entry.date)
                             }
                         }
                         UsageBar(
                             fraction: slot.isLocked ? 0 : (slot.window?.usedFraction ?? 0),
-                            tint: slot.kind == .model ? Theme.modelLine : slot.snapshot.provider.tint,
+                            tint: slot.snapshot.paceColor(slot.kind, now: entry.date),
                             height: 12
                         )
                     }
                     .opacity(slot.isLocked ? 0.55 : 1)
                 }
                 Spacer(minLength: 0)
-                Text(hasLocked ? String(localized: "Pro에서 모든 한도 보기") : UsageText.updated(entry.updatedAt ?? entry.date, now: entry.date))
+                Text(hasLocked ? String(localized: "Pro에서 모든 한도 보기") : UsageText.updatedAt(entry.updatedAt ?? entry.date, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
             }
             // 소형 위젯은 전체가 한 링크. 잠긴 칸이 있으면 Pro 화면을 엶.
             .widgetURL(hasLocked ? WidgetLink.pro : nil)
@@ -507,8 +618,34 @@ private struct CompareWidgetView: View {
     }
 
     /// 같은 계정이면 한도 이름("주간 한도"), 아니면 "Claude 7d"처럼 AI와 한도 표시.
-    private func title(_ slot: CompareSlot) -> String {
-        if isSameAccount { return slot.snapshot.title(slot.kind) }
-        return "\(slot.snapshot.displayName) \(slot.snapshot.tag(slot.kind))"
+    /// 앞에서부터 자리에 맞는 것을 씀. AI는 앞의 아이콘으로 구분됨.
+    private func titles(_ slot: CompareSlot) -> [String] {
+        let tag = slot.snapshot.tag(slot.kind)
+        if isSameAccount { return [slot.snapshot.title(slot.kind), tag] }
+        return slot.snapshot.fittingNames.map { "\($0) \(tag)" } + [tag]
+    }
+}
+
+/// 비교 위젯 칸의 숫자. 고른 표시 값에 따라 사용률, 남은 시간, 둘 다.
+private struct CompareValue: View {
+    let slot: CompareSlot
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if slot.display.showsRemaining {
+                Text(UsageText.resetShort(slot.window?.resetsAt, now: now))
+                    .scaledFont(slot.display == .both ? 11 : 12, slot.display == .both ? .medium : .black)
+                    .foregroundStyle(slot.display == .both ? Theme.text3 : Theme.text)
+                    .accessibilityLabel(UsageText.resetLong(slot.window?.resetsAt, now: now))
+            }
+            if slot.display != .remaining {
+                Text(UsageText.percent(slot.window))
+                    .scaledFont(12, .black)
+                    .foregroundStyle(Theme.text)
+            }
+        }
+        .monospacedDigit()
+        .valueText()
     }
 }
