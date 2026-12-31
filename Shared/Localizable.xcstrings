@@ -5379,59 +5379,6 @@
         }
       }
     },
-    "고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI와 한도 선택": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwei Nutzungswerte nebeneinander. Widget gedrückt halten, um KIs und Limits zu wählen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two usages side by side. Long-press the widget to choose AIs and limits."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dos usos en paralelo. Mantén pulsado el widget para elegir las IA y los límites."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deux utilisations côte à côte. Maintenez le widget appuyé pour choisir les IA et les limites."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2つの使用量を並べて表示します。ウィジェットを長押ししてAIと上限を選べます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI와 한도 선택"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "并排显示两项用量。长按小组件可选择 AI 和限额。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "並排顯示兩項用量。長按小工具可選擇 AI 和上限。"
-          }
-        }
-      }
-    },
     "관리": {
       "extractionState": "manual",
       "localizations": {
@@ -11893,59 +11840,6 @@
         }
       }
     },
-    "위젯 두 칸에 표시할 AI와 한도 선택": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "KIs und Limits für die zwei Felder des Widgets auswählen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose the AIs and limits for the widget's two slots"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige las IA y los límites para los dos espacios del widget"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez les IA et les limites des deux emplacements du widget"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ウィジェットの2つの枠に表示するAIと上限を選択"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위젯 두 칸에 표시할 AI와 한도 선택"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择小组件两个栏位显示的 AI 和限额"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇小工具兩個欄位顯示的 AI 和上限"
-          }
-        }
-      }
-    },
     "유료 기능 다시 잠금": {
       "extractionState": "manual",
       "localizations": {
@@ -15676,6 +15570,271 @@
           "stringUnit": {
             "state": "translated",
             "value": "變淡的畫面為範例紀錄。登入後會自動累積實際紀錄。"
+          }
+        }
+      }
+    },
+    "첫 번째 표시 값": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erster angezeigter Wert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First value shown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primer valor mostrado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Première valeur affichée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1つ目の表示値"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첫 번째 표시 값"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一显示值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一顯示值"
+          }
+        }
+      }
+    },
+    "두 번째 표시 값": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zweiter angezeigter Wert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second value shown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segundo valor mostrado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deuxième valeur affichée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2つ目の表示値"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 번째 표시 값"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第二显示值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第二顯示值"
+          }
+        }
+      }
+    },
+    "사용률과 남은 시간": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzung und Restzeit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage and time left"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uso y tiempo restante"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisation et temps restant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用率と残り時間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용률과 남은 시간"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用率和剩余时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用率和剩餘時間"
+          }
+        }
+      }
+    },
+    "위젯 두 칸에 표시할 AI, 한도, 표시 값 선택": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KIs, Limits und Werte für die zwei Felder des Widgets auswählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the AIs, limits and values for the widget's two slots"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige las IA, los límites y los valores para los dos espacios del widget"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez les IA, les limites et les valeurs des deux emplacements du widget"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィジェットの2つの枠に表示するAI、上限、値を選択"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯 두 칸에 표시할 AI, 한도, 표시 값 선택"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择小组件两个栏位显示的 AI、限额和数值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇小工具兩個欄位顯示的 AI、上限和數值"
+          }
+        }
+      }
+    },
+    "고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI, 한도, 표시 값 선택": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwei Nutzungswerte nebeneinander. Widget gedrückt halten, um KIs, Limits und Werte zu wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two usages side by side. Long-press the widget to choose AIs, limits and values."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos usos en paralelo. Mantén pulsado el widget para elegir las IA, los límites y los valores."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux utilisations côte à côte. Maintenez le widget appuyé pour choisir les IA, les limites et les valeurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2つの使用量を並べて表示します。ウィジェットを長押ししてAI、上限、値を選べます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고른 두 사용량 나란히 표시. 위젯을 길게 눌러 AI, 한도, 표시 값 선택"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "并排显示两项用量。长按小组件可选择 AI、限额和数值。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並排顯示兩項用量。長按小工具可選擇 AI、上限和數值。"
           }
         }
       }
