@@ -622,7 +622,10 @@ private struct CompareWidgetView: View {
 
     /// 한도 이름. 앞에서부터 자리에 맞는 것을 씀. AI와 계정은 앞의 아이콘과 번호로 구분됨.
     private func titles(_ slot: CompareSlot) -> [String] {
-        [slot.snapshot.title(slot.kind), slot.snapshot.tag(slot.kind)]
+        let tag = slot.snapshot.tag(slot.kind)
+        // 둘 다 보여 주는 칸이 있으면 자리가 좁음. 두 줄의 글자 크기가 어긋나지 않게 모두 짧은 이름("5h")을 씀.
+        if entry.slots.contains(where: { $0.display == .both }) { return [tag] }
+        return [slot.snapshot.title(slot.kind), tag]
     }
 }
 
