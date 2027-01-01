@@ -573,11 +573,31 @@ private struct CompareWidgetView: View {
 
     private var hasLocked: Bool { entry.slots.contains { $0.isLocked } }
 
+    /// 이름과 두 값(남은 시간, 사용률)이 한 줄에 못 들어가는 칸. 윗줄에 이름과 사용률, 아랫줄에 한도와 남은 시간을 둠.
+    private func isStacked(_ slot: CompareSlot) -> Bool {
+        !isSameAccount && slot.display == .both && !slot.isLocked
+    }
+
+    private var hasStacked: Bool { entry.slots.contains(where: isStacked) }
+
     var body: some View {
         if entry.slots.isEmpty {
             EmptyWidgetView()
         } else {
-            VStack(alignment: .leading, spacing: 7) {
+            // 글자가 커서 높이가 모자라면 아래의 업데이트 시각부터 뺌. Pro 안내는 남김.
+            ViewThatFits(in: .vertical) {
+                content(showsFooter: true)
+                content(showsFooter: hasLocked)
+            }
+            // 소형 위젯은 전체가 한 링크. 잠긴 칸이 있으면 Pro 화면을 엶.
+            .widgetURL(hasLocked ? WidgetLink.pro : nil)
+        }
+    }
+
+    private func content(showsFooter: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            // 두 줄로 쓰는 칸이 있으면 높이가 빠듯해 제목을 뺌.
+            if !hasStacked {
                 HStack(spacing: 4) {
                     if isSameAccount {
                         ProviderBadge(provider: entry.slots[0].snapshot.provider, size: 16)
@@ -589,50 +609,59 @@ private struct CompareWidgetView: View {
                             .foregroundStyle(Theme.text)
                     }
                 }
-                ForEach(entry.slots) { slot in
-                    VStack(spacing: 4) {
-                        HStack(spacing: 4) {
-                            if !isSameAccount {
-                                ProviderBadge(provider: slot.snapshot.provider, size: 14)
-                                    .accountNumberBadge(slot.snapshot.accountNumber, iconSize: 14)
-                            }
-                            // 값이 먼저 자리를 차지하고, 이름은 남은 너비를 모두 씀.
-                            // 빈 칸(Spacer)을 두면 이름과 너비를 나눠 가져서 글자가 잘림.
-                            FittingText(titles(slot), size: 12, weight: .medium)
-                                .foregroundStyle(Theme.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if slot.isLocked {
-                                Image(systemName: "lock.fill")
-                                    .scaledFont(11, .black)
-                                    .foregroundStyle(Theme.ink)
-                            } else {
-                                CompareValue(slot: slot, now: entry.date)
-                            }
+            }
+            ForEach(entry.slots) { slot in
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        if !isSameAccount {
+                            ProviderBadge(provider: slot.snapshot.provider, size: 14)
+                                .accountNumberBadge(slot.snapshot.accountNumber, iconSize: 14)
                         }
-                        UsageBar(
-                            fraction: slot.isLocked ? 0 : (slot.window?.usedFraction ?? 0),
-                            tint: slot.snapshot.paceColor(slot.kind, now: entry.date),
-                            height: 12
-                        )
+                        // 값이 먼저 자리를 차지하고, 이름은 남은 너비를 모두 씀.
+                        // 빈 칸(Spacer)을 두면 이름과 너비를 나눠 가져서 글자가 잘림.
+                        FittingText(titles(slot), size: 12, weight: .medium)
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if slot.isLocked {
+                            Image(systemName: "lock.fill")
+                                .scaledFont(11, .black)
+                                .foregroundStyle(Theme.ink)
+                        } else {
+                            CompareValue(slot: slot, display: isStacked(slot) ? .usage : slot.display, now: entry.date)
+                        }
                     }
-                    .opacity(slot.isLocked ? 0.55 : 1)
+                    if isStacked(slot) {
+                        HStack(spacing: 4) {
+                            FittingText([slot.snapshot.tag(slot.kind)], size: 11, weight: .medium)
+                                .foregroundStyle(Theme.text3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            CompareValue(slot: slot, display: .remaining, now: entry.date)
+                        }
+                    }
+                    UsageBar(
+                        fraction: slot.isLocked ? 0 : (slot.window?.usedFraction ?? 0),
+                        tint: slot.snapshot.paceColor(slot.kind, now: entry.date),
+                        height: 12
+                    )
                 }
-                Spacer(minLength: 0)
+                .opacity(slot.isLocked ? 0.55 : 1)
+            }
+            Spacer(minLength: 0)
+            if showsFooter {
                 Text(hasLocked ? String(localized: "Pro에서 모든 한도 보기") : UsageText.updatedAt(entry.updatedAt ?? entry.date, now: entry.date))
                     .scaledFont(11, .medium)
                     .foregroundStyle(Theme.text3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
-            // 소형 위젯은 전체가 한 링크. 잠긴 칸이 있으면 Pro 화면을 엶.
-            .widgetURL(hasLocked ? WidgetLink.pro : nil)
         }
     }
 
     /// 칸 이름. 계정이 서로 다르면 "회사 5h"(계정 이름이 없으면 "Claude 5h"),
-    /// 같은 계정이면 한도 이름만 씀. 앞에서부터 자리에 맞는 것을 고름.
+    /// 두 줄로 쓰는 칸은 이름만("회사"), 같은 계정이면 한도 이름만 씀. 앞에서부터 자리에 맞는 것을 고름.
     private func titles(_ slot: CompareSlot) -> [String] {
         let tag = slot.snapshot.tag(slot.kind)
+        if isStacked(slot) { return [slot.snapshot.iconSideName] }
         if !isSameAccount { return ["\(slot.snapshot.iconSideName) \(tag)"] }
         // 둘 다 보여 주는 칸이 있으면 자리가 좁음. 두 줄의 글자 크기가 어긋나지 않게 모두 짧은 이름("5h")을 씀.
         if entry.slots.contains(where: { $0.display == .both }) { return [tag] }
@@ -643,17 +672,18 @@ private struct CompareWidgetView: View {
 /// 비교 위젯 칸의 숫자. 고른 표시 값에 따라 사용률, 남은 시간, 둘 다.
 private struct CompareValue: View {
     let slot: CompareSlot
+    let display: DisplayChoice
     let now: Date
 
     var body: some View {
         HStack(spacing: 5) {
-            if slot.display.showsRemaining {
+            if display.showsRemaining {
                 Text(UsageText.resetShort(slot.window?.resetsAt, now: now))
-                    .scaledFont(slot.display == .both ? 11 : 12, slot.display == .both ? .medium : .black)
-                    .foregroundStyle(slot.display == .both ? Theme.text3 : Theme.text)
+                    .scaledFont(display == .both ? 11 : 12, display == .both ? .medium : .black)
+                    .foregroundStyle(display == .both ? Theme.text3 : Theme.text)
                     .accessibilityLabel(UsageText.resetLong(slot.window?.resetsAt, now: now))
             }
-            if slot.display != .remaining {
+            if display != .remaining {
                 Text(UsageText.percent(slot.window))
                     .scaledFont(12, .black)
                     .foregroundStyle(Theme.text)
