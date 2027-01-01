@@ -46,8 +46,6 @@ private func urgentSlot(_ state: UsageActivityAttributes.ContentState) -> UsageA
     return state.leading.usedFraction >= state.trailing.usedFraction ? state.leading : state.trailing
 }
 
-private let warningLevel = 0.9
-
 private struct CompactSlot: View {
     let state: UsageActivityAttributes.SlotState
     /// 쪽별 선택이 없을 때 쓰는 값.
@@ -56,15 +54,11 @@ private struct CompactSlot: View {
     let badgeFirst: Bool
 
     private var mode: IslandValueMode { state.slot.mode ?? fallback }
-    private var isWarning: Bool { state.usedFraction >= warningLevel }
-    /// 사용량이 없으면 흐린 색으로 "--"를 보여 줌.
-    private var color: Color {
-        if state.window == nil { return Color.white.opacity(0.5) }
-        return isWarning ? Theme.warn : state.slot.provider.tint
-    }
+    /// 사용 속도 색. 사용량이 없으면 흐린 색으로 "--"를 보여 줌.
+    private var color: Color { state.pace()?.islandColor ?? Color.white.opacity(0.5) }
 
     var body: some View {
-        // 값(시간/%)이 먼저. 자리가 모자라면 로고를 빼고 색(계정이 여러 개면 번호도)으로 구분함.
+        // 값(시간/%)이 먼저. 자리가 모자라면 로고를 뺌(계정이 여러 개면 번호는 남김).
         ViewThatFits(in: .horizontal) {
             row(showIcon: true)
             row(showIcon: false)
@@ -87,20 +81,10 @@ private struct CompactSlot: View {
     @ViewBuilder
     private func mark(showIcon: Bool) -> some View {
         if showIcon {
-            icon.accountNumberBadge(state.accountNumber, iconSize: 16)
+            ProviderBadge(provider: state.slot.provider, size: 16)
+                .accountNumberBadge(state.accountNumber, iconSize: 16)
         } else if let number = state.accountNumber {
             AccountNumberMark(number: number, size: 13)
-        }
-    }
-
-    @ViewBuilder
-    private var icon: some View {
-        if isWarning {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .scaledFont(12, .bold)
-                .foregroundStyle(Theme.warn)
-        } else {
-            ProviderBadge(provider: state.slot.provider, size: 16)
         }
     }
 
@@ -161,9 +145,9 @@ private struct MinimalSlot: View {
     var body: some View {
         RingGauge(
             fraction: state.usedFraction,
-            tint: state.usedFraction >= warningLevel ? Theme.warn : state.slot.provider.tint,
+            tint: state.pace()?.islandColor ?? state.slot.provider.tint,
             lineWidth: 3.5,
-            track: state.slot.provider.tint.opacity(0.25)
+            track: Color.white.opacity(0.2)
         )
         .frame(width: 24, height: 24)
     }
@@ -186,7 +170,7 @@ private struct ExpandedRings: View {
                     IslandRingCell(provider: slot.slot.provider, tag: "", fraction: nil, isLocked: true)
                 }
             } else {
-                IslandRingCell(provider: slot.slot.provider, accountNumber: slot.accountNumber, name: slot.iconSideName, tag: slot.slot.provider.tag(slot.slot.kind), fraction: slot.window?.usedFraction)
+                IslandRingCell(provider: slot.slot.provider, accountNumber: slot.accountNumber, name: slot.iconSideName, tag: slot.slot.provider.tag(slot.slot.kind), fraction: slot.window?.usedFraction, pace: slot.pace())
             }
         }
         .padding(.horizontal, 8)

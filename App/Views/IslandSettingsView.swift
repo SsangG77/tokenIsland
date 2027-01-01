@@ -369,7 +369,7 @@ private struct IslandPreview: View {
     }
 
     private func side(_ slot: IslandSlot, badgeFirst: Bool) -> some View {
-        // 실제 아일랜드와 같음: 값이 먼저, 자리가 모자라면 로고를 빼고 색으로만 구분.
+        // 실제 아일랜드와 같음: 값이 먼저, 자리가 모자라면 로고를 뺌. 글자 색은 사용 속도.
         ViewThatFits(in: .horizontal) {
             row(slot, badgeFirst: badgeFirst, showLogo: true)
             row(slot, badgeFirst: badgeFirst, showLogo: false)
@@ -403,16 +403,19 @@ private struct IslandPreview: View {
     private func value(_ slot: IslandSlot) -> some View {
         Text(valueText(slot))
             .scaledFont(14, .black)
-            .foregroundStyle(slot.provider.tint)
+            .foregroundStyle(snapshot(slot)?.pace(slot.kind, now: Date())?.islandColor ?? Color.white.opacity(0.5))
             .lineLimit(1)
             .fixedSize()
             .layoutPriority(1)
     }
 
-    private func valueText(_ slot: IslandSlot) -> String {
+    private func snapshot(_ slot: IslandSlot) -> UsageSnapshot? {
         let account = accounts.resolve(slot)
-        let snapshot = account.flatMap { item in snapshots.first { $0.account == item.id } } ?? snapshots.first { $0.provider == slot.provider }
-        guard let window = snapshot?.window(slot.kind) else { return "--" }
+        return account.flatMap { item in snapshots.first { $0.account == item.id } } ?? snapshots.first { $0.provider == slot.provider }
+    }
+
+    private func valueText(_ slot: IslandSlot) -> String {
+        guard let window = snapshot(slot)?.window(slot.kind) else { return "--" }
         switch config.valueMode(for: slot) {
         case .percent: return "\(window.usedPercent)%"
         case .remaining: return UsageText.resetShort(window.resetsAt)
@@ -491,7 +494,7 @@ private struct ExpandedIslandPreview: View {
                 Button {
                     onSelect(index)
                 } label: {
-                    IslandRingCell(provider: slot.provider, accountNumber: accounts.resolve(slot).flatMap { accounts.number($0) }, name: accounts.resolve(slot)?.customName ?? slot.provider.displayName, tag: slot.provider.tag(slot.kind), fraction: locked ? nil : fraction(slot), isLocked: locked)
+                    IslandRingCell(provider: slot.provider, accountNumber: accounts.resolve(slot).flatMap { accounts.number($0) }, name: accounts.resolve(slot)?.customName ?? slot.provider.displayName, tag: slot.provider.tag(slot.kind), fraction: locked ? nil : fraction(slot), pace: locked ? nil : snapshot(slot)?.pace(slot.kind, now: Date()), isLocked: locked)
                         .padding(.vertical, 6)
                         .background {
                             if index == selected {

@@ -29,6 +29,11 @@ struct UsageActivityAttributes: ActivityAttributes {
 
         /// 값이 없으면 0으로 봄. 경고, 자동 시작 비교에 씀.
         var usedFraction: Double { window?.usedFraction ?? 0 }
+
+        /// 사용 속도(여유, 적정, 초과). 값이 없으면 nil.
+        func pace(now: Date = Date()) -> UsagePace? {
+            window.map { UsagePace.of(window: $0, provider: slot.provider, kind: slot.kind, now: now) }
+        }
     }
 
     struct ContentState: Codable, Hashable {

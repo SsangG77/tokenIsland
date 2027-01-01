@@ -13,14 +13,14 @@ struct IslandRingCell: View {
     let tag: String
     /// 사용률. 값이 없으면 nil이고 "--"로 보여 줌.
     let fraction: Double?
+    /// 사용 속도. 링 색을 정함. 값이 없으면 nil.
+    var pace: UsagePace?
     /// 무료에서 잠긴 칸. 값 대신 자물쇠와 "프로 전용".
     var isLocked = false
 
-    static let warningLevel = 0.9
     static let ringSize: CGFloat = 50
 
-    private var isWarning: Bool { (fraction ?? 0) >= Self.warningLevel }
-    private var tint: Color { isWarning ? Theme.warn : provider.tint }
+    private var tint: Color { pace?.islandColor ?? provider.tint }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -33,7 +33,7 @@ struct IslandRingCell: View {
                         .font(.system(size: 18, weight: .black))
                         .foregroundStyle(Theme.accent)
                 } else {
-                    RingGauge(fraction: fraction ?? 0, tint: tint, lineWidth: 5, track: provider.tint.opacity(0.25))
+                    RingGauge(fraction: fraction ?? 0, tint: tint, lineWidth: 5, track: Color.white.opacity(0.2))
                     Text(fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "--")
                         .font(.system(size: 14, weight: .heavy))
                         .foregroundStyle(fraction == nil ? Color.white.opacity(0.5) : Color.white)

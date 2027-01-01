@@ -24,6 +24,12 @@ public enum UsagePace: String, Sendable, CaseIterable {
         return .relaxed
     }
 
+    /// 창 길이를 서비스가 주지 않으면 그 서비스의 기본 길이로 판단함.
+    public static func of(window: LimitWindow, provider: Provider, kind: LimitKind, now: Date) -> UsagePace {
+        let length = window.length.flatMap { $0 > 0 ? $0 : nil } ?? provider.length(kind)
+        return of(window: window, windowLength: length, now: now)
+    }
+
     public static func of(window: LimitWindow, windowLength: TimeInterval, now: Date) -> UsagePace {
         if window.usedFraction >= 1 { return .over }
         guard let resetsAt = window.resetsAt, windowLength > 0 else { return byFraction(window.usedFraction) }

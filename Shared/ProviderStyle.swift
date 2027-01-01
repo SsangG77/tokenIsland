@@ -182,6 +182,15 @@ extension UsagePace {
         case .over: Theme.danger
         }
     }
+
+    /// 다이나믹 아일랜드 색. 바탕이 늘 검정이라 라이트, 다크와 상관없이 밝은 색으로 고정함.
+    var islandColor: Color {
+        switch self {
+        case .relaxed: Color(hex: 0x51CF66)
+        case .steady: Color(hex: 0xFFD43B)
+        case .over: Color(hex: 0xFF6B6B)
+        }
+    }
 }
 
 extension UsageSnapshot {
