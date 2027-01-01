@@ -643,7 +643,8 @@ private struct CompareWidgetView: View {
                     UsageBar(
                         fraction: slot.isLocked ? 0 : (slot.window?.usedFraction ?? 0),
                         tint: slot.snapshot.paceColor(slot.kind, now: entry.date),
-                        height: 12
+                        // 무료에서 두 칸이 모두 두 줄이면 높이가 모자라 아래 Pro 안내가 작아짐. 막대를 줄여 자리를 만듦.
+                        height: hasLocked && entry.slots.allSatisfy(isStacked) ? 8 : 12
                     )
                 }
                 .opacity(slot.isLocked ? 0.55 : 1)
