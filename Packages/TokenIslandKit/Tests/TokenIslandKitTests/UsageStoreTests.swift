@@ -142,15 +142,50 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertEqual(UsageAnalytics.extraNames(store.history(for: .cursor)), ["Auto"])
     }
 
+    func testSnapshotsCarryAccountNumberOnlyWithSeveralAccounts() {
+        let personal = Account(id: "claude", provider: .claude, name: "개인")
+        let work = Account(id: "w", provider: .claude, name: "회사")
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        var second = snapshot(.claude, session: 0.2, at: now)
+        second.accountID = "w"
+        store.save(snapshot(.claude, session: 0.1, at: now))
+        store.save(second)
+        store.saveAccounts([personal, work])
+        XCTAssertEqual(store.snapshots().map(\.accountNumber), [1, 2])
+
+        // 계정이 하나로 줄면 번호도 바로 사라짐.
+        store.removeSnapshot(account: "w")
+        store.saveAccounts([personal])
+        XCTAssertEqual(store.snapshots().map(\.accountNumber), [nil])
+    }
+
+    func testIconSideNameUsesAccountNameAndFallsBackToProvider() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        store.save(snapshot(.claude, session: 0.1, at: now))
+        store.saveAccounts([Account(id: "claude", provider: .claude, name: "진")])
+        XCTAssertEqual(store.snapshots().map(\.iconSideName), ["진"])
+
+        // 이름을 정하지 않은 계정과 빈 이름은 AI 이름.
+        for name in ["계정 1", "Account 1", "  "] {
+            store.saveAccounts([Account(id: "claude", provider: .claude, name: name)])
+            XCTAssertEqual(store.snapshots().map(\.iconSideName), ["Claude"])
+        }
+        store.saveAccounts([])
+        XCTAssertEqual(store.snapshots().map(\.iconSideName), ["Claude"])
+    }
+
     func testAccountLabelsAndSlotResolve() {
         let personal = Account(id: "claude", provider: .claude, name: "개인")
         let work = Account(id: "w", provider: .claude, name: "회사")
         let gemini = Account.primary(.gemini)
         let accounts = [personal, work, gemini]
 
-        XCTAssertEqual(accounts.label(work), "Claude · 회사")
+        XCTAssertEqual(accounts.label(work), "Claude (회사)")
         XCTAssertEqual(accounts.label(gemini), "Gemini")
         XCTAssertNil(accounts.shortName(gemini))
+        XCTAssertEqual(accounts.number(personal), 1)
+        XCTAssertEqual(accounts.number(work), 2)
+        XCTAssertNil(accounts.number(gemini))
         XCTAssertEqual(accounts.nextName(.claude), "계정 3")
         XCTAssertEqual(work.initial, "회")
         for name in ["계정 2", "Account 2", "アカウント 2", "账号 2", "帳號 2", "Cuenta 2", "Konto 2", "Compte 2"] {

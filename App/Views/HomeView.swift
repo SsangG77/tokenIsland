@@ -152,8 +152,7 @@ private struct ServiceCard: View {
                         Text(snapshot.displayName)
                             .scaledFont(16, .heavy)
                             .foregroundStyle(Theme.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let plan = snapshot.plan {
                             Text(plan)
                                 .scaledFont(11, .heavy)
@@ -167,6 +166,7 @@ private struct ServiceCard: View {
                     Text(UsageText.percent(snapshot.session))
                         .scaledFont(24, .black)
                         .foregroundStyle(Theme.ink)
+                        .valueText()
                 }
 
                 VStack(spacing: 6) {

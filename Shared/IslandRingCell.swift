@@ -5,18 +5,22 @@ import TokenIslandKit
 /// 위젯(실제 아일랜드)과 앱 설정 미리보기가 같이 씀. 바탕이 검정이라 밝은 색을 씀.
 struct IslandRingCell: View {
     let provider: Provider
+    /// 계정 번호. 같은 AI에 계정이 여러 개일 때만 있음.
+    var accountNumber: Int?
+    /// 아이콘 옆 이름. 계정 이름, 없으면 AI 이름.
+    var name = ""
     /// 한도 이름. 예: "5h", "7d".
     let tag: String
     /// 사용률. 값이 없으면 nil이고 "--"로 보여 줌.
     let fraction: Double?
+    /// 사용 속도. 링 색을 정함. 값이 없으면 nil.
+    var pace: UsagePace?
     /// 무료에서 잠긴 칸. 값 대신 자물쇠와 "프로 전용".
     var isLocked = false
 
-    static let warningLevel = 0.9
     static let ringSize: CGFloat = 50
 
-    private var isWarning: Bool { (fraction ?? 0) >= Self.warningLevel }
-    private var tint: Color { isWarning ? Theme.warn : provider.tint }
+    private var tint: Color { pace?.islandColor ?? provider.tint }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -29,7 +33,7 @@ struct IslandRingCell: View {
                         .font(.system(size: 18, weight: .black))
                         .foregroundStyle(Theme.accent)
                 } else {
-                    RingGauge(fraction: fraction ?? 0, tint: tint, lineWidth: 5, track: provider.tint.opacity(0.25))
+                    RingGauge(fraction: fraction ?? 0, tint: tint, lineWidth: 5, track: Color.white.opacity(0.2))
                     Text(fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "--")
                         .font(.system(size: 14, weight: .heavy))
                         .foregroundStyle(fraction == nil ? Color.white.opacity(0.5) : Color.white)
@@ -53,16 +57,14 @@ struct IslandRingCell: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.5)
                 .padding(.horizontal, 4)
         } else {
             HStack(spacing: 3) {
                 ProviderBadge(provider: provider, size: 13)
-                Text(tag)
-                    .font(.system(size: 11, weight: .bold))
+                    .accountNumberBadge(accountNumber, iconSize: 13)
+                FittingText(["\(name) \(tag)"], size: 11, weight: .bold)
                     .foregroundStyle(provider.tint)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 4)
         }
@@ -71,7 +73,9 @@ struct IslandRingCell: View {
     private var accessibilityText: String {
         if isLocked { return String(localized: "프로 전용") }
         let value = fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? String(localized: "사용량 미확인")
-        return "\(provider.displayName) \(tag) \(value)"
+        let account = accountNumber.map { " " + String(localized: "계정 \($0)") } ?? ""
+        let accountName = name.isEmpty || name == provider.displayName ? "" : " \(name)"
+        return "\(provider.displayName)\(account)\(accountName) \(tag) \(value)"
     }
 }
 

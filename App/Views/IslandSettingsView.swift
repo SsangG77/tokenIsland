@@ -194,7 +194,7 @@ private struct SlotPicker: View {
         let account: Account?
 
         var id: String { account?.id ?? provider.rawValue }
-        var title: String { account.map { "\(provider.displayName) · \($0.name)" } ?? provider.displayName }
+        var title: String { account.map { "\(provider.displayName) (\($0.name))" } ?? provider.displayName }
     }
 
     private var choices: [Choice] {
@@ -309,8 +309,8 @@ private struct PickRow: View {
                     Text(title)
                         .scaledFont(14, .black)
                         .foregroundStyle(isOn ? Theme.onAccent : (needsLogin ? Theme.text4 : Theme.ink))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if needsLogin {
                         HStack(spacing: 3) {
                             Image(systemName: "lock.fill")
@@ -369,7 +369,7 @@ private struct IslandPreview: View {
     }
 
     private func side(_ slot: IslandSlot, badgeFirst: Bool) -> some View {
-        // 실제 아일랜드와 같음: 값이 먼저, 자리가 모자라면 로고를 빼고 색으로만 구분.
+        // 실제 아일랜드와 같음: 값이 먼저, 자리가 모자라면 로고를 뺌. 글자 색은 사용 속도.
         ViewThatFits(in: .horizontal) {
             row(slot, badgeFirst: badgeFirst, showLogo: true)
             row(slot, badgeFirst: badgeFirst, showLogo: false)
@@ -379,53 +379,43 @@ private struct IslandPreview: View {
     private func row(_ slot: IslandSlot, badgeFirst: Bool, showLogo: Bool) -> some View {
         HStack(spacing: 5) {
             if badgeFirst {
-                number(slot)
-                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
+                mark(slot, showLogo: showLogo)
                 value(slot)
             } else {
                 value(slot)
-                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
-                number(slot)
+                mark(slot, showLogo: showLogo)
             }
         }
     }
 
-    /// 양쪽이 같은 AI의 다른 계정이면 바깥 끝에 ①, ② 계정 번호 (실제 아일랜드와 같음).
+    /// 로고와 계정 번호. 로고를 뺄 때도 번호는 남김 (실제 아일랜드와 같음).
     @ViewBuilder
-    private func number(_ slot: IslandSlot) -> some View {
-        if let number = accountNumber(slot) {
-            Text(Self.circled(number))
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(slot.provider.tint)
-                .fixedSize()
+    private func mark(_ slot: IslandSlot, showLogo: Bool) -> some View {
+        let number = accounts.resolve(slot).flatMap { accounts.number($0) }
+        if showLogo {
+            ProviderBadge(provider: slot.provider, size: 18)
+                .accountNumberBadge(number, iconSize: 18)
+        } else if let number {
+            AccountNumberMark(number: number, size: 13)
         }
-    }
-
-    private func accountNumber(_ slot: IslandSlot) -> Int? {
-        guard !isRightLocked, config.leading.provider == config.trailing.provider,
-              let left = accounts.resolve(config.leading), let right = accounts.resolve(config.trailing),
-              left.id != right.id, let account = accounts.resolve(slot) else { return nil }
-        return accounts.of(slot.provider).firstIndex { $0.id == account.id }.map { $0 + 1 }
-    }
-
-    private static func circled(_ number: Int) -> String {
-        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
-        return String(Character(scalar))
     }
 
     private func value(_ slot: IslandSlot) -> some View {
         Text(valueText(slot))
             .scaledFont(14, .black)
-            .foregroundStyle(slot.provider.tint)
+            .foregroundStyle(snapshot(slot)?.pace(slot.kind, now: Date())?.islandColor ?? Color.white.opacity(0.5))
             .lineLimit(1)
             .fixedSize()
             .layoutPriority(1)
     }
 
-    private func valueText(_ slot: IslandSlot) -> String {
+    private func snapshot(_ slot: IslandSlot) -> UsageSnapshot? {
         let account = accounts.resolve(slot)
-        let snapshot = account.flatMap { item in snapshots.first { $0.account == item.id } } ?? snapshots.first { $0.provider == slot.provider }
-        guard let window = snapshot?.window(slot.kind) else { return "--" }
+        return account.flatMap { item in snapshots.first { $0.account == item.id } } ?? snapshots.first { $0.provider == slot.provider }
+    }
+
+    private func valueText(_ slot: IslandSlot) -> String {
+        guard let window = snapshot(slot)?.window(slot.kind) else { return "--" }
         switch config.valueMode(for: slot) {
         case .percent: return "\(window.usedPercent)%"
         case .remaining: return UsageText.resetShort(window.resetsAt)
@@ -504,7 +494,7 @@ private struct ExpandedIslandPreview: View {
                 Button {
                     onSelect(index)
                 } label: {
-                    IslandRingCell(provider: slot.provider, tag: tag(slot), fraction: locked ? nil : fraction(slot), isLocked: locked)
+                    IslandRingCell(provider: slot.provider, accountNumber: accounts.resolve(slot).flatMap { accounts.number($0) }, name: accounts.resolve(slot)?.customName ?? slot.provider.displayName, tag: slot.provider.tag(slot.kind), fraction: locked ? nil : fraction(slot), pace: locked ? nil : snapshot(slot)?.pace(slot.kind, now: Date()), isLocked: locked)
                         .padding(.vertical, 6)
                         .background {
                             if index == selected {
@@ -533,12 +523,5 @@ private struct ExpandedIslandPreview: View {
 
     private func fraction(_ slot: IslandSlot) -> Double? {
         snapshot(slot)?.window(slot.kind)?.usedFraction
-    }
-
-    /// 한도 이름. 같은 AI 계정이 여럿이면 계정 이름도 붙임 (실제 아일랜드와 같음).
-    private func tag(_ slot: IslandSlot) -> String {
-        let kind = slot.provider.tag(slot.kind)
-        guard let name = accounts.resolve(slot).flatMap({ accounts.shortName($0) }), !name.isEmpty else { return kind }
-        return "\(name) \(kind)"
     }
 }

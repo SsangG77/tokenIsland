@@ -138,7 +138,14 @@ public final class UsageStore: @unchecked Sendable {
     public func snapshots() -> [UsageSnapshot] {
         lock.lock(); defer { lock.unlock() }
         // 숨긴 서비스의 예전 스냅샷은 화면과 위젯에 내보내지 않음.
-        return sorted(loadSnapshots().filter { Provider.shown.contains($0.provider) })
+        let accounts = loadAccounts()
+        return sorted(loadSnapshots().filter { Provider.shown.contains($0.provider) }).map { snapshot in
+            let account = accounts.find(snapshot.account)
+            var labeled = snapshot
+            labeled.accountNumber = account.flatMap { accounts.number($0) }
+            labeled.customAccountName = account?.customName
+            return labeled
+        }
     }
 
     /// 계정별 최신 스냅샷을 바꿔 넣고, 간격이 지났으면 기록에도 추가함.

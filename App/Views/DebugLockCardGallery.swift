@@ -31,7 +31,9 @@ struct DebugLockCardGallery: View {
             UsageActivityAttributes.SlotState(
                 slot: IslandSlot(provider: .claude, kind: kind),
                 window: LimitWindow(usedFraction: fraction, resetsAt: now.addingTimeInterval(resetIn)),
-                accountName: String(localized: "개인")
+                accountName: String(localized: "개인"),
+                accountNumber: 1,
+                customName: String(localized: "개인")
             )
         }
         return UsageActivityAttributes.ContentState(

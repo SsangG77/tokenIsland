@@ -51,6 +51,21 @@ final class UsagePaceTests: XCTestCase {
         XCTAssertEqual(pace(window(0.05, elapsedHours: 1.0 / 6)), .relaxed)
     }
 
+    func testProviderLengthIsUsedOnlyWhenWindowHasNone() {
+        // 초기화까지 2.5시간, 40% 사용. 기본 5시간 창이면 50%가 지나 여유, 3시간 창이면 17%만 지나 초과.
+        let resetsAt = now.addingTimeInterval(2.5 * 3600)
+        let noLength = LimitWindow(usedFraction: 0.4, resetsAt: resetsAt)
+        XCTAssertEqual(UsagePace.of(window: noLength, provider: .claude, kind: .session, now: now), .relaxed)
+        let threeHours = LimitWindow(usedFraction: 0.4, resetsAt: resetsAt, length: 3 * 3600)
+        XCTAssertEqual(UsagePace.of(window: threeHours, provider: .claude, kind: .session, now: now), .over)
+    }
+
+    func testAfterResetIsRelaxed() {
+        // 초기화가 지나 0%로 바뀐 값.
+        let window = LimitWindow(usedFraction: 0.9, resetsAt: now.addingTimeInterval(-60)).resolved(at: now)
+        XCTAssertEqual(UsagePace.of(window: window, provider: .claude, kind: .session, now: now), .relaxed)
+    }
+
     func testNoResetUsesFraction() {
         XCTAssertEqual(pace(LimitWindow(usedFraction: 0.95, resetsAt: nil)), .over)
         XCTAssertEqual(pace(LimitWindow(usedFraction: 0.75, resetsAt: nil)), .steady)

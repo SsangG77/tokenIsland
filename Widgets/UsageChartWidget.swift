@@ -34,7 +34,7 @@ struct AccountChoice: AppEntity {
     static var defaultQuery = AccountChoiceQuery()
 
     var id: String
-    /// 화면에 쓰는 이름. 예: "Claude · 회사".
+    /// 화면에 쓰는 이름. 예: "Claude (회사)".
     var title: String
 
     var displayRepresentation: DisplayRepresentation {
@@ -183,7 +183,8 @@ private struct UsageChartView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ProviderBadge(provider: provider, size: 24)
-                FittingText(snapshot.fittingNames, size: 16, weight: .black)
+                    .accountNumberBadge(snapshot.accountNumber, iconSize: 24)
+                FittingText([snapshot.iconSideName], size: 16, weight: .black)
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(UsageText.updatedAt(snapshot.fetchedAt, now: entry.date))
@@ -337,8 +338,7 @@ private struct LimitFigure: View {
             Text(UsageText.percent(window))
                 .scaledFont(large ? 30 : 20, .black)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .fixedSize()
+                .valueText()
             Text(UsageText.resetLong(window?.resetsAt, now: now))
                 .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)

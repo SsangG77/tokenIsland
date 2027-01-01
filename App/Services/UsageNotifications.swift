@@ -63,7 +63,7 @@ enum UsageNotifications {
         return granted ?? false
     }
 
-    /// `label`은 화면에 쓰는 계정 이름. 예: "Claude · 회사".
+    /// `label`은 화면에 쓰는 계정 이름. 예: "Claude (회사)".
     static func notifyThreshold(account: Account, label: String, percent: Int, threshold: Int) {
         let content = UNMutableNotificationContent()
         content.title = "\(label) \(account.provider.title(.session)) \(percent)%"

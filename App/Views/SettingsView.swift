@@ -301,7 +301,6 @@ private struct AccountGroup: View {
                         Text(account.name)
                             .scaledFont(15, .heavy)
                             .foregroundStyle(Theme.text)
-                            .lineLimit(1)
                         Text(status(account))
                             .scaledFont(12, .medium)
                             .foregroundStyle(statusColor(account))
@@ -333,7 +332,6 @@ private struct AccountGroup: View {
                         Text(account.name)
                             .scaledFont(15, .heavy)
                             .foregroundStyle(Theme.text)
-                            .lineLimit(1)
                         Text("다른 기기에서 연결한 계정, 로그인 필요")
                             .scaledFont(12, .medium)
                             .foregroundStyle(Theme.warn)
@@ -399,7 +397,7 @@ private struct PrivacyBox: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(lines, id: \.self) { line in
                     HStack(alignment: .top, spacing: 8) {
-                        Text("•")
+                        Image(systemName: "checkmark")
                         Text(line)
                     }
                     .scaledFont(13, .medium)

@@ -355,7 +355,6 @@ private struct ExtraLegend: View {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(Array(names.enumerated()), id: \.element) { index, name in
                     LegendItem(color: Theme.extraLine(index), text: name)
-                        .lineLimit(1)
                 }
             }
         }

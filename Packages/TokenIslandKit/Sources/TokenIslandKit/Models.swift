@@ -187,12 +187,25 @@ public struct Account: Codable, Hashable, Sendable, Identifiable {
 
     /// 아일랜드에 쓰는 한 글자 표시. 이름 첫 글자. 기본 이름은 번호.
     public var initial: String {
+        if let last = defaultNumber?.last { return String(last) }
+        return name.trimmingCharacters(in: .whitespaces).first.map { String($0) } ?? "1"
+    }
+
+    /// 사용자가 정한 이름. 비었거나 기본 이름("계정 1")이면 nil.
+    /// 위젯, 아일랜드의 AI 아이콘 옆에 씀. nil이면 AI 이름을 대신 씀 (상진 2027-01-01).
+    public var customName: String? {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty || defaultNumber != nil ? nil : trimmed
+    }
+
+    /// 기본 이름("계정 2")의 번호 부분. 기본 이름이 아니면 nil.
+    private var defaultNumber: Substring? {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         for prefix in Self.defaultNamePrefixes where trimmed.hasPrefix(prefix) {
             let number = trimmed.dropFirst(prefix.count)
-            if let last = number.last, number.allSatisfy(\.isNumber) { return String(last) }
+            if !number.isEmpty, number.allSatisfy(\.isNumber) { return number }
         }
-        return trimmed.first.map { String($0) } ?? "1"
+        return nil
     }
 
     /// 입력한 이름을 다듬음. 비어 있으면 nil.
@@ -209,14 +222,22 @@ extension Array where Element == Account {
 
     public func find(_ id: String) -> Account? { first { $0.id == id } }
 
-    /// 화면에 쓰는 이름. 계정이 하나인 서비스는 서비스 이름만, 여러 개면 "Claude · 회사".
+    /// 화면에 쓰는 이름. 계정이 하나인 서비스는 서비스 이름만, 여러 개면 "Claude (회사)".
     public func label(_ account: Account) -> String {
-        of(account.provider).count > 1 ? "\(account.provider.displayName) · \(account.name)" : account.provider.displayName
+        of(account.provider).count > 1 ? "\(account.provider.displayName) (\(account.name))" : account.provider.displayName
     }
 
     /// 같은 서비스에 계정이 여러 개일 때만 계정 이름. 아니면 nil.
     public func shortName(_ account: Account) -> String? {
         of(account.provider).count > 1 ? account.name : nil
+    }
+
+    /// 같은 서비스에 계정이 여러 개일 때만 계정 번호(추가한 순서, 1부터). 아니면 nil.
+    /// AI 아이콘 오른쪽 아래에 보여 줌 (상진 2027-01-01).
+    public func number(_ account: Account) -> Int? {
+        let same = of(account.provider)
+        guard same.count > 1 else { return nil }
+        return same.firstIndex { $0.id == account.id }.map { $0 + 1 }
     }
 
     /// 새 계정의 기본 이름. 예: "계정 2".
@@ -241,6 +262,11 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
     public var accountID: String?
     /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 앱이 넣음. 위젯도 이 값으로 구분함.
     public var accountName: String?
+    /// 계정 번호(1부터). 같은 서비스에 계정이 여러 개일 때만 있음.
+    /// 저장소가 읽을 때 계정 목록을 보고 넣으므로 저장된 값은 쓰지 않음.
+    public var accountNumber: Int?
+    /// 사용자가 정한 계정 이름. 계정 번호처럼 저장소가 읽을 때 넣음.
+    public var customAccountName: String?
     public var plan: String?
     public var session: LimitWindow?
     public var weekly: LimitWindow?
@@ -281,11 +307,14 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
         ([session, weekly, model] + (extras ?? []).map { $0.window }).compactMap { $0?.resetsAt }
     }
 
-    /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 "Claude · 회사", 아니면 서비스 이름.
+    /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 "Claude (회사)", 아니면 서비스 이름.
     public var displayName: String {
         guard let name = accountName, !name.isEmpty else { return provider.displayName }
-        return "\(provider.displayName) · \(name)"
+        return "\(provider.displayName) (\(name))"
     }
+
+    /// AI 아이콘 옆에 쓰는 이름. 계정 이름만 쓰고, 이름이 없을 때만 AI 이름.
+    public var iconSideName: String { customAccountName ?? provider.displayName }
 
     public func window(_ kind: LimitKind) -> LimitWindow? {
         switch kind {

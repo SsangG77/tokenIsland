@@ -175,8 +175,11 @@ private struct PlanRow: View {
                         }
                     }
                 } else {
-                    Text("…")
-                        .scaledFont(14, .heavy)
+                    // 가격을 받기 전 자리. 글자 대신 빈 막대.
+                    Text(verbatim: "0000000")
+                        .scaledFont(15, .black)
+                        .redacted(reason: .placeholder)
+                        .accessibilityHidden(true)
                         .foregroundStyle(isOn ? Theme.onAccent : Theme.text3)
                 }
             }
@@ -218,7 +221,6 @@ private struct BenefitCard<Art: View>: View {
                 Text(title)
                     .scaledFont(13, .heavy)
                     .foregroundStyle(Theme.text3)
-                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 112, alignment: .leading)
