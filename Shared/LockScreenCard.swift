@@ -50,7 +50,7 @@ struct LockScreenCard: View {
                     .scaledFont(11, .heavy)
                     .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, LockLayout.margin)
                     .padding(.vertical, 5)
@@ -82,11 +82,8 @@ private struct LockScreenSlot: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
-                Text("\(state.title) \(state.slot.provider.tag(state.slot.kind))")
-                    .scaledFont(13, .heavy)
+                FittingText(titles, size: 13, weight: .heavy)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
             // 사용률을 크게 보여 줌.
             Text(state.window.map { "\($0.usedPercent)%" } ?? "--")
@@ -99,11 +96,18 @@ private struct LockScreenSlot: View {
                 .scaledFont(11, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, LockLayout.margin)
         .padding(.vertical, LockLayout.verticalMargin)
+    }
+
+    /// 제목. 긴 것부터. 예: "Claude (회사) 5h", "회사 5h".
+    private var titles: [String] {
+        let tag = state.slot.provider.tag(state.slot.kind)
+        guard let name = state.accountName, !name.isEmpty else { return ["\(state.title) \(tag)"] }
+        return ["\(state.title) \(tag)", "\(name) \(tag)"]
     }
 
     /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".
@@ -130,6 +134,7 @@ private struct LockedLockScreenSlot: View {
                 .scaledFont(10, .bold)
                 .foregroundStyle(Theme.text3)
                 .lineLimit(1)
+                .minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, LockLayout.margin)

@@ -34,7 +34,7 @@ struct AccountChoice: AppEntity {
     static var defaultQuery = AccountChoiceQuery()
 
     var id: String
-    /// 화면에 쓰는 이름. 예: "Claude · 회사".
+    /// 화면에 쓰는 이름. 예: "Claude (회사)".
     var title: String
 
     var displayRepresentation: DisplayRepresentation {

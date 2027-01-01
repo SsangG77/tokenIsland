@@ -194,7 +194,7 @@ private struct SlotPicker: View {
         let account: Account?
 
         var id: String { account?.id ?? provider.rawValue }
-        var title: String { account.map { "\(provider.displayName) · \($0.name)" } ?? provider.displayName }
+        var title: String { account.map { "\(provider.displayName) (\($0.name))" } ?? provider.displayName }
     }
 
     private var choices: [Choice] {
@@ -309,8 +309,8 @@ private struct PickRow: View {
                     Text(title)
                         .scaledFont(14, .black)
                         .foregroundStyle(isOn ? Theme.onAccent : (needsLogin ? Theme.text4 : Theme.ink))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if needsLogin {
                         HStack(spacing: 3) {
                             Image(systemName: "lock.fill")

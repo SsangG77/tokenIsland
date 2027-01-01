@@ -148,7 +148,7 @@ final class UsageStoreTests: XCTestCase {
         let gemini = Account.primary(.gemini)
         let accounts = [personal, work, gemini]
 
-        XCTAssertEqual(accounts.label(work), "Claude · 회사")
+        XCTAssertEqual(accounts.label(work), "Claude (회사)")
         XCTAssertEqual(accounts.label(gemini), "Gemini")
         XCTAssertNil(accounts.shortName(gemini))
         XCTAssertEqual(accounts.nextName(.claude), "계정 3")

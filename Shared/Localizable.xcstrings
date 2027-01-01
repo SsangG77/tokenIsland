@@ -1438,25 +1438,25 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@, %2$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@, %2$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@, %2$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@, %2$@"
           }
         },
         "ja": {
@@ -3635,55 +3635,55 @@
         }
       }
     },
-    "Pro, Max · 듀엣 사용량 포함": {
+    "Pro, Max, 듀엣 사용량 포함": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro, Max · inklusive Duet-Nutzung"
+            "value": "Pro, Max, inklusive Duet-Nutzung"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro, Max · includes Duet usage"
+            "value": "Pro, Max, includes Duet usage"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro, Max · incluye el uso de Duet"
+            "value": "Pro, Max, incluye el uso de Duet"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro, Max · utilisation de Duet incluse"
+            "value": "Pro, Max, utilisation de Duet incluse"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro、Max · Duetの使用量を含む"
+            "value": "Pro、Max、Duetの使用量を含む"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro, Max · 듀엣 사용량 포함"
+            "value": "Pro, Max, 듀엣 사용량 포함"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro、Max · 包含 Duet 用量"
+            "value": "Pro、Max，包含 Duet 用量"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro、Max · 包含 Duet 用量"
+            "value": "Pro、Max，包含 Duet 用量"
           }
         }
       }

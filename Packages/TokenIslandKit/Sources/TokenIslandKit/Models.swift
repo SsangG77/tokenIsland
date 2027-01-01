@@ -209,9 +209,9 @@ extension Array where Element == Account {
 
     public func find(_ id: String) -> Account? { first { $0.id == id } }
 
-    /// 화면에 쓰는 이름. 계정이 하나인 서비스는 서비스 이름만, 여러 개면 "Claude · 회사".
+    /// 화면에 쓰는 이름. 계정이 하나인 서비스는 서비스 이름만, 여러 개면 "Claude (회사)".
     public func label(_ account: Account) -> String {
-        of(account.provider).count > 1 ? "\(account.provider.displayName) · \(account.name)" : account.provider.displayName
+        of(account.provider).count > 1 ? "\(account.provider.displayName) (\(account.name))" : account.provider.displayName
     }
 
     /// 같은 서비스에 계정이 여러 개일 때만 계정 이름. 아니면 nil.
@@ -281,10 +281,10 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
         ([session, weekly, model] + (extras ?? []).map { $0.window }).compactMap { $0?.resetsAt }
     }
 
-    /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 "Claude · 회사", 아니면 서비스 이름.
+    /// 화면에 쓰는 이름. 계정이 여러 개인 서비스는 "Claude (회사)", 아니면 서비스 이름.
     public var displayName: String {
         guard let name = accountName, !name.isEmpty else { return provider.displayName }
-        return "\(provider.displayName) · \(name)"
+        return "\(provider.displayName) (\(name))"
     }
 
     public func window(_ kind: LimitKind) -> LimitWindow? {

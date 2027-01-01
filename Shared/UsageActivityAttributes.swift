@@ -16,10 +16,10 @@ struct UsageActivityAttributes: ActivityAttributes {
         /// 계정 판별용 ID. 화면에는 쓰지 않음.
         var accountID: String?
 
-        /// 서비스 이름과 계정 이름. 예: "Claude · 회사".
+        /// 서비스 이름과 계정 이름. 예: "Claude (회사)".
         var title: String {
             guard let name = accountName, !name.isEmpty else { return slot.provider.displayName }
-            return "\(slot.provider.displayName) · \(name)"
+            return "\(slot.provider.displayName) (\(name))"
         }
 
         /// 값이 없으면 0으로 봄. 경고, 자동 시작 비교에 씀.

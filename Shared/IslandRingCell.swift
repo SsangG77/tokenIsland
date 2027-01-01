@@ -53,16 +53,13 @@ struct IslandRingCell: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(Color.white.opacity(0.7))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.5)
                 .padding(.horizontal, 4)
         } else {
             HStack(spacing: 3) {
                 ProviderBadge(provider: provider, size: 13)
-                Text(tag)
-                    .font(.system(size: 11, weight: .bold))
+                FittingText([tag], size: 11, weight: .bold)
                     .foregroundStyle(provider.tint)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 4)
         }

@@ -358,8 +358,7 @@ private struct UpdatedClock: View {
             Text(UsageText.clock(date, now: now))
                 .monospacedDigit()
         }
-        .lineLimit(1)
-        .fixedSize()
+        .valueText()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(UsageText.updatedAt(date, now: now))
     }
@@ -386,7 +385,7 @@ private struct MediumRingsView: View {
                 Text(UsageText.updatedAt(updatedAt, now: entry.date))
                     .scaledFont(10, .medium)
                     .foregroundStyle(Theme.text3)
-                    .lineLimit(1)
+                    .valueText()
             }
         }
     }
@@ -412,6 +411,7 @@ private struct MediumRingsView: View {
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
                         .scaledFont(11, .medium)
                         .foregroundStyle(Theme.text3)
+                        .valueText()
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -445,6 +445,8 @@ private struct LockedSlot: View {
             Text("AI 더 보기")
                 .scaledFont(11, .medium)
                 .foregroundStyle(Theme.text3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
         }
     }
 }
