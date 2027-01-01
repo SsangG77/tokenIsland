@@ -573,9 +573,17 @@ private struct CompareWidgetView: View {
 
     private var hasLocked: Bool { entry.slots.contains { $0.isLocked } }
 
-    /// 이름과 두 값(남은 시간, 사용률)이 한 줄에 못 들어가는 칸. 윗줄에 이름과 사용률, 아랫줄에 한도와 남은 시간을 둠.
+    /// 이름, 한도, 값이 한 줄에 읽을 만한 크기로 못 들어가는 칸. 윗줄에 이름만, 아랫줄에 한도와 값을 둠.
+    /// 두 값을 모두 보여 주거나 이름이 길 때. 소형 위젯 한 줄에서 이름 자리는 한글 5자 정도.
     private func isStacked(_ slot: CompareSlot) -> Bool {
-        !isSameAccount && slot.display == .both && !slot.isLocked
+        guard !isSameAccount else { return false }
+        if slot.display == .both, !slot.isLocked { return true }
+        return Self.widthInHangul(slot.snapshot.iconSideName) > 5
+    }
+
+    /// 한글 한 글자를 1로 본 대략의 너비. 영문, 숫자, 공백은 한글의 0.6.
+    private static func widthInHangul(_ text: String) -> Double {
+        text.reduce(0) { $0 + ($1.isASCII ? 0.6 : 1) }
     }
 
     private var hasStacked: Bool { entry.slots.contains(where: isStacked) }
@@ -622,20 +630,14 @@ private struct CompareWidgetView: View {
                         FittingText(titles(slot), size: 12, weight: .medium)
                             .foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if slot.isLocked {
-                            Image(systemName: "lock.fill")
-                                .scaledFont(11, .black)
-                                .foregroundStyle(Theme.ink)
-                        } else {
-                            CompareValue(slot: slot, display: isStacked(slot) ? .usage : slot.display, now: entry.date)
-                        }
+                        if !isStacked(slot) { value(slot) }
                     }
                     if isStacked(slot) {
                         HStack(spacing: 4) {
                             FittingText([slot.snapshot.tag(slot.kind)], size: 11, weight: .medium)
                                 .foregroundStyle(Theme.text3)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            CompareValue(slot: slot, display: .remaining, now: entry.date)
+                            value(slot)
                         }
                     }
                     UsageBar(
@@ -657,6 +659,18 @@ private struct CompareWidgetView: View {
         }
     }
 
+    /// 칸의 값. 무료에서 잠긴 칸은 자물쇠.
+    @ViewBuilder
+    private func value(_ slot: CompareSlot) -> some View {
+        if slot.isLocked {
+            Image(systemName: "lock.fill")
+                .scaledFont(11, .black)
+                .foregroundStyle(Theme.ink)
+        } else {
+            CompareValue(slot: slot, now: entry.date)
+        }
+    }
+
     /// 칸 이름. 계정이 서로 다르면 "회사 5h"(계정 이름이 없으면 "Claude 5h"),
     /// 두 줄로 쓰는 칸은 이름만("회사"), 같은 계정이면 한도 이름만 씀. 앞에서부터 자리에 맞는 것을 고름.
     private func titles(_ slot: CompareSlot) -> [String] {
@@ -672,7 +686,7 @@ private struct CompareWidgetView: View {
 /// 비교 위젯 칸의 숫자. 고른 표시 값에 따라 사용률, 남은 시간, 둘 다.
 private struct CompareValue: View {
     let slot: CompareSlot
-    let display: DisplayChoice
+    private var display: DisplayChoice { slot.display }
     let now: Date
 
     var body: some View {
