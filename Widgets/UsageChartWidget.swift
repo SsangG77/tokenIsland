@@ -183,8 +183,7 @@ private struct UsageChartView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ProviderBadge(provider: provider, size: 24)
-                FittingText([snapshot.iconSideName ?? ""], size: 16, weight: .black)
-                    .foregroundStyle(Theme.ink)
+                    .accountNumberBadge(snapshot.accountNumber, iconSize: 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(UsageText.updatedAt(snapshot.fetchedAt, now: entry.date))
                     .scaledFont(11, .medium)

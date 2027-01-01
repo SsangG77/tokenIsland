@@ -219,6 +219,14 @@ extension Array where Element == Account {
         of(account.provider).count > 1 ? account.name : nil
     }
 
+    /// 같은 서비스에 계정이 여러 개일 때만 계정 번호(추가한 순서, 1부터). 아니면 nil.
+    /// AI 아이콘 오른쪽 아래에 보여 줌 (상진 2027-01-01).
+    public func number(_ account: Account) -> Int? {
+        let same = of(account.provider)
+        guard same.count > 1 else { return nil }
+        return same.firstIndex { $0.id == account.id }.map { $0 + 1 }
+    }
+
     /// 새 계정의 기본 이름. 예: "계정 2".
     public func nextName(_ provider: Provider) -> String {
         let used = Set(of(provider).map(\.name))
@@ -241,6 +249,9 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
     public var accountID: String?
     /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 앱이 넣음. 위젯도 이 값으로 구분함.
     public var accountName: String?
+    /// 계정 번호(1부터). 같은 서비스에 계정이 여러 개일 때만 있음.
+    /// 저장소가 읽을 때 계정 목록을 보고 넣으므로 저장된 값은 쓰지 않음.
+    public var accountNumber: Int?
     public var plan: String?
     public var session: LimitWindow?
     public var weekly: LimitWindow?

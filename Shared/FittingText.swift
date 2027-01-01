@@ -54,12 +54,3 @@ extension View {
             .layoutPriority(1)
     }
 }
-
-extension UsageSnapshot {
-    /// AI 아이콘 옆에 쓰는 이름. 아이콘이 AI를 나타내므로 AI 이름은 쓰지 않음 (상진 2027-01-01).
-    /// 같은 AI에 계정이 여러 개일 때만 계정 이름. 예: "회사". 아니면 nil.
-    var iconSideName: String? {
-        guard let name = accountName, !name.isEmpty else { return nil }
-        return name
-    }
-}

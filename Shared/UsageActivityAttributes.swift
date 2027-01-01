@@ -10,8 +10,8 @@ struct UsageActivityAttributes: ActivityAttributes {
         var window: LimitWindow?
         /// 계정 이름. 같은 서비스에 계정이 여러 개일 때만 있음.
         var accountName: String?
-        /// 계정 번호(1부터). 양쪽이 같은 서비스의 다른 계정일 때만 있음.
-        /// 좁은 다이나믹 아일랜드 바깥 끝에 ①, ②로 보여 줌.
+        /// 계정 번호(1부터). 같은 서비스에 계정이 여러 개일 때만 있음.
+        /// AI 아이콘 오른쪽 아래에 보여 줌.
         var accountNumber: Int?
         /// 계정 판별용 ID. 화면에는 쓰지 않음.
         var accountID: String?

@@ -52,7 +52,7 @@ private struct CompactSlot: View {
     let state: UsageActivityAttributes.SlotState
     /// 쪽별 선택이 없을 때 쓰는 값.
     let fallback: IslandValueMode
-    /// 왼쪽이면 true. 로고와 계정 번호를 바깥(왼쪽 끝)에 둠.
+    /// 왼쪽이면 true. 로고를 바깥(왼쪽 끝)에 둠.
     let badgeFirst: Bool
 
     private var mode: IslandValueMode { state.slot.mode ?? fallback }
@@ -64,32 +64,32 @@ private struct CompactSlot: View {
     }
 
     var body: some View {
-        // 값(시간/%)이 먼저. 자리가 모자라면 로고를 빼고 색으로만 구분함.
+        // 값(시간/%)이 먼저. 자리가 모자라면 로고를 빼고 색(계정이 여러 개면 번호도)으로 구분함.
         ViewThatFits(in: .horizontal) {
             row(showIcon: true)
             row(showIcon: false)
         }
     }
 
-    /// 바깥 끝부터: 계정 번호, 로고, 값. 오른쪽은 거꾸로.
+    /// 바깥 끝부터: 로고, 값. 오른쪽은 거꾸로.
     private func row(showIcon: Bool) -> some View {
         HStack(spacing: 4) {
             if badgeFirst {
-                number
-                if showIcon { icon }
+                mark(showIcon: showIcon)
                 value
             } else {
                 value
-                if showIcon { icon }
-                number
+                mark(showIcon: showIcon)
             }
         }
     }
 
     @ViewBuilder
-    private var number: some View {
-        if let accountNumber = state.accountNumber {
-            AccountNumber(number: accountNumber, tint: color)
+    private func mark(showIcon: Bool) -> some View {
+        if showIcon {
+            icon.accountNumberBadge(state.accountNumber, iconSize: 16)
+        } else if let number = state.accountNumber {
+            AccountNumberMark(number: number, size: 13)
         }
     }
 
@@ -111,26 +111,6 @@ private struct CompactSlot: View {
             .lineLimit(1)
             .fixedSize()
             .layoutPriority(1)
-    }
-}
-
-/// 같은 서비스의 다른 계정 번호. ①, ② 처럼 보여 줌.
-private struct AccountNumber: View {
-    let number: Int
-    let tint: Color
-
-    var body: some View {
-        Text(Self.circled(number))
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(tint)
-            .fixedSize()
-            .accessibilityLabel("계정 \(number)")
-    }
-
-    /// 1~20은 동그라미 숫자 문자, 그 이상은 그냥 숫자.
-    static func circled(_ number: Int) -> String {
-        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
-        return String(Character(scalar))
     }
 }
 
@@ -206,17 +186,10 @@ private struct ExpandedRings: View {
                     IslandRingCell(provider: slot.slot.provider, tag: "", fraction: nil, isLocked: true)
                 }
             } else {
-                IslandRingCell(provider: slot.slot.provider, tag: tag(slot), fraction: slot.window?.usedFraction)
+                IslandRingCell(provider: slot.slot.provider, accountNumber: slot.accountNumber, tag: slot.slot.provider.tag(slot.slot.kind), fraction: slot.window?.usedFraction)
             }
         }
         .padding(.horizontal, 8)
         .padding(.top, 4)
-    }
-
-    /// 한도 이름. 같은 AI 계정이 여럿이면 계정 이름도 붙임.
-    private func tag(_ slot: UsageActivityAttributes.SlotState) -> String {
-        let kind = slot.slot.provider.tag(slot.slot.kind)
-        guard let name = slot.accountName, !name.isEmpty else { return kind }
-        return "\(name) \(kind)"
     }
 }

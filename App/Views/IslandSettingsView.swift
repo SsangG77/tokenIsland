@@ -379,38 +379,25 @@ private struct IslandPreview: View {
     private func row(_ slot: IslandSlot, badgeFirst: Bool, showLogo: Bool) -> some View {
         HStack(spacing: 5) {
             if badgeFirst {
-                number(slot)
-                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
+                mark(slot, showLogo: showLogo)
                 value(slot)
             } else {
                 value(slot)
-                if showLogo { ProviderBadge(provider: slot.provider, size: 18) }
-                number(slot)
+                mark(slot, showLogo: showLogo)
             }
         }
     }
 
-    /// 양쪽이 같은 AI의 다른 계정이면 바깥 끝에 ①, ② 계정 번호 (실제 아일랜드와 같음).
+    /// 로고와 계정 번호. 로고를 뺄 때도 번호는 남김 (실제 아일랜드와 같음).
     @ViewBuilder
-    private func number(_ slot: IslandSlot) -> some View {
-        if let number = accountNumber(slot) {
-            Text(Self.circled(number))
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(slot.provider.tint)
-                .fixedSize()
+    private func mark(_ slot: IslandSlot, showLogo: Bool) -> some View {
+        let number = accounts.resolve(slot).flatMap { accounts.number($0) }
+        if showLogo {
+            ProviderBadge(provider: slot.provider, size: 18)
+                .accountNumberBadge(number, iconSize: 18)
+        } else if let number {
+            AccountNumberMark(number: number, size: 13)
         }
-    }
-
-    private func accountNumber(_ slot: IslandSlot) -> Int? {
-        guard !isRightLocked, config.leading.provider == config.trailing.provider,
-              let left = accounts.resolve(config.leading), let right = accounts.resolve(config.trailing),
-              left.id != right.id, let account = accounts.resolve(slot) else { return nil }
-        return accounts.of(slot.provider).firstIndex { $0.id == account.id }.map { $0 + 1 }
-    }
-
-    private static func circled(_ number: Int) -> String {
-        guard (1...20).contains(number), let scalar = UnicodeScalar(0x2460 + number - 1) else { return "\(number)" }
-        return String(Character(scalar))
     }
 
     private func value(_ slot: IslandSlot) -> some View {
@@ -504,7 +491,7 @@ private struct ExpandedIslandPreview: View {
                 Button {
                     onSelect(index)
                 } label: {
-                    IslandRingCell(provider: slot.provider, tag: tag(slot), fraction: locked ? nil : fraction(slot), isLocked: locked)
+                    IslandRingCell(provider: slot.provider, accountNumber: accounts.resolve(slot).flatMap { accounts.number($0) }, tag: slot.provider.tag(slot.kind), fraction: locked ? nil : fraction(slot), isLocked: locked)
                         .padding(.vertical, 6)
                         .background {
                             if index == selected {
@@ -533,12 +520,5 @@ private struct ExpandedIslandPreview: View {
 
     private func fraction(_ slot: IslandSlot) -> Double? {
         snapshot(slot)?.window(slot.kind)?.usedFraction
-    }
-
-    /// 한도 이름. 같은 AI 계정이 여럿이면 계정 이름도 붙임 (실제 아일랜드와 같음).
-    private func tag(_ slot: IslandSlot) -> String {
-        let kind = slot.provider.tag(slot.kind)
-        guard let name = accounts.resolve(slot).flatMap({ accounts.shortName($0) }), !name.isEmpty else { return kind }
-        return "\(name) \(kind)"
     }
 }
