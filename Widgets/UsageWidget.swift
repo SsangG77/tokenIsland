@@ -570,7 +570,7 @@ private struct CompareWidgetView: View {
         if entry.slots.isEmpty {
             EmptyWidgetView()
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 4) {
                     if isSameAccount {
                         ProviderBadge(provider: entry.slots[0].snapshot.provider, size: 16)
