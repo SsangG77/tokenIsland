@@ -317,6 +317,8 @@ private struct SmallRingView: View {
             HStack(spacing: 4) {
                 ProviderBadge(provider: snapshot.provider, size: 16)
                     .accountNumberBadge(snapshot.accountNumber, iconSize: 16)
+                FittingText([snapshot.iconSideName], size: 13, weight: .heavy)
+                    .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
                     .scaledFont(11, .medium)
@@ -402,8 +404,12 @@ private struct MediumRingsView: View {
                             .minimumScaleFactor(0.7)
                     }
                     .frame(width: 68, height: 68)
-                    ProviderBadge(provider: snapshot.provider, size: 15)
-                        .accountNumberBadge(snapshot.accountNumber, iconSize: 15)
+                    HStack(spacing: 4) {
+                        ProviderBadge(provider: snapshot.provider, size: 15)
+                            .accountNumberBadge(snapshot.accountNumber, iconSize: 15)
+                        FittingText([snapshot.iconSideName], size: 12, weight: .heavy)
+                            .foregroundStyle(Theme.ink)
+                    }
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
                         .scaledFont(11, .medium)
                         .foregroundStyle(Theme.text3)
@@ -478,6 +484,7 @@ private struct RectangularView: View {
                 ProviderLogo(provider: snapshot.provider, size: 12)
                     .accessibilityLabel(snapshot.provider.displayName)
                     .accountNumberBadge(snapshot.accountNumber, iconSize: 12)
+                FittingText([snapshot.iconSideName], size: 13, weight: .black)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 UpdatedClock(date: snapshot.fetchedAt, now: now)
                     .scaledFont(10, .medium)
@@ -559,7 +566,7 @@ private struct LimitSegmentRow: View {
 private struct CompareWidgetView: View {
     let entry: CompareEntry
 
-    /// 두 칸이 같은 계정이면 제목에 아이콘, 칸에는 한도 이름을 씀.
+    /// 두 칸이 같은 계정이면 제목에 아이콘과 이름, 칸에는 한도 이름을 씀.
     private var isSameAccount: Bool {
         Set(entry.slots.map { $0.snapshot.account }).count == 1
     }
@@ -575,6 +582,8 @@ private struct CompareWidgetView: View {
                     if isSameAccount {
                         ProviderBadge(provider: entry.slots[0].snapshot.provider, size: 16)
                             .accountNumberBadge(entry.slots[0].snapshot.accountNumber, iconSize: 16)
+                        FittingText([entry.slots[0].snapshot.iconSideName], size: 13, weight: .heavy)
+                            .foregroundStyle(Theme.text)
                     } else {
                         FittingText([String(localized: "두 AI 비교")], size: 13, weight: .heavy)
                             .foregroundStyle(Theme.text)
@@ -620,9 +629,11 @@ private struct CompareWidgetView: View {
         }
     }
 
-    /// 한도 이름. 앞에서부터 자리에 맞는 것을 씀. AI와 계정은 앞의 아이콘과 번호로 구분됨.
+    /// 칸 이름. 계정이 서로 다르면 "회사 5h"(계정 이름이 없으면 "Claude 5h"),
+    /// 같은 계정이면 한도 이름만 씀. 앞에서부터 자리에 맞는 것을 고름.
     private func titles(_ slot: CompareSlot) -> [String] {
         let tag = slot.snapshot.tag(slot.kind)
+        if !isSameAccount { return ["\(slot.snapshot.iconSideName) \(tag)"] }
         // 둘 다 보여 주는 칸이 있으면 자리가 좁음. 두 줄의 글자 크기가 어긋나지 않게 모두 짧은 이름("5h")을 씀.
         if entry.slots.contains(where: { $0.display == .both }) { return [tag] }
         return [slot.snapshot.title(slot.kind), tag]

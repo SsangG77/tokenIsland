@@ -42,15 +42,21 @@ private struct AccountNumberModifier: ViewModifier {
                     .padding(.trailing, overhang)
             } else {
                 // 잠금화면, 색조 홈 화면은 한 가지 색으로 그려서 동그라미 안 숫자가 묻힘. 숫자만 오른쪽 아래에 둠.
-                HStack(alignment: .bottom, spacing: 1) {
-                    content
-                    Text(verbatim: "\(number)")
-                        .font(.system(size: max(9, iconSize * 0.6), weight: .black))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .fixedSize()
-                        .accessibilityLabel("계정 \(number)")
-                }
+                let fontSize = max(9, iconSize * 0.6)
+                let width = fontSize * 0.75
+                content
+                    .padding(.trailing, width)
+                    .overlay(alignment: .bottomTrailing) {
+                        Text(verbatim: "\(number)")
+                            .font(.system(size: fontSize, weight: .black))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .fixedSize()
+                            // 글줄 높이가 아이콘만큼 커서 숫자가 위로 떠 보임. 숫자 높이만큼만 자리를 잡아 아래에 붙임.
+                            .frame(width: width, height: fontSize * 0.72)
+                            .offset(y: 1)
+                            .accessibilityLabel("계정 \(number)")
+                    }
             }
         } else {
             content

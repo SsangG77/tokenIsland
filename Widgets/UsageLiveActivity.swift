@@ -186,7 +186,7 @@ private struct ExpandedRings: View {
                     IslandRingCell(provider: slot.slot.provider, tag: "", fraction: nil, isLocked: true)
                 }
             } else {
-                IslandRingCell(provider: slot.slot.provider, accountNumber: slot.accountNumber, tag: slot.slot.provider.tag(slot.slot.kind), fraction: slot.window?.usedFraction)
+                IslandRingCell(provider: slot.slot.provider, accountNumber: slot.accountNumber, name: slot.iconSideName, tag: slot.slot.provider.tag(slot.slot.kind), fraction: slot.window?.usedFraction)
             }
         }
         .padding(.horizontal, 8)

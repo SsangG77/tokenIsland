@@ -7,6 +7,8 @@ struct IslandRingCell: View {
     let provider: Provider
     /// 계정 번호. 같은 AI에 계정이 여러 개일 때만 있음.
     var accountNumber: Int?
+    /// 아이콘 옆 이름. 계정 이름, 없으면 AI 이름.
+    var name = ""
     /// 한도 이름. 예: "5h", "7d".
     let tag: String
     /// 사용률. 값이 없으면 nil이고 "--"로 보여 줌.
@@ -61,7 +63,7 @@ struct IslandRingCell: View {
             HStack(spacing: 3) {
                 ProviderBadge(provider: provider, size: 13)
                     .accountNumberBadge(accountNumber, iconSize: 13)
-                FittingText([tag], size: 11, weight: .bold)
+                FittingText(["\(name) \(tag)"], size: 11, weight: .bold)
                     .foregroundStyle(provider.tint)
             }
             .padding(.horizontal, 4)
@@ -72,7 +74,8 @@ struct IslandRingCell: View {
         if isLocked { return String(localized: "프로 전용") }
         let value = fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? String(localized: "사용량 미확인")
         let account = accountNumber.map { " " + String(localized: "계정 \($0)") } ?? ""
-        return "\(provider.displayName)\(account) \(tag) \(value)"
+        let accountName = name.isEmpty || name == provider.displayName ? "" : " \(name)"
+        return "\(provider.displayName)\(account)\(accountName) \(tag) \(value)"
     }
 }
 

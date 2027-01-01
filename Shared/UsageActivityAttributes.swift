@@ -13,6 +13,8 @@ struct UsageActivityAttributes: ActivityAttributes {
         /// 계정 번호(1부터). 같은 서비스에 계정이 여러 개일 때만 있음.
         /// AI 아이콘 오른쪽 아래에 보여 줌.
         var accountNumber: Int?
+        /// 사용자가 정한 계정 이름. AI 아이콘 옆에 씀.
+        var customName: String?
         /// 계정 판별용 ID. 화면에는 쓰지 않음.
         var accountID: String?
 
@@ -21,6 +23,9 @@ struct UsageActivityAttributes: ActivityAttributes {
             guard let name = accountName, !name.isEmpty else { return slot.provider.displayName }
             return "\(slot.provider.displayName) (\(name))"
         }
+
+        /// AI 아이콘 옆에 쓰는 이름. 계정 이름만 쓰고, 이름이 없을 때만 AI 이름.
+        var iconSideName: String { customName ?? slot.provider.displayName }
 
         /// 값이 없으면 0으로 봄. 경고, 자동 시작 비교에 씀.
         var usedFraction: Double { window?.usedFraction ?? 0 }

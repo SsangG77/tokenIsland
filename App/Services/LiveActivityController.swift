@@ -86,6 +86,6 @@ enum LiveActivityController {
             return .init(slot: slot, window: snapshots.first(where: { $0.provider == slot.provider })?.window(slot.kind))
         }
         let snapshot = snapshots.first { $0.account == account.id }
-        return .init(slot: slot, window: snapshot?.window(slot.kind), accountName: accounts.shortName(account), accountNumber: accounts.number(account), accountID: account.id)
+        return .init(slot: slot, window: snapshot?.window(slot.kind), accountName: accounts.shortName(account), accountNumber: accounts.number(account), customName: account.customName, accountID: account.id)
     }
 }

@@ -491,7 +491,7 @@ private struct ExpandedIslandPreview: View {
                 Button {
                     onSelect(index)
                 } label: {
-                    IslandRingCell(provider: slot.provider, accountNumber: accounts.resolve(slot).flatMap { accounts.number($0) }, tag: slot.provider.tag(slot.kind), fraction: locked ? nil : fraction(slot), isLocked: locked)
+                    IslandRingCell(provider: slot.provider, accountNumber: accounts.resolve(slot).flatMap { accounts.number($0) }, name: accounts.resolve(slot)?.customName ?? slot.provider.displayName, tag: slot.provider.tag(slot.kind), fraction: locked ? nil : fraction(slot), isLocked: locked)
                         .padding(.vertical, 6)
                         .background {
                             if index == selected {

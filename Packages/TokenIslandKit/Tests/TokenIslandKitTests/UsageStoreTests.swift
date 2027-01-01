@@ -159,6 +159,21 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertEqual(store.snapshots().map(\.accountNumber), [nil])
     }
 
+    func testIconSideNameUsesAccountNameAndFallsBackToProvider() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        store.save(snapshot(.claude, session: 0.1, at: now))
+        store.saveAccounts([Account(id: "claude", provider: .claude, name: "진")])
+        XCTAssertEqual(store.snapshots().map(\.iconSideName), ["진"])
+
+        // 이름을 정하지 않은 계정과 빈 이름은 AI 이름.
+        for name in ["계정 1", "Account 1", "  "] {
+            store.saveAccounts([Account(id: "claude", provider: .claude, name: name)])
+            XCTAssertEqual(store.snapshots().map(\.iconSideName), ["Claude"])
+        }
+        store.saveAccounts([])
+        XCTAssertEqual(store.snapshots().map(\.iconSideName), ["Claude"])
+    }
+
     func testAccountLabelsAndSlotResolve() {
         let personal = Account(id: "claude", provider: .claude, name: "개인")
         let work = Account(id: "w", provider: .claude, name: "회사")

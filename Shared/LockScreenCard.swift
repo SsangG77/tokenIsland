@@ -83,7 +83,7 @@ private struct LockScreenSlot: View {
             HStack(spacing: 6) {
                 ProviderBadge(provider: state.slot.provider, size: 18)
                     .accountNumberBadge(state.accountNumber, iconSize: 18)
-                FittingText(titles, size: 13, weight: .heavy)
+                FittingText([title], size: 13, weight: .heavy)
                     .foregroundStyle(Theme.ink)
             }
             // 사용률을 크게 보여 줌.
@@ -104,9 +104,9 @@ private struct LockScreenSlot: View {
         .padding(.vertical, LockLayout.verticalMargin)
     }
 
-    /// 한도 이름. 예: "5시간 세션". AI와 계정은 앞의 아이콘과 번호로 구분됨.
-    private var titles: [String] {
-        [state.slot.provider.title(state.slot.kind), state.slot.provider.tag(state.slot.kind)]
+    /// 아이콘 옆 이름과 한도. 예: "회사 5h", 계정 이름이 없으면 "Claude 5h".
+    private var title: String {
+        "\(state.iconSideName) \(state.slot.provider.tag(state.slot.kind))"
     }
 
     /// 예: "1시간 11분 후 초기화". 시각을 모르면 "초기화 시각 미확인".

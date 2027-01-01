@@ -140,9 +140,11 @@ public final class UsageStore: @unchecked Sendable {
         // 숨긴 서비스의 예전 스냅샷은 화면과 위젯에 내보내지 않음.
         let accounts = loadAccounts()
         return sorted(loadSnapshots().filter { Provider.shown.contains($0.provider) }).map { snapshot in
-            var numbered = snapshot
-            numbered.accountNumber = accounts.find(snapshot.account).flatMap { accounts.number($0) }
-            return numbered
+            let account = accounts.find(snapshot.account)
+            var labeled = snapshot
+            labeled.accountNumber = account.flatMap { accounts.number($0) }
+            labeled.customAccountName = account?.customName
+            return labeled
         }
     }
 
