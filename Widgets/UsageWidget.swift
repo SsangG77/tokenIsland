@@ -316,7 +316,7 @@ private struct SmallRingView: View {
         VStack(spacing: 6) {
             HStack(spacing: 4) {
                 ProviderBadge(provider: snapshot.provider, size: 16)
-                FittingText(snapshot.fittingNames, size: 13, weight: .heavy)
+                FittingText([snapshot.iconSideName ?? ""], size: 13, weight: .heavy)
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(UsageText.resetShort(snapshot.session?.resetsAt, now: now))
@@ -405,8 +405,10 @@ private struct MediumRingsView: View {
                     .frame(width: 68, height: 68)
                     HStack(spacing: 4) {
                         ProviderBadge(provider: snapshot.provider, size: 15)
-                        FittingText(snapshot.fittingNames, size: 12, weight: .heavy)
-                            .foregroundStyle(Theme.ink)
+                        if let name = snapshot.iconSideName {
+                            FittingText([name], size: 12, weight: .heavy)
+                                .foregroundStyle(Theme.ink)
+                        }
                     }
                     Text(UsageText.resetShort(snapshot.session?.resetsAt, now: entry.date))
                         .scaledFont(11, .medium)
@@ -479,7 +481,8 @@ private struct RectangularView: View {
         VStack(alignment: .leading, spacing: snapshot.model != nil ? 1 : 3) {
             HStack(spacing: 4) {
                 ProviderLogo(provider: snapshot.provider, size: 12)
-                FittingText(snapshot.fittingNames, size: 13, weight: .black)
+                    .accessibilityLabel(snapshot.provider.displayName)
+                FittingText([snapshot.iconSideName ?? ""], size: 13, weight: .black)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 UpdatedClock(date: snapshot.fetchedAt, now: now)
                     .scaledFont(10, .medium)
@@ -577,7 +580,7 @@ private struct CompareWidgetView: View {
                     if isSameAccount {
                         ProviderBadge(provider: entry.slots[0].snapshot.provider, size: 16)
                     }
-                    FittingText(isSameAccount ? entry.slots[0].snapshot.fittingNames : [String(localized: "두 AI 비교")], size: 13, weight: .heavy)
+                    FittingText([isSameAccount ? entry.slots[0].snapshot.iconSideName ?? "" : String(localized: "두 AI 비교")], size: 13, weight: .heavy)
                         .foregroundStyle(Theme.text)
                 }
                 ForEach(entry.slots) { slot in
@@ -619,12 +622,12 @@ private struct CompareWidgetView: View {
         }
     }
 
-    /// 같은 계정이면 한도 이름("주간 한도"), 아니면 "Claude 7d"처럼 AI와 한도 표시.
+    /// 한도 이름("주간 한도"). 칸마다 계정이 다르고 계정 이름이 있으면 "회사 7d".
     /// 앞에서부터 자리에 맞는 것을 씀. AI는 앞의 아이콘으로 구분됨.
     private func titles(_ slot: CompareSlot) -> [String] {
         let tag = slot.snapshot.tag(slot.kind)
-        if isSameAccount { return [slot.snapshot.title(slot.kind), tag] }
-        return slot.snapshot.fittingNames.map { "\($0) \(tag)" } + [tag]
+        if !isSameAccount, let name = slot.snapshot.iconSideName { return ["\(name) \(tag)"] }
+        return [slot.snapshot.title(slot.kind), tag]
     }
 }
 
